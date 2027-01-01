@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { demoDatabase, generateWorld } from "../packages/generator/src";
 import { playTestSequence } from "../packages/simulation/src/scenario";
 import { load } from "./load";
+import { playMatch } from "./match";
 import { playSeason } from "./season";
 
 test("the browser reproduces the same career as Node", async ({ page }) => {
@@ -36,4 +37,12 @@ test("the browser plays the same season of the league as Node", async ({ page })
   const inNode = playSeason();
   expect(JSON.parse(inNode).editions[0].final.championId).toBeTruthy();
   expect(inBrowser).toBe(inNode);
+});
+
+test("the browser plays the same match as Node", async ({ page }) => {
+  await load(page, "match.ts", "match");
+  const inBrowser = await page.evaluate(() =>
+    (globalThis as unknown as { match: typeof import("./match") }).match.playMatch(),
+  );
+  expect(inBrowser).toBe(playMatch());
 });
