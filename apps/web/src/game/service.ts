@@ -1,0 +1,401 @@
+import {
+  type AssetId,
+  type Career,
+  type CareerTitle,
+  type ClubCard,
+  type CommandResponse,
+  careerIdSchema,
+  clubCard,
+  type World,
+  worldAssets,
+} from "@mister/core";
+import {
+  type Asset,
+  type BaseDatabase,
+  compareWorlds,
+  composeWorld,
+  type Pack,
+  type PackProblem,
+  readPack,
+} from "@mister/data-packs";
+import { demoDatabase, generateWorld } from "@mister/generator";
+import {
+  type CareerView,
+  type ClubListItem,
+  type ClubView,
+  type CommandHandlers,
+  careerView,
+  clubList,
+  clubView,
+  type NewCareer,
+  type PlayerView,
+  playerView,
+  processCommand,
+  startCareer,
+} from "@mister/simulation";
+import {
+  type CareerSession,
+  type MisterStorage,
+  type Rollback,
+  type Save,
+  StorageError,
+} from "@mister/storage";
+
+export interface OpenCareer extends CareerView {
+  readOnly: boolean;
+  /** Only on the opening that recovered the career. */
+  rollback: Rollback | undefined;
+}
+
+export interface CareerSummary extends CareerTitle {
+  id: string;
+  clock: number;
+  savedAt: number;
+}
+
+export type SaveSummary = Pick<Save, "id" | "kind" | "name" | "clock" | "savedAt">;
+
+export interface PackSummary {
+  id: string;
+  name: string;
+  version: string;
+}
+
+export interface NewCareerOptions {
+  database: { id: string; version: string };
+  packs: PackSummary[];
+  clubs: ClubListItem[];
+  /** Bytes the new career will take, approximately. */
+  size: number;
+}
+
+/** A club, person or other entity as the preview shows it. */
+export interface PackSubject {
+  collection: string;
+  id: string;
+  name: string;
+  club?: ClubCard;
+}
+
+/**
+ * For an image, whether there is one. Undefined when the value is absent, or when only the name of
+ * the field can describe it.
+ */
+export type PreviewValue = string | number | boolean | undefined;
+
+export interface PackPreview {
+  pack: PackSummary;
+  /** The installed version that this one replaces. */
+  replaces: string | undefined;
+  conflicts: (PackSubject & {
+    field: string;
+    lost: { pack: string; value: PreviewValue };
+    won: { pack: string; value: PreviewValue };
+  })[];
+  changes: (PackSubject & {
+    kind: "added" | "updated" | "removed";
+    fields: { field: string; before: PreviewValue; after: PreviewValue }[];
+  })[];
+  /** How many there are in all, because the lists above stop at `previewLimit`. */
+  totals: { conflicts: number; changes: number };
+}
+
+export type PackResult<T> = { ok: true; value: T } | { ok: false; problems: PackProblem[] };
+
+export const previewLimit = 50;
+
+const textFields = ["name", "primaryColor", "secondaryColor", "birthDate"];
+const numberFields = ["capacity", "supporters"];
+const imageFields = ["badge", "photo"];
+
+let demoBase: BaseDatabase | undefined;
+function baseDatabase(): BaseDatabase {
+  const { id, version, seed } = demoDatabase;
+  demoBase ??= { id, version, world: generateWorld(seed) };
+  return demoBase;
+}
+
+/**
+ * Everything the interface can ask for. It owns the open career and runs inside the Worker, one
+ * call at a time. Results are copies, small enough to send on every change.
+ */
+export class GameService {
+  private session: CareerSession | undefined;
+  private staged: { pack: Pack; assets: Map<AssetId, Asset> } | undefined;
+
+  constructor(
+    private readonly storage: MisterStorage,
+    /** The game's own commands start in phase 5. */
+    private readonly handlers: CommandHandlers = new Map(),
+  ) {}
+
+  // Careers
+
+  async careers(): Promise<CareerSummary[]> {
+    const saves = await this.storage.careers();
+    return saves.map(({ id, clock, savedAt, title }) => ({ id, clock, savedAt, ...title }));
+  }
+
+  async newCareerOptions(): Promise<NewCareerOptions> {
+    const packs = await this.storage.packs();
+    const { world } = compose(packs);
+    let size = 2 * JSON.stringify(world).length;
+    for (const id of worldAssets(world)) {
+      size += (await this.storage.asset(id))?.bytes.length ?? 0;
+    }
+    const { id, version } = baseDatabase();
+    return { database: { id, version }, packs: packs.map(summary), clubs: clubList(world), size };
+  }
+
+  async createCareer(choice: NewCareer): Promise<string> {
+    const { world, packs } = compose(await this.storage.packs());
+    const { id, version } = baseDatabase();
+    const career = startCareer(choice, {
+      id: newCareerId(),
+      database: { id, version },
+      packs,
+      world,
+    });
+    await this.storage.createCareer(career);
+    return career.id;
+  }
+
+  async openCareer(id: string): Promise<OpenCareer> {
+    await this.close();
+    const session = await this.storage.openCareer(careerIdSchema.parse(id));
+    this.session = session;
+    return this.view(session.rollback);
+  }
+
+  async currentCareer(): Promise<OpenCareer> {
+    return this.view(undefined);
+  }
+
+  /** Lets another tab write. */
+  async close(): Promise<void> {
+    const { session } = this;
+    this.session = undefined;
+    await session?.close();
+  }
+
+  async deleteCareer(id: string): Promise<void> {
+    if (this.session?.careerId === id) await this.close();
+    await this.storage.deleteCareer(careerIdSchema.parse(id));
+  }
+
+  exportCareer(id: string, saveId?: string): Promise<Blob> {
+    return this.storage.exportCareer(careerIdSchema.parse(id), saveId);
+  }
+
+  importCareer(file: Blob): Promise<string> {
+    return this.storage.importCareer(file);
+  }
+
+  /** Applies one command and stores the result before answering. */
+  async command(message: unknown): Promise<CommandResponse> {
+    const session = this.open();
+    const { career, response } = processCommand(session.career, this.handlers, message);
+    // A rejected command or a retry leaves the career as it was.
+    if (career !== session.career) await session.commit(career);
+    return response;
+  }
+
+  // Saves of the open career
+
+  async saves(): Promise<SaveSummary[]> {
+    const saves = await this.storage.saves(this.open().careerId);
+    return saves
+      .filter(({ kind }) => kind !== "current")
+      .map(({ id, kind, name, clock, savedAt }) => ({
+        id,
+        kind,
+        ...(name && { name }),
+        clock,
+        savedAt,
+      }))
+      .reverse();
+  }
+
+  async saveAs(name: string): Promise<void> {
+    await this.open().saveAs(name);
+  }
+
+  async loadSave(id: string): Promise<void> {
+    await this.open().load(id);
+  }
+
+  async deleteSave(id: string): Promise<void> {
+    const session = this.open();
+    if (session.readOnly) throw new StorageError("readOnly");
+    await this.storage.deleteSave(id);
+  }
+
+  // Queries about the open career
+
+  async club(id: string): Promise<ClubView | null> {
+    return clubView(this.open().career.world, id);
+  }
+
+  async clubs(): Promise<ClubListItem[]> {
+    return clubList(this.open().career.world);
+  }
+
+  async player(id: string): Promise<PlayerView | null> {
+    return playerView(this.open().career.world, id);
+  }
+
+  async image(id: AssetId): Promise<Blob | undefined> {
+    const asset = await this.storage.asset(id);
+    return asset && new Blob([asset.bytes], { type: asset.type });
+  }
+
+  // Packs
+
+  async packs(): Promise<PackSummary[]> {
+    return (await this.storage.packs()).map(summary);
+  }
+
+  /** Reads a file and says what installing it would do. Nothing is stored until `installPack`. */
+  async previewPack(file: Blob): Promise<PackResult<PackPreview>> {
+    this.staged = undefined;
+    const reading = await readPack(file);
+    if (!reading.ok) return reading;
+    const { pack, assets } = reading;
+    const installed = await this.storage.packs();
+    const { id } = pack.manifest;
+    const after = composeWorld(baseDatabase(), withPack(installed, pack));
+    if (!after.ok) return after;
+    this.staged = { pack, assets };
+
+    const before = compose(installed).world;
+    const names = new Map(
+      [...installed, pack].map((pack) => [pack.manifest.id, summary(pack).name]),
+    );
+    const conflicts = after.conflicts.filter(({ lost, won }) =>
+      [lost.packId, won.packId].includes(id),
+    );
+    const changes = compareWorlds(before, after.world);
+    const side = (field: string, { packId, value }: { packId: string; value: unknown }) => ({
+      pack: names.get(packId) ?? packId,
+      value: preview(field, value),
+    });
+    return {
+      ok: true,
+      value: {
+        pack: summary(pack),
+        replaces: installed.find(({ manifest }) => manifest.id === id)?.manifest.version,
+        conflicts: conflicts.slice(0, previewLimit).map(({ collection, id, field, lost, won }) => ({
+          ...subject(after.world, collection, id),
+          field,
+          lost: side(field, lost),
+          won: side(field, won),
+        })),
+        changes: changes.slice(0, previewLimit).map(({ collection, id, kind, fields }) => ({
+          ...subject(kind === "removed" ? before : after.world, collection, id),
+          kind,
+          fields: fields.map((field) => ({
+            field,
+            before: preview(field, entity(before, collection, id)?.[field]),
+            after: preview(field, entity(after.world, collection, id)?.[field]),
+          })),
+        })),
+        totals: { conflicts: conflicts.length, changes: changes.length },
+      },
+    };
+  }
+
+  /** Installs the last previewed file, in the place of an older version or after the others. */
+  async installPack(): Promise<PackResult<null>> {
+    if (!this.staged) throw new StorageError("notFound", "No pack was previewed");
+    const { pack, assets } = this.staged;
+    const result = await this.setPacks(withPack(await this.storage.packs(), pack), assets);
+    if (result.ok) this.staged = undefined;
+    return result;
+  }
+
+  /** Moves a pack one place. The last one wins. */
+  async movePack(id: string, step: -1 | 1): Promise<PackResult<null>> {
+    const packs = await this.storage.packs();
+    const from = packs.findIndex(({ manifest }) => manifest.id === id);
+    const [pack, other] = [packs[from], packs[from + step]];
+    if (pack && other) {
+      packs[from] = other;
+      packs[from + step] = pack;
+    }
+    return this.setPacks(packs);
+  }
+
+  async removePack(id: string): Promise<PackResult<null>> {
+    const packs = await this.storage.packs();
+    return this.setPacks(packs.filter(({ manifest }) => manifest.id !== id));
+  }
+
+  usage(): ReturnType<MisterStorage["usage"]> {
+    return this.storage.usage();
+  }
+
+  private async setPacks(packs: Pack[], assets?: Map<AssetId, Asset>): Promise<PackResult<null>> {
+    const composition = await this.storage.setPacks(baseDatabase(), packs, assets);
+    return composition.ok ? { ok: true, value: null } : composition;
+  }
+
+  private open(): CareerSession {
+    if (!this.session) throw new StorageError("notFound", "No open career");
+    return this.session;
+  }
+
+  private view(rollback: Rollback | undefined): OpenCareer {
+    const session = this.open();
+    return { ...careerView(session.career), readOnly: session.readOnly, rollback };
+  }
+}
+
+function newCareerId(): Career["id"] {
+  return careerIdSchema.parse(crypto.randomUUID());
+}
+
+/** Installed packs were accepted together, so they fail only if the base changed since. */
+function compose(packs: readonly Pack[]) {
+  const composition = composeWorld(baseDatabase(), packs);
+  if (!composition.ok) throw new StorageError("incompatiblePacks", composition.problems[0]?.packId);
+  return composition;
+}
+
+function summary({ manifest: { id, name, version } }: Pack): PackSummary {
+  return { id, name: name ?? id, version };
+}
+
+function withPack(packs: readonly Pack[], pack: Pack): Pack[] {
+  const isSame = ({ manifest }: Pack) => manifest.id === pack.manifest.id;
+  return packs.some(isSame)
+    ? packs.map((other) => (isSame(other) ? pack : other))
+    : [...packs, pack];
+}
+
+function entity(world: World, collection: string, id: string) {
+  const entities = world[collection as keyof World] as Record<string, Record<string, unknown>>;
+  return entities[id];
+}
+
+/** Names the entity. Teams and contracts have no name, and borrow the club's or the person's. */
+function subject(world: World, collection: string, id: string): PackSubject {
+  const found = entity(world, collection === "players" ? "people" : collection, id);
+  const clubId = collection === "clubs" ? id : found?.clubId;
+  const club = Object.values(world.clubs).find((club) => club.id === clubId);
+  const person = collection === "contracts" && entity(world, "people", String(found?.personId));
+  const name = (person || (collection === "teams" ? club : found))?.name ?? id;
+  const isClub = collection === "clubs" || collection === "teams";
+  return {
+    collection,
+    id,
+    name: String(name),
+    ...(isClub && club && { club: clubCard(world, club) }),
+  };
+}
+
+function preview(field: string, value: unknown): PreviewValue {
+  if (imageFields.includes(field)) return value !== undefined;
+  if (textFields.includes(field) && typeof value === "string") return value;
+  if (numberFields.includes(field) && typeof value === "number") return value;
+  return undefined;
+}
