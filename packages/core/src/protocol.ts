@@ -27,7 +27,7 @@ export type Accepted = z.infer<typeof acceptedSchema>;
 
 /** Kept by the career so that a retry gets the original response. */
 export const receiptSchema = z.strictObject({
-  /** Canonical JSON of the accepted command. */
+  /** JSON of the accepted command, after validation. */
   command: z.string(),
   response: acceptedSchema,
 });

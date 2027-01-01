@@ -1,7 +1,7 @@
 import { type Career, type CommandResponse, careerSchema } from "@mister/core";
 import { describe, expect, it } from "vitest";
 import { processCommand } from ".";
-import { createTestCareer, testCommand, testHandlers } from "./scenario";
+import { createTestCareer, playTestSequence, testCommand, testHandlers } from "./scenario";
 
 // Frozen, so a handler that modifies the career it receives fails the test.
 function freeze<T>(value: T): T {
@@ -143,5 +143,22 @@ describe("revisions and retries", () => {
     const result = run(career, message);
     expect(errorOf(result.response)?.reason).toBe("staleRevision");
     expect(result.career).toBe(career);
+  });
+});
+
+describe("reproduction", () => {
+  it("ends in the same state with the same seed, even when every command is sent twice", () => {
+    const once = playTestSequence();
+    expect(JSON.parse(once).career.revision).toBe(30);
+    expect(playTestSequence()).toBe(once);
+    expect(playTestSequence({ sendTwice: true })).toBe(once);
+  });
+
+  it("ends in another state with another seed", () => {
+    const withoutSeed = (seed: string) => {
+      const { career, ...rest } = JSON.parse(playTestSequence({ seed }));
+      return { ...rest, career: { ...career, seed: "" } };
+    };
+    expect(withoutSeed("seed")).not.toEqual(withoutSeed("another"));
   });
 });

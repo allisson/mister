@@ -77,7 +77,7 @@ export function processCommand(
     return reject(commandId, { reason: "wrongCareer", field: "careerId" });
   }
 
-  const content = canonicalJson(command);
+  const content = JSON.stringify(command);
   const receipt = career.receipts.find(({ response }) => response.commandId === commandId);
   if (receipt) {
     return receipt.command === content
@@ -137,15 +137,6 @@ export function processCommand(
     },
     response,
   };
-}
-
-/** JSON with sorted keys, so that equal content gives equal text. */
-function canonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_, item) =>
-    typeof item === "object" && item !== null && !Array.isArray(item)
-      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : item,
-  );
 }
 
 function fieldOf(error: z.ZodError, prefix?: string): { field?: string } {

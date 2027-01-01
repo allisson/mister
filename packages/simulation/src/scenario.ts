@@ -1,5 +1,6 @@
 import {
   type Career,
+  type CommandResponse,
   calendarDateSchema,
   careerSchema,
   entityIdSchemas,
@@ -8,7 +9,7 @@ import {
   nextInteger,
 } from "@mister/core";
 import { z } from "zod";
-import { type CommandHandlers, defineCommand } from "./processor";
+import { type CommandHandlers, defineCommand, processCommand } from "./processor";
 
 // Synthetic commands for tests. The game's own commands arrive with the phases that need them.
 
@@ -96,4 +97,21 @@ export function testCommand(career: Career, number: number, type: string, payloa
     type,
     payload,
   };
+}
+
+/** Plays a fixed sequence and returns the final career and every response as JSON. */
+export function playTestSequence({ seed = "seed", sendTwice = false } = {}): string {
+  let career = createTestCareer(seed);
+  const responses: CommandResponse[] = [];
+  for (let number = 1; number <= 30; number++) {
+    const command =
+      number % 3 === 0
+        ? testCommand(career, number, "AddPerson", { name: `Person ${number}` })
+        : testCommand(career, number, "AdvanceDays", { days: number });
+    const result = processCommand(career, testHandlers, command);
+    career = result.career;
+    if (sendTwice) career = processCommand(career, testHandlers, command).career;
+    responses.push(result.response);
+  }
+  return JSON.stringify({ career, responses });
 }
