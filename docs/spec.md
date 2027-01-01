@@ -35,13 +35,13 @@ The manager controls football operations, the squad and sporting budgets. The bo
 |---|---|
 | apps/web | React, Vite, React Router, Zustand for UI state, Worker orchestration, installation and updates |
 | packages/ui | Tailwind CSS, Radix UI, accessible components, translations with i18next and themes |
-| packages/core | IDs, money, clock, events, TypeScript contracts and reproducible randomness |
+| packages/core | IDs, money, clock, events, contracts as Zod schemas with inferred types, and reproducible randomness |
 | packages/simulation | World state, commands, calendar, AI decisions and period closing |
 | packages/competitions | Rules interpreter, draws, fixtures, standings and qualification slots |
 | packages/match-engine | Pitch, agents, officiating and statistics without the DOM |
 | packages/match-viewer | Three.js, cameras, interpolation and replay |
-| packages/database | Dexie over IndexedDB, transactions, migrations and backups |
-| packages/data-packs | Zod schemas, JSON, ZIP via fflate and pack composition |
+| packages/storage | Dexie over IndexedDB, transactions, migrations and backups |
+| packages/data-packs | Pack schemas built on core, JSON, ZIP via fflate and pack composition |
 | packages/generator | Fictional world and youth development |
 | packages/testing | Scenarios, statistical lab and long simulations |
 
@@ -49,22 +49,22 @@ Create packages as needed. Core must not import React, Three.js, storage, networ
 
 ### Execution protocol
 
-- One Worker owns the open career. UI commands carry commandId, careerId, expectedRevision, type and payload. Examples include SetLineup, AdvanceUntilStop, StartMatch, ChangeTactics and SubmitOffer.
-- Validate revision, actor, phase and rules before applying a command. Return the revision, events and changes or an error identifying the field and reason. Retrying a command must not duplicate effects. A second tab opens the career read-only while another writer is active.
+- One Worker owns the open career. It wraps the command processor in packages/simulation, which also runs without a browser. UI commands carry commandId, careerId, expectedRevision, type and payload. Examples include SetLineup, AdvanceUntilStop, StartMatch, ChangeTactics and SubmitOffer.
+- Validate revision, actor, phase and rules before applying a command. Return the revision, events and changes or an error identifying the field and reason. Each accepted command adds one to the revision. Retrying a command must not duplicate effects: the career keeps its last 100 responses and returns the original one. Reusing a commandId with different content is an error, and a retry older than that is rejected as stale. A second tab opens the career read-only while another writer is active.
 - Paginated queries return projections such as SquadView and StandingsView. Avoid transferring the whole world on each change. Send spatial samples in bounded batches and allow cancellation at safe progress checkpoints.
-- Fix the seed, engine version, settings and event order. Isolate random streams by domain and match. Use fixed steps and stable internal IDs to break queue ties. Sporting draws follow competition rules. Cameras, frame rate and audio never consume simulation randomness.
+- Fix the seed, engine version, settings and event order. Results are the same [on every device](adr/0001-same-results-on-every-device.md). Isolate random streams by domain and match. Use fixed steps and stable internal IDs to break queue ties. Sporting draws follow competition rules. Cameras, frame rate and audio never consume simulation randomness.
 - Record accepted commands at their simulated time. Compare state summaries when replaying the same version, database, seed and commands. Cross-version reproduction requires migration.
 
 ## 3. Data model
 
-IDs are immutable and independent of names, standings and seasons. Separate database definitions, mutable career state and history by edition.
+IDs are immutable and independent of names, standings and seasons. Database IDs are uppercase text such as BRA-CLUB-0001. Entities created during a career use a saved counter and the reserved career: prefix, which packs cannot use. Terms follow the [glossary](../GLOSSARY.md). Separate database definitions, mutable career state and history by edition.
 
 | Entity | Essential fields and relationships |
 |---|---|
 | Country and region | Confederation, association, currency, time zone, cities, name pools and local calendar |
 | Club | City, stadium, original identity, rivalries, supporters, reputations, philosophy, cash, debts and facilities |
 | Team | Club, senior, reserve or under-20 category, squad and tactical plans |
-| Person | Birth date, nationalities, characteristics, role, contracts and history |
+| Person | Birth date, nationalities, characteristics, role, contracts and history. The ID stays the same when a player retires and becomes a manager. |
 | Player | Positions, feet, height, weight, attributes, potential, morale, fitness, injuries and suspensions |
 | Contract | Employer, term, amounts, temporary loan, rights and obligations |
 | Registration | Player, team, edition, window and eligibility. Registration is independent of employment. |
@@ -72,6 +72,8 @@ IDs are immutable and independent of names, standings and seasons. Separate data
 | Edition | Period, frozen rule version, participants, fixtures, sanctions and results |
 | Match | Edition, stage, clubs, venue, kickoff, seed, lineups, events and score |
 | Career | Manager, world, clock, revision, resolved packs, versions and random state |
+
+Store money as integer minor units with its currency, moments as UTC milliseconds and birth and contract dates as calendar dates. A team holds its squad as a list of person IDs, and a player belongs to one squad at a time. Fields arrive with the phase that uses them: injuries, suspensions, loans, contract clauses, club philosophy, staff roles and tactical plans are not in the first contracts.
 
 A loaned player keeps the parent contract and may appear only for the eligible team. Preserve historical references after retirement. Playable countries run full simulation. Active countries keep squads and a simplified market. Passive countries retain standings, reputation and key players. Choose levels at creation. Mid-career activation is an expansion feature.
 
@@ -167,7 +169,7 @@ Record sources, dates, versions, differences and tests per edition. Published co
 
 ## 6. Players, tactics and preparation
 
-Show attributes from 1 to 20 with greater internal precision. Assess players in the context of their roles and squad. Scouting reduces uncertainty. UI queries must never expose potential or hidden attributes.
+Show attributes from 1 to 20 and store them as integers from 100 to 2000. Assess players in the context of their roles and squad. Scouting reduces uncertainty. UI queries must never expose potential or hidden attributes.
 
 | Group | Attributes |
 |---|---|
@@ -204,7 +206,7 @@ Three.js interpolates samples at 30 or 60 FPS. Start with sideline and overhead 
 - **Negotiations.** States include offer, counteroffer, club agreement, personal agreement, awaiting window, completed, rejected, expired and canceled. Reserve funds without double charging. Revalidate at completion. Release funds on withdrawal. Record installments, bonuses, sell-on clauses, buybacks and wage sharing.
 - **Contracts.** Term, wages, signing fees, commissions, bonuses, raises, promotion, relegation, release clauses, automatic renewal, squad status and promises. Agents and players have priorities and limited patience.
 - **Finances.** Maintain a club ledger with unique transaction sources, dates, currencies and integer amounts in minor units. Start with BRL. Record each exchange rate. Separate cash, commitments, wage budget and transfer funds. Track supporter, media, sponsorship, prize and sale revenue. Expenses include personnel, travel, maintenance, academy, health and debt. Crises can force sales, arrears and applicable sanctions. Inflation is configurable.
-- **AI.** Apply the same financial, registration and squad rules as for the user. Clubs evaluate needs and candidates by philosophy, age, ambition and risk. Coaches select by role, form, morale, fatigue, opponent and schedule. They react to scores and red cards, change jobs and retire.
+- **AI.** Apply the same financial, registration and squad rules as for the user. Clubs evaluate needs and candidates by philosophy, age, ambition and risk. Managers select by role, form, morale, fatigue, opponent and schedule. They react to scores and red cards, change jobs and retire.
 - **Facilities and staff.** Rate training, academy, medical and scouting facilities from 1 to 20. The board considers requests. Assistants, coaches, goalkeeping coaches, scouts, analysts, doctors, physiotherapists and directors have contracts, skills and delegable duties.
 - **Career.** Goals, derbies, finances, youth, squad relations and supporters affect confidence. Conversations, interviews, half-time talks and promises use local contextual options. After dismissal, keep the world running and offer suitable jobs. League reputations evolve with continental results, squads and finances.
 
@@ -229,7 +231,7 @@ Measure p95 latency over at least 30 runs, recording device, browser, database s
 
 ## 10. History, validation and evolution
 
-Preserve champions, final tables, results, records, titles, promotions, relegations, coaches, transfers and annual player summaries. Keep recent detail under a configurable retention policy, temporary replays and explicit favorites. Avoid storing full trajectories for every game by default.
+Preserve champions, final tables, results, records, titles, promotions, relegations, managers, transfers and annual player summaries. Keep recent detail under a configurable retention policy, temporary replays and explicit favorites. Avoid storing full trajectories for every game by default.
 
 Generate possession, shots, shots on target, xG based on chance features before the outcome, passing, tackles, interceptions, crosses, set pieces, cards, saves, distances and maps. Identify unavailable statistics in simplified simulations. Reconcile aggregates with events.
 

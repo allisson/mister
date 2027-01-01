@@ -15,3 +15,51 @@ _Avoid_: Strategy, esquema
 **Calendar** (pt-BR: Calendário):
 The dated sequence of matches, deadlines and events in the game world.
 _Avoid_: Schedule, agenda
+
+**Database** (pt-BR: Base de dados):
+The clubs, people and competitions a career starts from.
+_Avoid_: Storage (where saves are kept on the device)
+
+**Career** (pt-BR: Carreira):
+One saved world and its history, played by one user.
+_Avoid_: Game, save
+
+**Manager** (pt-BR: Técnico):
+The person in charge of a team, whether the user or the AI.
+_Avoid_: Coach, head coach
+
+**Coach** (pt-BR: Auxiliar técnico):
+A member of the staff who works under a manager.
+_Avoid_: Manager
+
+**Club** (pt-BR: Clube):
+The institution that employs people, owns facilities and fields teams.
+_Avoid_: Team
+
+**Team** (pt-BR: Equipe):
+A senior, reserve or under-20 side of a club.
+_Avoid_: Club
+
+**Contract** (pt-BR: Contrato):
+The employment agreement between a person and a club.
+_Avoid_: Registration
+
+**Registration** (pt-BR: Inscrição):
+A player's permission to play for a team in an edition, separate from employment.
+_Avoid_: Contract
+
+**Competition** (pt-BR: Competição):
+A tournament that is played repeatedly, such as a league or a cup.
+_Avoid_: Edition, championship
+
+**Edition** (pt-BR: Edição):
+One playing of a competition, with its own rules, participants and results.
+_Avoid_: Season
+
+**Season** (pt-BR: Temporada):
+The period between a start date and an end date in which editions are played.
+_Avoid_: Year, edition
+
+**Match** (pt-BR: Partida):
+One contest between two teams in an edition.
+_Avoid_: Game, fixture

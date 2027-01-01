@@ -1,6 +1,6 @@
 # Mister | Implementation roadmap
 
-Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F01.1**
+Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F02.1**
 
 Decisions D01–D12, A3, B2 progressing to B3 and C4 are approved. Open checkboxes below represent pending implementation work.
 
@@ -35,10 +35,10 @@ Dependencies — · Specification § 2, 9
 
 Dependencies 00 · Specification § 2–3
 
-- [ ] Model IDs, entities, money, dates, revisions and events.
-- [ ] Implement domain-specific random streams and a Worker protocol with command validation.
-- [ ] Reject stale revisions and make retries idempotent.
-- [ ] **Acceptance** — Repeating the sequence with the same seed produces identical state, even after a duplicate command.
+- [x] Model IDs, entities, money, dates, revisions and events.
+- [x] Implement domain-specific random streams and a Worker protocol with command validation.
+- [x] Reject stale revisions and make retries idempotent.
+- [x] **Acceptance** — Repeating the sequence with the same seed produces identical state, even after a duplicate command.
 
 ## F02 — Fictional world
 
@@ -62,7 +62,7 @@ Dependencies 02 · Specification § 4
 
 Dependencies 03 · Specification § 1, 9
 
-- [ ] Build career creation, resume, settings and pack management via touch and drag and drop.
+- [ ] Run the command processor in a Worker. Build career creation, resume, settings and pack management via touch and drag and drop.
 - [ ] Implement mobile and desktop navigation, Home, squad, profiles, filters and compact tables.
 - [ ] Prepare complete caching, offline readiness and deferred updates.
 - [ ] **Acceptance** — After setup, reopen in airplane mode, create a career, import a pack and view the squad offline.
@@ -287,3 +287,4 @@ Dependencies 25 · Specification § 7–10
 | 2027-01-01 | Planning | Scope approved and documents prepared | Implementation pending | F00.1 |
 | 2027-01-01 | F00.1, F00.2 and F00.4, unreleased | Clean clone: frozen install, lint, typecheck, 3 Vitest tests, build and 39 Playwright tests passed in Chromium (320 px, landscape, desktop) and emulated WebKit (320 px). The keyboard test is skipped in WebKit. | F00.3: the CI workflow is written but has not run on GitHub. No real-device test. | F00.3 |
 | 2027-01-01 | F00 closed, unreleased | The CI workflow passed on GitHub for 3d2936d ([PR #1](https://github.com/allisson/mister/pull/1)): install, lint, typecheck, Vitest, build and Playwright. | No real-device test. | F01.1 |
+| 2027-01-01 | F01 closed, unreleased | `packages/core` and `packages/simulation`. Lint, typecheck, 72 Vitest tests, build and 43 Playwright tests passed locally. A 30-command sequence, with every command sent once in Node and twice in the browser, ends in identical state in Node, Chromium and emulated WebKit. | The commands are synthetic test commands. The Worker file arrives in F04. No real-device test. | F02.1 |
