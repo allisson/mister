@@ -56,14 +56,22 @@ test("a new version waits for the user or for the game to close", async ({
     preview: { port: 0 },
   });
   const origin = server.resolvedUrls?.local[0] ?? "";
-  async function publish(version: string) {
-    const [html, worker] = [`${outDir}/index.html`, `${outDir}/sw.js`];
+  const worker = `${outDir}/sw.js`;
+  const code = await readFile(worker, "utf8");
+  /** The version becomes active on this message. Another one holds it back, as a slow browser. */
+  async function publish(version: string, message = "SKIP_WAITING") {
+    const html = `${outDir}/index.html`;
     const text = await readFile(html, "utf8");
     await writeFile(html, text.replace(/<html[^>]*>/, `<html lang="pt-BR" data-v="${version}">`));
-    const code = await readFile(worker, "utf8");
     const entry = code.match(/\{[^{}]*url:"index.html"[^{}]*\}/)?.[0] ?? "";
     expect(entry).toContain("revision");
-    await writeFile(worker, code.replace(entry, `{url:"index.html",revision:"${version}"}`));
+    expect(code).toContain('"SKIP_WAITING"');
+    await writeFile(
+      worker,
+      code
+        .replace(entry, `{url:"index.html",revision:"${version}"}`)
+        .replace('"SKIP_WAITING"', JSON.stringify(message)),
+    );
   }
   const html = page.locator("html");
   const notice = page.getByText("Versão nova disponível");
@@ -82,12 +90,29 @@ test("a new version waits for the user or for the game to close", async ({
     await expect(page.getByText("Técnico: Helena Prado")).toBeVisible();
     await expect(notice).toBeHidden();
 
-    await publish("3");
+    // While the browser does not change the version, the user knows and keeps playing.
+    await publish("3", "GO");
+    await page.reload();
+    await page.getByRole("button", { name: "Atualizar agora" }).click();
+    await expect(page.getByText("Atualizando…")).toBeVisible();
+    await expect(notice).toBeHidden();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    const header = page.getByRole("banner");
+    await expect(header).toContainText("1 dez 2027");
+    await expect(html).toHaveAttribute("data-v", "2");
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      registration?.waiting?.postMessage({ type: "GO" });
+    });
+    await expect(html).toHaveAttribute("data-v", "3");
+    await expect(header).toContainText("1 dez 2027");
+
+    await publish("4");
     await page.reload();
     await expect(notice).toBeVisible();
     await page.getByRole("button", { name: "Depois" }).click();
     await expect(notice).toBeHidden();
-    await expect(html).toHaveAttribute("data-v", "2");
+    await expect(html).toHaveAttribute("data-v", "3");
     await page.close();
     await expect(async () => {
       const reopened = await context.newPage();
@@ -95,7 +120,7 @@ test("a new version waits for the user or for the game to close", async ({
       const version = await reopened.locator("html").getAttribute("data-v");
       await expect(reopened.getByText("Técnico: Helena Prado")).toBeVisible();
       await reopened.close();
-      expect(version).toBe("3");
+      expect(version).toBe("4");
     }).toPass();
   } finally {
     await server.close();

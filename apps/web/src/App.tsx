@@ -177,6 +177,7 @@ function Notices() {
   const { game, career, failure, message, openCareer, dismiss, stopAdvance } = useGame();
   const { updateReady } = usePwa();
   const [isUpdateLater, setUpdateLater] = useState(false);
+  const [isUpdating, setUpdating] = useState(false);
   const exportCareer = useExport();
   const navigate = useNavigate();
 
@@ -236,7 +237,12 @@ function Notices() {
           {t("readOnly.body")}
         </Banner>
       )}
-      {updateReady && !isUpdateLater && (
+      {isUpdating && (
+        <Banner look="info" title={t("update.running")}>
+          {t("update.runningBody")}
+        </Banner>
+      )}
+      {updateReady && !isUpdateLater && !isUpdating && (
         <Banner
           look="info"
           title={t("update.title")}
@@ -244,11 +250,13 @@ function Notices() {
             <>
               <Button
                 size="sm"
-                onClick={async () => {
-                  stopAdvance();
-                  // Calls are answered in order, so everything before this is already stored.
-                  await game.close();
-                  applyUpdate();
+                onClick={() => {
+                  setUpdating(true);
+                  applyUpdate(() => {
+                    stopAdvance();
+                    // Calls are answered in order, so everything before this is already stored.
+                    return game.close();
+                  });
                 }}
               >
                 {t("update.now")}

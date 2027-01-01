@@ -56,12 +56,20 @@ export async function startPwa(): Promise<void> {
   }
 }
 
-/** Changes to the waiting version and reloads only this tab. */
-export function applyUpdate(): void {
-  navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), {
-    once: true,
-  });
-  registration?.waiting?.postMessage({ type: "SKIP_WAITING" });
+/**
+ * Changes to the waiting version and reloads only this tab. The browser can take minutes to
+ * change, so the game stays usable until then and `beforeReload` runs only after it.
+ */
+export function applyUpdate(beforeReload: () => Promise<unknown>): void {
+  const reload = () => beforeReload().finally(() => location.reload());
+  const waiting = registration?.waiting;
+  // Without one, the new version is already active, as after the same choice in another tab.
+  if (!waiting) {
+    reload();
+    return;
+  }
+  navigator.serviceWorker.addEventListener("controllerchange", reload, { once: true });
+  waiting.postMessage({ type: "SKIP_WAITING" });
 }
 
 export async function install(): Promise<void> {

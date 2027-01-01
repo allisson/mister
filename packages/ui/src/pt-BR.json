@@ -459,7 +459,9 @@
     "title": "Versão nova disponível",
     "body": "Sua carreira está salva. Sem tocar em nada, ela entra na próxima vez que você abrir o jogo.",
     "now": "Atualizar agora",
-    "later": "Depois"
+    "later": "Depois",
+    "running": "Atualizando…",
+    "runningBody": "O jogo recarrega sozinho quando a versão nova entrar. Enquanto isso, você pode continuar."
   },
   "readOnly": {
     "title": "Somente leitura",
