@@ -1,0 +1,12 @@
+{
+  "name": "@mister/generator",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mister/core": "workspace:*"
+  }
+}

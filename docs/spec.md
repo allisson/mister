@@ -73,13 +73,15 @@ IDs are immutable and independent of names, standings and seasons. Database IDs 
 | Match | Edition, stage, clubs, venue, kickoff, seed, lineups, events and score |
 | Career | Manager, world, clock, revision, resolved packs, versions and random state |
 
-Store money as integer minor units with its currency, moments as UTC milliseconds and birth and contract dates as calendar dates. A team holds its squad as a list of person IDs, and a player belongs to one squad at a time. Fields arrive with the phase that uses them: injuries, suspensions, loans, contract clauses, club philosophy, staff roles and tactical plans are not in the first contracts.
+Store money as integer minor units with its currency, moments as UTC milliseconds and birth and contract dates as calendar dates. A team holds its squad as a list of person IDs, and a player belongs to one squad at a time. Fields arrive with the phase that uses them: foreign players, name pools, local calendars, managers, injuries, suspensions, loans, contract clauses, club philosophy, staff roles and tactical plans are not in the first contracts.
 
 A loaned player keeps the parent contract and may appear only for the eligible team. Preserve historical references after retirement. Playable countries run full simulation. Active countries keep squads and a simplified market. Passive countries retain standings, reputation and key players. Choose levels at creation. Mid-career activation is an expansion feature.
 
 ## 4. Data Packs and saves
 
-Ship only fictional clubs, players, badges and kits. Use cities, palettes and strength ranges consistent with each region, with original visual identities. Exclude real-world packs, automatic download links and imported data from telemetry, public tests and builds.
+Ship only fictional clubs, players, badges and kits. Use cities, palettes and strength ranges consistent with each region, with original visual identities. Real cities and states host invented clubs. Exclude real-world packs, automatic download links and imported data from telemetry, public tests and builds.
+
+The demo database, mister-br-2027, is generated on the device from a fixed seed, so every career starts from the same world and packs can rely on its IDs. The career seed decides only what happens afterwards. It has 20 clubs in four strength tiers, each with a stadium and a senior squad of 26 Brazilian players who can fill every formation in section 6 from their main positions and leave at least 12 on the bench. Wages, cash and debt are provisional until phases 14 and 15. A change to the generated world raises the database version. Existing careers keep their snapshot.
 
 Accept one JSON file or ZIP through the file picker or drag and drop. Minimal JSON override for an existing test club:
 
@@ -169,7 +171,7 @@ Record sources, dates, versions, differences and tests per edition. Published co
 
 ## 6. Players, tactics and preparation
 
-Show attributes from 1 to 20 and store them as integers from 100 to 2000. Assess players in the context of their roles and squad. Scouting reduces uncertainty. UI queries must never expose potential or hidden attributes.
+Show attributes from 1 to 20 and store them as integers from 100 to 2000. Assess players in the context of their roles and squad. Ability is the average of the key attributes of a position, for internal use only, and potential is the highest ability a player can reach. Scouting reduces uncertainty. UI queries must never expose potential or hidden attributes.
 
 | Group | Attributes |
 |---|---|
