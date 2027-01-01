@@ -1,4 +1,4 @@
-import type { AssetId, CareerId, Instant } from "@mister/core";
+import type { AssetId, CareerId, CareerTitle, Instant } from "@mister/core";
 import type { Asset, Pack } from "@mister/data-packs";
 import { Dexie, type Table } from "dexie";
 import { StorageError } from "./errors";
@@ -37,6 +37,8 @@ export interface Save {
   branch: number;
   /** Length of the stored text. */
   size: number;
+  /** Lets a list name the career without reading it, even when it is damaged. */
+  title: CareerTitle;
 }
 
 export interface CareerRow {

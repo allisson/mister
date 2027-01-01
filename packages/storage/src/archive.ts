@@ -125,11 +125,12 @@ export async function readArchive(
     if (!image || name !== `assets/${image.id}`) throw new StorageError("invalidArchive", name);
     assets.set(image.id, image);
   }
-  for (const [name, { world }] of Object.entries({
+  for (const [name, { world, teamId }] of Object.entries({
     "initial.json": initial,
     "career.json": career,
   })) {
-    if (checkWorld(world).length > 0) throw new StorageError("invalidArchive", name);
+    if (checkWorld(world).length > 0 || (teamId && !world.teams[teamId]))
+      throw new StorageError("invalidArchive", name);
     const missing = worldAssets(world).find((id) => !assets.has(id));
     if (missing) throw new StorageError("missingAsset", missing);
   }
