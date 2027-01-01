@@ -20,6 +20,7 @@ describe("simulation code gives the same results on every device", () => {
   it("finds the files to check", () => {
     expect(files).toContain("packages/core/src/random.ts");
     expect(files).toContain("packages/simulation/src/processor.ts");
+    expect(files).toContain("packages/generator/src/world.ts");
   });
 
   it.each(files)("%s", (file) => {
