@@ -34,7 +34,7 @@ The manager controls football operations, the squad and sporting budgets. The bo
 | pnpm workspace | Responsibility |
 |---|---|
 | apps/web | React, Vite, React Router, Zustand for UI state, Worker orchestration, installation and updates |
-| packages/ui | Tailwind CSS, Radix UI, accessible components, translations and themes |
+| packages/ui | Tailwind CSS, Radix UI, accessible components, translations with i18next and themes |
 | packages/core | IDs, money, clock, events, TypeScript contracts and reproducible randomness |
 | packages/simulation | World state, commands, calendar, AI decisions and period closing |
 | packages/competitions | Rules interpreter, draws, fixtures, standings and qualification slots |
@@ -45,7 +45,7 @@ The manager controls football operations, the squad and sporting budgets. The bo
 | packages/generator | Fictional world and youth development |
 | packages/testing | Scenarios, statistical lab and long simulations |
 
-Create packages as needed. Core must not import React, Three.js, storage, networking or the device clock. Competitions and matches depend on core. Simulation coordinates both. Adapters provide persistence and messaging. Run the same engine in the Worker and headless tests. Consider Rust/WASM only after profiling.
+Create packages as needed. Core must not import React, Three.js, storage, networking or the device clock. Competitions and matches depend on core. Simulation coordinates both. Adapters provide persistence and messaging. Run the same engine in the Worker and headless tests. Consider Rust/WASM only after profiling. Lint and format with Biome.
 
 ### Execution protocol
 
@@ -216,7 +216,7 @@ Tables support priority columns, a pinned first column, local scrolling, sorting
 
 Add Home, messages, manager, squad, profiles, comparisons, tactics, training, calendar, match, competitions, market, scouting, contracts, finances, board, staff, academy, history, world, settings, saves and packs as their phases arrive.
 
-Deploy static files over HTTPS with a manifest, icons and Workbox via vite-plugin-pwa. Cache the shell, routes, Worker, database and essential local assets before showing offline readiness. Keep versioned caches separate from saves. Announce updates and activate at a safe checkpoint after backup. Pause and attempt to persist when hidden. Resume from the latest consistent revision even after process termination.
+Deploy static files over HTTPS at the domain root, on a host that serves index.html for unknown paths, with a manifest, icons and Workbox via vite-plugin-pwa. Cache the shell, routes, Worker, database and essential local assets before showing offline readiness. Keep versioned caches separate from saves. Announce updates and activate at a safe checkpoint after backup. Pause and attempt to persist when hidden. Resume from the latest consistent revision even after process termination.
 
 | Indicator | Initial target |
 |---|---|

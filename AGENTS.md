@@ -16,13 +16,14 @@ Keep repository documentation, code identifiers, comments and test names in Engl
 
 Use pnpm workspaces, strict TypeScript, Vite and React. Check the root manifest, lockfile and CI before choosing commands. During initial bootstrap, create missing tooling as its roadmap task comes due. Pin the package manager and commit the lockfile with dependency changes.
 
-These are the intended root commands once configured. Check available scripts with `pnpm run`. If scripts differ, use the actual commands and keep this list current.
+These are the root commands. Check available scripts with `pnpm run`. If scripts differ, use the actual commands and keep this list current. Playwright builds the app and serves it on port 4327. Install its browsers once with `pnpm exec playwright install chromium webkit`.
 
 | Purpose | Command |
 |---|---|
 | Reproduce a locked install | `pnpm install --frozen-lockfile` |
 | Run the local app | `pnpm dev` |
 | Check style and types | `pnpm lint` and `pnpm typecheck` |
+| Apply formatting and safe fixes | `pnpm format` |
 | Run Vitest once | `pnpm exec vitest run` |
 | Build production assets | `pnpm build` |
 | Run browser journeys | `pnpm exec playwright test` |

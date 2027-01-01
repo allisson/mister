@@ -1,8 +1,8 @@
 # Mister | Implementation roadmap
 
-Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F00.1**
+Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F00.3**
 
-Decisions D01–D12, A3, B2 progressing to B3 and C4 are approved. All checkboxes below represent pending implementation work.
+Decisions D01–D12, A3, B2 progressing to B3 and C4 are approved. Open checkboxes below represent pending implementation work.
 
 ## How to resume
 
@@ -26,10 +26,10 @@ Dependencies indicate minimum starting requirements. Each milestone requires all
 
 Dependencies — · Specification § 2, 9
 
-- [ ] Initialize Git if needed, pnpm workspaces, strict TypeScript, Vite and React. Pin versions and commit the lockfile.
-- [ ] Build a responsive pt-BR shell with theme, focus, navigation and initial manifest.
+- [x] Initialize Git if needed, pnpm workspaces, strict TypeScript, Vite and React. Pin versions and commit the lockfile.
+- [x] Build a responsive pt-BR shell with theme, focus, navigation and initial manifest.
 - [ ] Configure lint, type checking, Vitest, Testing Library, Playwright and build in CI.
-- [ ] **Acceptance** — A clean install builds and opens at 320 px and on desktop without horizontal page scrolling.
+- [x] **Acceptance** — A clean install builds and opens at 320 px and on desktop without horizontal page scrolling.
 
 ## F01 — Domain contracts
 
@@ -285,3 +285,4 @@ Dependencies 25 · Specification § 7–10
 | Date | Phase and version | Evidence and outcome | Open issue | Next task |
 |---|---|---|---|---|
 | 2027-01-01 | Planning | Scope approved and documents prepared | Implementation pending | F00.1 |
+| 2027-01-01 | F00.1, F00.2 and F00.4, unreleased | Clean clone: frozen install, lint, typecheck, 3 Vitest tests, build and 39 Playwright tests passed in Chromium (320 px, landscape, desktop) and emulated WebKit (320 px). The keyboard test is skipped in WebKit. | F00.3: the CI workflow is written but has not run on GitHub. No real-device test. | F00.3 |
