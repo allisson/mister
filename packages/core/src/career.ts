@@ -7,6 +7,9 @@ import { randomStateSchema } from "./random";
 
 const versionedSourceSchema = z.strictObject({ id: z.string().min(1), version: z.string().min(1) });
 
+/** Raise when the same commands would give a different career. */
+export const engineVersion = 1;
+
 /** Plain data only, so a career can be cloned, stored and compared as JSON. */
 export const careerSchema = z.strictObject({
   schemaVersion: z.literal(1),

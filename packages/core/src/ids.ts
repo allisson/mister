@@ -40,3 +40,10 @@ export type CommandId = z.infer<typeof commandIdSchema>;
 export function careerEntityId<K extends EntityKind>(kind: K, counter: number): EntityId<K> {
   return entityIdSchemas[kind].parse(`career:${kind.toUpperCase()}-${counter}`) as EntityId<K>;
 }
+
+/** SHA-256 of an image's bytes, in hexadecimal. The same image always has the same ID. */
+export const assetIdSchema = z
+  .string()
+  .regex(/^[0-9a-f]{64}$/)
+  .brand<"AssetId">();
+export type AssetId = z.infer<typeof assetIdSchema>;

@@ -1,0 +1,17 @@
+{
+  "name": "@mister/data-packs",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mister/core": "workspace:*",
+    "fflate": "0.8.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@mister/generator": "workspace:*"
+  }
+}

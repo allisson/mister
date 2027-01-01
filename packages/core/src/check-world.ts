@@ -7,6 +7,8 @@ export type WorldProblem = {
   reason: "missingReference" | "keyMismatch" | "repeatedPlayer";
   /** The ID that is missing, different from its key or repeated. */
   value: string;
+  /** For a repeated player, the other team that has the player. */
+  otherId?: string;
 };
 
 /** Finds what worldSchema cannot see: IDs that do not match each other across collections. */
@@ -53,19 +55,21 @@ export function checkWorld(world: World): WorldProblem[] {
     ["clubId", "clubs", contract.clubId],
   ]);
 
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
   for (const [id, team] of Object.entries(world.teams)) {
     for (const player of team.squad) {
-      if (seen.has(player)) {
+      const otherId = seen.get(player);
+      if (otherId !== undefined) {
         problems.push({
           collection: "teams",
           id,
           field: "squad",
           reason: "repeatedPlayer",
           value: player,
+          otherId,
         });
       }
-      seen.add(player);
+      seen.set(player, id);
     }
   }
   return problems;
