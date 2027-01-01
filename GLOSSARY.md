@@ -63,3 +63,15 @@ _Avoid_: Year, edition
 **Match** (pt-BR: Partida):
 One contest between two teams in an edition.
 _Avoid_: Game, fixture
+
+**Region** (pt-BR: Estado):
+A country's first-level division. In Brazil, a state.
+_Avoid_: Macro-region (Nordeste, Sul)
+
+**Ability** (pt-BR: Capacidade):
+How good a player is now in a position. The interface never shows it.
+_Avoid_: Overall, strength
+
+**Potential** (pt-BR: Potencial):
+The highest ability a player can reach. It is never below the current ability, and the interface never shows it.
+_Avoid_: Talent
