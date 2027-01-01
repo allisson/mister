@@ -117,6 +117,8 @@ describe("the open career", () => {
   it("moves to another device through a file", async () => {
     const id = await game.createCareer(choice);
     const file = await game.exportCareer(id);
+    // Chrome on Android adds ".zip" to the name of a file with the ZIP type.
+    expect(file.type).toBe("application/octet-stream");
     name = `game-${++number}`;
     const other = openTab();
     await other.openCareer(await other.importCareer(file));
