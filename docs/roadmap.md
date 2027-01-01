@@ -1,6 +1,6 @@
 # Mister | Implementation roadmap
 
-Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F00.3**
+Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F01.1**
 
 Decisions D01–D12, A3, B2 progressing to B3 and C4 are approved. Open checkboxes below represent pending implementation work.
 
@@ -28,7 +28,7 @@ Dependencies — · Specification § 2, 9
 
 - [x] Initialize Git if needed, pnpm workspaces, strict TypeScript, Vite and React. Pin versions and commit the lockfile.
 - [x] Build a responsive pt-BR shell with theme, focus, navigation and initial manifest.
-- [ ] Configure lint, type checking, Vitest, Testing Library, Playwright and build in CI.
+- [x] Configure lint, type checking, Vitest, Testing Library, Playwright and build in CI.
 - [x] **Acceptance** — A clean install builds and opens at 320 px and on desktop without horizontal page scrolling.
 
 ## F01 — Domain contracts
@@ -286,3 +286,4 @@ Dependencies 25 · Specification § 7–10
 |---|---|---|---|---|
 | 2027-01-01 | Planning | Scope approved and documents prepared | Implementation pending | F00.1 |
 | 2027-01-01 | F00.1, F00.2 and F00.4, unreleased | Clean clone: frozen install, lint, typecheck, 3 Vitest tests, build and 39 Playwright tests passed in Chromium (320 px, landscape, desktop) and emulated WebKit (320 px). The keyboard test is skipped in WebKit. | F00.3: the CI workflow is written but has not run on GitHub. No real-device test. | F00.3 |
+| 2027-01-01 | F00 closed, unreleased | The CI workflow passed on GitHub for 3d2936d ([PR #1](https://github.com/allisson/mister/pull/1)): install, lint, typecheck, Vitest, build and Playwright. | No real-device test. | F01.1 |
