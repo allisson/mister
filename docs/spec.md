@@ -49,7 +49,7 @@ Create packages as needed. Core must not import React, Three.js, storage, networ
 
 ### Execution protocol
 
-- One Worker owns the open career and every access to storage. It answers the page one call at a time, so that two calls never change the career together. It wraps the command processor in packages/simulation, which also runs without a browser. UI commands carry commandId, careerId, expectedRevision, type and payload. Examples include SetLineup, AdvanceUntilStop, StartMatch, ChangeTactics and SubmitOffer.
+- One Worker owns the open career and every access to storage. It answers the page one call at a time, so that two calls never change the career together. It wraps the command processor in packages/simulation, which also runs without a browser. UI commands carry commandId, careerId, expectedRevision, type and payload. Examples include SetLineup, AdvanceDay, StartMatch, ChangeTactics and SubmitOffer.
 - Validate revision, actor, phase and rules before applying a command. Return the revision, events and changes or an error identifying the field and reason. Each accepted command adds one to the revision. Retrying a command must not duplicate effects: the career keeps its last 100 responses and returns the original one. Reusing a commandId with different content is an error, and a retry older than that is rejected as stale. A second tab opens the career read-only while another writer is active.
 - Queries return projections such as ClubView and PlayerView, with ratings already on the 1 to 20 scale and without ability, potential or hidden attributes. Paginate a query when its result can grow without limit. A squad and the list of clubs are sent whole. Avoid transferring the whole world on each change. Send spatial samples in bounded batches and allow cancellation at safe progress checkpoints.
 - Fix the seed, engine version, settings and event order. Results are the same [on every device](adr/0001-same-results-on-every-device.md). Isolate random streams by domain and match. Use fixed steps and stable internal IDs to break queue ties. Sporting draws follow competition rules. Cameras, frame rate and audio never consume simulation randomness.
@@ -71,7 +71,7 @@ IDs are immutable and independent of names, standings and seasons. Database IDs 
 | Competition | Organizer, rule versions, stages and qualification sources |
 | Edition | Period, frozen rule version, participants, fixtures, sanctions and results |
 | Match | Edition, stage, clubs, venue, kickoff, seed, lineups, events and score |
-| Career | Manager, the team in charge of or none, world, clock, revision, resolved packs, versions and random state |
+| Career | Manager, the team in charge of or none, world, clock, event queue, messages, revision, resolved packs, versions and random state |
 
 Store money as integer minor units with its currency, moments as UTC milliseconds and birth and contract dates as calendar dates. A team holds its squad as a list of person IDs, and a player belongs to one squad at a time. Fields arrive with the phase that uses them: foreign players, name pools, local calendars, managers, injuries, suspensions, loans, contract clauses, club philosophy, staff roles and tactical plans are not in the first contracts.
 
@@ -126,6 +126,12 @@ Limits are 100 MB for the file, 200 MB and 5,000 files extracted, 20 MB for each
 ## 5. Calendar and competitions
 
 Use timestamps and competition time zones. Model seasons by start and end dates, including August–May. Order the queue by time, priority and ID. At equal times, process eligibility changes before lineup selection and finish simultaneous matches before calculating standings and qualification. Stop for required decisions, fixtures, deadlines, major injuries or selected events. Holidays honor return conditions.
+
+- Continue sends one AdvanceDay command per day until something stops the game, so that stopping or closing the game never loses more than the day under way. A day goes to 9:00 of the next date where the manager works. An event that stops leaves the clock at its own moment, after everything simultaneous has happened. The game pauses while hidden.
+- A notice stops the game, except on holiday. A required decision always does. A holiday lasts until a date at most one year ahead. National public holidays arrive with the local calendars. Each stop makes an autosave. Stopping by hand does not, because the day is already stored.
+- Every year has three notices: contracts about to end on December 1, contracts renewed on December 31 and the new year on January 1. Until the market of phase 14, every club renews each contract that ends in the year until December 31 of the next one, with the same wage.
+- Messages store a type and the people involved, and the interface writes the text. Nothing deletes them yet. Set a limit in phase 12, when matches create many.
+- The simulation has its own table of time zones, for Brazil only and without daylight saving. Packs with another zone are refused. A career that already holds one uses the time of Brasília.
 
 ### Declarative regulations
 
