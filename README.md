@@ -1,6 +1,6 @@
 # Mister
 
-An offline-first football management game for the browser.
+An offline-first football management game for the browser. Play it at <https://mister.allisson.dev>.
 
 ```sh
 pnpm install --frozen-lockfile
