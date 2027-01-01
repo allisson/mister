@@ -2,6 +2,7 @@ import { z } from "zod";
 import { instantSchema } from "./dates";
 import { worldSchema } from "./entities";
 import { careerIdSchema, entityIdSchemas } from "./ids";
+import { randomStateSchema } from "./random";
 
 const versionedSourceSchema = z.strictObject({ id: z.string().min(1), version: z.string().min(1) });
 
@@ -19,6 +20,8 @@ export const careerSchema = z.strictObject({
   revision: z.int().nonnegative(),
   nextEntityNumber: z.int().positive(),
   nextEventSequence: z.int().positive(),
+  /** State of each random stream already used, by name. */
+  random: z.record(z.string(), randomStateSchema),
   world: worldSchema,
 });
 export type Career = z.infer<typeof careerSchema>;
