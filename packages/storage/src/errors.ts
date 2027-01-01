@@ -11,6 +11,7 @@ export class StorageError extends Error {
       | "damaged"
       | "newerVersion"
       | "missingAsset"
+      | "incompatiblePacks"
       | "invalidArchive"
       | "archiveTooLarge",
     readonly detail?: string,

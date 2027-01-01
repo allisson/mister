@@ -1,0 +1,324 @@
+import {
+  type ComponentProps,
+  type InputHTMLAttributes,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
+import { textOn } from "./club-colors";
+
+const paths = {
+  home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z",
+  squad:
+    "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2.5.8 4 2.7 4 5.5",
+  tactics:
+    "M4 3h16v18H4zM4 12h16M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM9 3v3h6V3M9 21v-3h6v3",
+  calendar: "M4 6h16v14H4zM4 10.5h16M8 3v5M16 3v5",
+  more: "M4 7h16M4 12h16M4 17h16",
+  back: "M15 5l-7 7 7 7",
+  next: "M9 5l7 7-7 7",
+  up: "M6 15l6-6 6 6",
+  down: "M6 9l6 6 6-6",
+  search: "M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM16 16l4 4",
+  file: "M7 3h7l4 4v14H7zM14 3v5h4M12 12v6M9 15l3-3 3 3",
+  check: "M5 12l5 5 9-10",
+  trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
+};
+export type IconName = keyof typeof paths;
+
+/** Always decorative: the control or text beside it carries the meaning. */
+export function Icon({ name, className = "size-5" }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={`shrink-0 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round] ${className}`}
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+
+const buttonColors = {
+  main: "bg-accent text-on-accent",
+  line: "border border-line bg-surface text-ink",
+  danger: "bg-danger text-on-danger",
+  text: "text-accent",
+};
+
+/** For links and file pickers that must look like a button. */
+export function buttonClass(look: keyof typeof buttonColors = "main", size: "md" | "sm" = "md") {
+  const shape = size === "md" ? "min-h-12 px-4" : "min-h-11 px-3 text-sm";
+  return `inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg text-center font-bold disabled:cursor-default disabled:opacity-50 ${shape} ${buttonColors[look]}`;
+}
+
+export function Button({
+  look,
+  size,
+  className = "",
+  ...props
+}: ComponentProps<"button"> & {
+  look?: keyof typeof buttonColors;
+  size?: "md" | "sm";
+}) {
+  return <button type="button" className={`${buttonClass(look, size)} ${className}`} {...props} />;
+}
+
+export function IconButton({
+  icon,
+  label,
+  ...props
+}: ComponentProps<"button"> & { icon: IconName; label: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface disabled:cursor-default disabled:border-soft disabled:text-line"
+      {...props}
+    >
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+/** A button that opens the file picker of the device. */
+export function FileButton({
+  look,
+  children,
+  onFile,
+}: {
+  look?: keyof typeof buttonColors;
+  children: ReactNode;
+  onFile: (file: File) => void;
+}) {
+  return (
+    <label
+      className={`${buttonClass(look)} has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent`}
+    >
+      {children}
+      <input
+        type="file"
+        className="sr-only"
+        onChange={({ target }) => {
+          const file = target.files?.[0];
+          // Choosing the same file again must work, after the user corrects it.
+          target.value = "";
+          if (file) onFile(file);
+        }}
+      />
+    </label>
+  );
+}
+
+const field = "min-h-12 w-full rounded-lg border border-line bg-surface px-3 text-base";
+
+export function TextField({
+  label,
+  hint,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="font-semibold">
+        {label}
+      </label>
+      <input id={id} className={field} aria-describedby={hint && `${id}-hint`} {...props} />
+      {hint && (
+        <p id={`${id}-hint`} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function SearchField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="relative">
+      <Icon name="search" className="absolute top-3.5 left-3 size-5 text-muted" />
+      <input
+        type="search"
+        aria-label={label}
+        placeholder={label}
+        value={value}
+        onChange={({ target }) => onChange(target.value)}
+        className={`${field} pl-10 placeholder:text-muted`}
+      />
+    </div>
+  );
+}
+
+export function Panel({
+  children,
+  className = "px-4",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <div className={`rounded-xl border border-soft bg-surface ${className}`}>{children}</div>;
+}
+
+/** Rows of one panel, with a line between them. */
+export function List({ children }: { children: ReactNode }) {
+  return (
+    <ul className="divide-y divide-soft rounded-xl border border-soft bg-surface px-4">
+      {children}
+    </ul>
+  );
+}
+
+/** Pairs of name and value. */
+export function Facts({ items }: { items: readonly (readonly [string, ReactNode])[] }) {
+  return (
+    <dl className="divide-y divide-soft rounded-xl border border-soft bg-surface px-4">
+      {items.map(([name, value]) => (
+        <div key={name} className="flex items-baseline justify-between gap-3 py-2.5">
+          <dt className="text-muted">{name}</dt>
+          <dd className="text-right font-semibold">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const bannerColors = {
+  info: "bg-info",
+  warning: "bg-warning",
+  danger: "bg-alert",
+};
+
+/** A message across the top of the screen. */
+export function Banner({
+  look,
+  title,
+  children,
+  actions,
+}: {
+  look: keyof typeof bannerColors;
+  title: string;
+  children?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div role="status" className={`flex flex-col gap-1 px-4 py-3.5 md:px-8 ${bannerColors[look]}`}>
+      <p className="font-bold">{title}</p>
+      {children && <p>{children}</p>}
+      {actions && <div className="mt-2 flex flex-wrap gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/** Blocks the rest of the screen until the user answers. Escape is the same as `onClose`. */
+export function Dialog({
+  title,
+  children,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      className="m-auto mb-4 w-[min(100%-2rem,28rem)] rounded-2xl bg-surface p-5 text-ink backdrop:bg-black/60 md:mb-auto"
+    >
+      <div className="flex flex-col gap-3.5">
+        <h2 id={id} className="text-xl font-bold">
+          {title}
+        </h2>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+export interface ClubLook {
+  name: string;
+  primaryColor: string;
+  secondaryColor: string;
+}
+
+/** The pack's badge or a shield in the club's colors. Always shown next to the club's name. */
+export function Crest({
+  club,
+  image,
+  className = "h-10",
+}: {
+  club: ClubLook;
+  image?: string | undefined;
+  className?: string;
+}) {
+  if (image) {
+    return (
+      <img src={image} alt="" className={`aspect-square shrink-0 object-contain ${className}`} />
+    );
+  }
+  const shield = "M3 3h42v27c0 12-9 19-21 24C12 49 3 42 3 30z";
+  return (
+    <svg aria-hidden="true" viewBox="0 0 48 56" className={`shrink-0 ${className}`}>
+      <path d={shield} fill={club.primaryColor} />
+      <path d="M3 3h42v11H3z" fill={club.secondaryColor} />
+      <path d={shield} className="fill-none stroke-line stroke-2" />
+      <text
+        x="24"
+        y="33"
+        textAnchor="middle"
+        fontSize="14"
+        fontWeight="800"
+        fill={textOn(club.primaryColor)}
+      >
+        {[...club.name].slice(0, 3).join("").toLocaleUpperCase("pt-BR")}
+      </text>
+    </svg>
+  );
+}
+
+/** The pack's photo or the person's initials. Always shown next to the person's name. */
+export function Avatar({
+  name,
+  color = "#4a5a73",
+  image,
+  className = "size-9 text-sm",
+}: {
+  name: string;
+  color?: string | undefined;
+  image?: string | undefined;
+  className?: string;
+}) {
+  const shape = `shrink-0 rounded-full ${className}`;
+  if (image) return <img src={image} alt="" className={`object-cover ${shape}`} />;
+  const words = name.split(/\s+/);
+  const initials = [words[0], words.length > 1 ? words.at(-1) : ""].map(
+    (word) => [...(word ?? "")][0],
+  );
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex items-center justify-center font-bold ${shape}`}
+      style={{ background: color, color: textOn(color) }}
+    >
+      {initials.join("").toLocaleUpperCase("pt-BR")}
+    </span>
+  );
+}

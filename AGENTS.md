@@ -32,7 +32,7 @@ These are the root commands. Check available scripts with `pnpm run`. If scripts
 
 - Keep domain types, IDs, the simulation clock and seeded randomness in `packages/core`. Keep React, Three.js, browser storage, network access and wall-clock time out of simulation logic.
 - Put rules and scheduling in `packages/competitions`, spatial play in `packages/match-engine` and world coordination in `packages/simulation`. Keep the engine runnable in headless tests.
-- The Worker owns active career state. Route mutations through validated, revision-checked, idempotent commands. Use paginated projections and bounded batches. Zustand holds UI state only.
+- The Worker owns active career state. Route mutations through validated, revision-checked, idempotent commands. Use paginated projections and bounded batches. Keep UI state in the address and in React, out of the Worker.
 - Use fixed simulation steps, stable event ordering and separate seeded streams by domain and match. Never use `Math.random()`, render frames or device time to decide sporting events.
 - Three.js in `packages/match-viewer` consumes simulation output. Replays, cameras and playback speed cannot change results. Instant and watched user matches use the same engine with identical outcomes for the same inputs and decisions.
 - Define competitions through typed, versioned rules per edition. Avoid country-name branches and hardcoded league sizes. Preserve completed editions. Verify official rules before claiming fidelity and label approximations.

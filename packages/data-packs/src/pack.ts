@@ -21,6 +21,8 @@ const versionSchema = z.string().regex(/^\d{1,6}\.\d{1,6}\.\d{1,6}$/);
 const manifestSchema = z.strictObject({
   id: packIdSchema,
   version: versionSchema,
+  /** Shown to the user instead of the ID. */
+  name: z.string().trim().min(1).max(60).optional(),
   schemaVersion: z.literal(1),
   baseId: z.string().min(1).max(64),
   /** `version` is the lowest one accepted. */

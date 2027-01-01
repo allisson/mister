@@ -68,6 +68,7 @@ export function createTestCareer(seed = "seed"): Career {
     database: { id: "test", version: "1.0.0" },
     packs: [],
     managerId: "TST-PERSON-1",
+    teamId: null,
     clock: 1_798_761_600_000, // 2027-01-01T00:00:00Z
     revision: 0,
     nextEntityNumber: 1,

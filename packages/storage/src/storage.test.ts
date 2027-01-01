@@ -369,6 +369,12 @@ describe("packs", () => {
 });
 
 describe("archives", () => {
+  it("refuses a career whose manager has a team that does not exist", async () => {
+    const careerId = await newCareer({ teamId: entityIdSchemas.team.parse("NOWHERE") });
+    const file = await storage.exportCareer(careerId);
+    expect(await reasonOf(storage.importCareer(file))).toBe("invalidArchive");
+  });
+
   let careerId: CareerId;
   let session: CareerSession;
   let assets: Map<AssetId, Asset>;

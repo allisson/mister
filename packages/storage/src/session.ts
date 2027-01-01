@@ -1,4 +1,4 @@
-import type { Career, CareerId } from "@mister/core";
+import { type Career, type CareerId, careerTitle } from "@mister/core";
 import { lineage, type MisterDatabase, type Save, type SaveKind } from "./database";
 import { StorageError } from "./errors";
 import { type CareerFormats, readCareer } from "./formats";
@@ -223,6 +223,7 @@ export async function putSave(
     clock,
     savedAt: Date.now(),
     size: json.length,
+    title: careerTitle(career),
   });
 }
 

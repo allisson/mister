@@ -8,7 +8,14 @@
   --color-ink: light-dark(#0b1f3a, #e8eef7);
   --color-muted: light-dark(#4a5a73, #a9b7cc);
   --color-line: light-dark(#76859c, #6b7d9a);
+  --color-soft: light-dark(#dbe2ec, #263553);
   --color-accent: light-dark(#14713d, #4cc383);
+  --color-on-accent: light-dark(#ffffff, #06210f);
+  --color-danger: light-dark(#b3261e, #ff9b92);
+  --color-on-danger: light-dark(#ffffff, #2b0806);
+  --color-info: light-dark(#e3f3e9, #12341f);
+  --color-warning: light-dark(#fff4d6, #3a2f12);
+  --color-alert: light-dark(#fdecea, #3a1a1c);
 }
 
 @layer base {

@@ -1,0 +1,8 @@
+# Cloudflare Pages. no-transform keeps Cloudflare from injecting its analytics script: the game
+# collects nothing and calls no service. Every unknown path serves index.html, so it covers all.
+/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+# It also turns compression off, so the large files go back to revalidation alone.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate

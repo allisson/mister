@@ -90,8 +90,15 @@ describe("readPack", () => {
     const many = zipFile(Object.fromEntries(names.map((name) => [name, empty])));
     expect(await problemsOf(many)).toEqual([{ reason: "tooLarge", file: undefined }]);
 
-    const large = new Uint8Array(2_000_000);
-    const heavy = zipFile(Object.fromEntries(names.slice(0, 101).map((name) => [name, large])));
+    // Only the declared sizes count here, and compressing 202 MB would take seconds.
+    const some = zipFile(Object.fromEntries(names.slice(0, 101).map((name) => [name, empty])));
+    const heavy = await forge(some, (view) => {
+      let position = directoryOf(view);
+      for (let i = 0; i < 101; i++) {
+        view.setUint32(position + 24, 2_000_000, true);
+        position += 46 + view.getUint16(position + 28, true);
+      }
+    });
     expect(await problemsOf(heavy)).toEqual([{ reason: "tooLarge", file: undefined }]);
   });
 

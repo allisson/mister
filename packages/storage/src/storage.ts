@@ -13,14 +13,7 @@ import {
   type Pack,
 } from "@mister/data-packs";
 import { type CareerContent, readArchive, writeArchive } from "./archive";
-import {
-  type CareerRow,
-  type CommandRow,
-  lineage,
-  MisterDatabase,
-  type Save,
-  type SaveKind,
-} from "./database";
+import { type CommandRow, lineage, MisterDatabase, type Save, type SaveKind } from "./database";
 import { StorageError } from "./errors";
 import { type CareerFormats, careerFormats, readCareer } from "./formats";
 import { CareerSession, lockCareer, putCurrent, putSave } from "./session";
@@ -81,8 +74,11 @@ export class MisterStorage {
 
   // Careers
 
-  careers(): Promise<CareerRow[]> {
-    return this.database.careers.toArray();
+  /** The present of every career, most recently saved first. */
+  async careers(): Promise<Save[]> {
+    const ids = await this.database.careers.toCollection().primaryKeys();
+    const current = await this.database.saves.bulkGet(ids);
+    return current.filter((save) => save !== undefined).sort((a, b) => b.savedAt - a.savedAt);
   }
 
   saves(careerId: CareerId): Promise<Save[]> {
@@ -153,11 +149,6 @@ export class MisterStorage {
   async usage(): Promise<{ used: number | undefined; available: number | undefined }> {
     const { usage, quota } = (await navigator.storage?.estimate?.()) ?? {};
     return { used: usage, available: quota };
-  }
-
-  /** Asks the browser not to delete the careers when the device runs out of space. */
-  async requestPersistence(): Promise<boolean> {
-    return (await navigator.storage?.persist?.()) ?? false;
   }
 
   private async readContent(careerId: CareerId, saveId: string): Promise<CareerContent> {
