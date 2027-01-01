@@ -132,7 +132,8 @@ export class MisterStorage {
   async exportCareer(careerId: CareerId, saveId: string = careerId): Promise<Blob> {
     const content = await this.readContent(careerId, saveId);
     for (const json of [content.initial, content.career]) readCareer(json, this.formats);
-    return new Blob([await writeArchive(content)], { type: "application/zip" });
+    // With the ZIP type, Chrome on Android saves the file as ".mister.zip".
+    return new Blob([await writeArchive(content)], { type: "application/octet-stream" });
   }
 
   /** Restores a .mister file as a new career and returns its ID. */
