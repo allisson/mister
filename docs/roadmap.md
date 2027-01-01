@@ -62,7 +62,7 @@ Dependencies 02 · Specification § 4
 
 Dependencies 03 · Specification § 1, 9
 
-- [ ] Build career creation, resume, settings and pack management via touch and drag and drop.
+- [ ] Run the command processor in a Worker. Build career creation, resume, settings and pack management via touch and drag and drop.
 - [ ] Implement mobile and desktop navigation, Home, squad, profiles, filters and compact tables.
 - [ ] Prepare complete caching, offline readiness and deferred updates.
 - [ ] **Acceptance** — After setup, reopen in airplane mode, create a career, import a pack and view the squad offline.
