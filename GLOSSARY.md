@@ -128,6 +128,26 @@ _Avoid_: Year, edition
 One contest between two teams in an edition.
 _Avoid_: Game, fixture
 
+**Lineup** (pt-BR: Escalação):
+The eleven who start a match for a team, each with a place on the pitch, and its bench.
+_Avoid_: Squad, formation
+
+**Bench** (pt-BR: Banco de reservas):
+The players who can come on during a match.
+_Avoid_: Reserves (a team of the club)
+
+**Match Event** (pt-BR: Lance):
+One fact of a match, with its moment, its players and its place on the pitch. The score follows from them.
+_Avoid_: Play, incident
+
+**Stoppage** (pt-BR: Paralisação):
+A period of a match in which the ball is out of play.
+_Avoid_: Stop (of the calendar), pause
+
+**Restart** (pt-BR: Reinício):
+The kick, throw or drop that puts the ball back in play.
+_Avoid_: Set piece (only the ones that are prepared)
+
 **Region** (pt-BR: Estado):
 A country's first-level division. In Brazil, a state.
 _Avoid_: Macro-region (Nordeste, Sul)

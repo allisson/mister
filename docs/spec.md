@@ -237,12 +237,18 @@ Plan weekly physical, technical and tactical work, recovery, preseason and indiv
 
 Measure the configurable pitch in meters. Agents have position, orientation, velocity, acceleration, intent and energy. Track ball trajectory in three dimensions, possession and last touch. Match states include preparation, live play, stoppage, restart, half-time, extra time, shootout and completion.
 
-1. Apply valid commands and observe the pitch every 50 ms of simulated time. Reassess agents 2–5 times per simulated second and team shape on events. Validate these frequencies through profiling.
+1. Apply valid commands and observe the pitch every 50 ms of simulated time. Reassess agents 2–5 times per simulated second and team shape on events. Every player looks at the pitch four times per second. A whole match takes about one second on a mid-range phone.
 2. Generate legal actions. Off the ball, seek space, offer passing lanes, press, cover or recover shape. On the ball, evaluate passing, carrying, dribbling, shooting, crossing, shielding and waiting.
-3. Score options by progress, scoring chance, turnover risk, pressure, instructions, attributes and fatigue. Separate decision quality from execution accuracy. Log factors in diagnostic mode.
+3. Score options by progress, scoring chance, turnover risk, pressure, instructions, attributes and fatigue. Separate decision quality from execution accuracy. Logging the factors arrives with the lab.
 4. Resolve simultaneous intentions, movement, trajectories, challenges, interceptions, saves and rebounds. Officiating handles offside, advantage, fouls, cards, injuries, balls out of play, goals, added time and restarts.
-5. Emit events with sequence, time, actors, location and outcome. Derive commentary, statistics and visuals from the same stream. Events determine the score.
+5. Emit events with sequence, time, actors, location and outcome. Derive commentary, statistics and visuals from the same stream. Events determine the score. Goals [come from the ball](adr/0002-goals-come-from-the-ball.md) and not from a drawn chance.
 6. Apply tactical changes at the next permitted step. Substitutions await legal stoppages. Revalidate limits and windows on execution. Pause freezes the clock. Stop at mandatory decisions unless delegated.
+
+The engine in packages/match-engine receives players, lineups with coordinates, rules and a seed, and knows nothing about clubs or careers. `advanceMatch` plays any number of steps, returns the events and stops at every interval. Its state is plain data that can be saved at any step and resumed with the same events to the end. Trajectories are read from the state between calls and never stored. Until the lineup editor, both teams play 4-4-2 with their best available players and a bench of 12.
+
+The default rules follow the [Laws of the Game 2026/27](https://www.theifab.com/laws/latest/the-players/): two halves of 45 minutes, five substitutions in three stoppages plus half-time, one more in extra time, and no match with fewer than seven players in a team. Such a match is abandoned with its score, and the competition decides the consequence. Extra time and a shootout depend on the match. Substitutions without orders replace injured players, tired players and a goalkeeper who was sent off. Consistency, pressure handling, temperament and injury proneness influence a match and never appear in its events.
+
+These are approximations: added time is estimated from goals, cards, injuries and substitutions, every foul outside the box gives a direct free kick, an injured player always leaves, and there is no handball, video review, concussion substitution or time limit for restarts. Weather and referees do not vary.
 
 Run the full engine for the user's match including instant results, reduced simulation for other active games and statistical simulation in passive leagues. Share strength factors and calibrate distributions. Identical commands and automatic decisions must produce the same result across viewing modes. Highlights advance in batches, retain preceding context and stop at major incidents. Replay reads a copy of the circular buffer without changing match state.
 
