@@ -1,15 +1,20 @@
 import { expect, test } from "@playwright/test";
+import { overflowing } from "./app";
 
 const screens = [
-  { path: "/", title: "Início" },
+  { path: "/", title: "Início", heading: "Assuma um clube" },
   { path: "/elenco", title: "Elenco" },
   { path: "/tatica", title: "Tática" },
   { path: "/calendario", title: "Calendário" },
   { path: "/mais", title: "Mais" },
+  { path: "/carreiras", title: "Carreiras" },
+  { path: "/carreiras/nova", title: "Nova carreira" },
+  { path: "/pacotes", title: "Pacotes de dados" },
+  { path: "/configuracoes", title: "Configurações" },
   { path: "/nao-existe", title: "Página não encontrada" },
 ];
 
-for (const { path, title } of screens) {
+for (const { path, title, heading = title } of screens) {
   test(`${path} opens directly without horizontal scrolling`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -18,16 +23,10 @@ for (const { path, title } of screens) {
     });
 
     await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
     await expect(page).toHaveTitle(`${title} · Mister`);
 
-    // Inner scrollers and clipped labels count too, not only the page.
-    const overflowing = await page.evaluate(() =>
-      [document.documentElement, ...document.querySelectorAll("main, nav, nav a")]
-        .filter((element) => element.scrollWidth > element.clientWidth)
-        .map((element) => element.tagName),
-    );
-    expect(overflowing).toEqual([]);
+    expect(await overflowing(page)).toEqual([]);
     expect(errors).toEqual([]);
   });
 }
@@ -36,7 +35,7 @@ test("navigation reaches every destination with touch-sized targets", async ({ p
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Navegação principal" });
 
-  for (const { path, title } of screens.slice(0, 5)) {
+  for (const { path, title, heading = title } of screens.slice(0, 5)) {
     const link = nav.getByRole("link", { name: title });
     await expect(link).toBeInViewport({ ratio: 1 });
     const box = await link.boundingBox();
@@ -45,7 +44,7 @@ test("navigation reaches every destination with touch-sized targets", async ({ p
     await link.click();
     await expect(page).toHaveURL(path);
     await expect(link).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
 });
 
@@ -61,7 +60,7 @@ test("keyboard reaches the content and navigation with visible focus", async ({
   await expect(skipLink).toBeInViewport();
 
   await page.keyboard.press("Tab");
-  const home = page.getByRole("link", { name: "Início" });
+  const home = page.getByRole("link", { name: "Início", exact: true });
   await expect(home).toBeFocused();
   await expect(home).toHaveCSS("outline-style", "solid");
 
@@ -76,7 +75,7 @@ test("theme follows the system, can be overridden and survives a reload", async 
   const body = page.locator("body");
 
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/mais");
+  await page.goto("/configuracoes");
   await expect(body).toHaveCSS("background-color", dark);
 
   await page.getByRole("radio", { name: "Claro" }).check();

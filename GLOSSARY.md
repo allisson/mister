@@ -36,6 +36,10 @@ _Avoid_: Career, backup
 A point of a career that the game keeps by itself. Only the three newest remain.
 _Avoid_: Checkpoint
 
+**Seed** (pt-BR: Semente):
+A short text that decides the chance events of a career. The same seed and decisions give the same results.
+_Avoid_: Code, key
+
 **Manager** (pt-BR: Técnico):
 The person in charge of a team, whether the user or the AI.
 _Avoid_: Coach, head coach

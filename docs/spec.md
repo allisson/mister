@@ -20,7 +20,7 @@ Mister is an original browser-based football management game. Managers make deci
 
 ### Reference journey
 
-1. Start a career. Select a database, packs, optional seed, countries, detail levels and difficulty. Review estimated storage and settings before creation.
+1. Start a career. Choose the manager's name and birth date, a club and an optional seed. Review the installed packs and estimated storage before creation. Countries, detail levels and difficulty join the form with the phases that give them effect.
 2. Create a manager and take over a club. The full release also supports starting unemployed and receiving offers based on reputation.
 3. Open Home to see the next opponent, league position, actionable alerts and Continue. The inbox groups nonessential news.
 4. Choose the starting eleven, substitutes, captain, set-piece takers and game plan. Explain every eligibility issue and offer an assistant recommendation.
@@ -33,8 +33,8 @@ The manager controls football operations, the squad and sporting budgets. The bo
 
 | pnpm workspace | Responsibility |
 |---|---|
-| apps/web | React, Vite, React Router, Zustand for UI state, Worker orchestration, installation and updates |
-| packages/ui | Tailwind CSS, Radix UI, accessible components, translations with i18next and themes |
+| apps/web | React, Vite, React Router, the game service and its Worker, screens, installation and updates |
+| packages/ui | Tailwind CSS, accessible components on native elements, translations with i18next and themes |
 | packages/core | IDs, money, clock, events, contracts as Zod schemas with inferred types, and reproducible randomness |
 | packages/simulation | World state, commands, calendar, AI decisions and period closing |
 | packages/competitions | Rules interpreter, draws, fixtures, standings and qualification slots |
@@ -45,13 +45,13 @@ The manager controls football operations, the squad and sporting budgets. The bo
 | packages/generator | Fictional world and youth development |
 | packages/testing | Scenarios, statistical lab and long simulations |
 
-Create packages as needed. Core must not import React, Three.js, storage, networking or the device clock. Competitions and matches depend on core. Simulation coordinates both. Adapters provide persistence and messaging. Run the same engine in the Worker and headless tests. Consider Rust/WASM only after profiling. Lint and format with Biome.
+Create packages as needed. Core must not import React, Three.js, storage, networking or the device clock. Competitions and matches depend on core. Simulation coordinates both. Adapters provide persistence and messaging. Run the same engine in the Worker and headless tests. Consider Rust/WASM only after profiling. Lint and format with Biome. The address and React state hold the state of the interface. Add Zustand or Radix UI when a screen needs more than that.
 
 ### Execution protocol
 
-- One Worker owns the open career. It wraps the command processor in packages/simulation, which also runs without a browser. UI commands carry commandId, careerId, expectedRevision, type and payload. Examples include SetLineup, AdvanceUntilStop, StartMatch, ChangeTactics and SubmitOffer.
+- One Worker owns the open career and every access to storage. It answers the page one call at a time, so that two calls never change the career together. It wraps the command processor in packages/simulation, which also runs without a browser. UI commands carry commandId, careerId, expectedRevision, type and payload. Examples include SetLineup, AdvanceUntilStop, StartMatch, ChangeTactics and SubmitOffer.
 - Validate revision, actor, phase and rules before applying a command. Return the revision, events and changes or an error identifying the field and reason. Each accepted command adds one to the revision. Retrying a command must not duplicate effects: the career keeps its last 100 responses and returns the original one. Reusing a commandId with different content is an error, and a retry older than that is rejected as stale. A second tab opens the career read-only while another writer is active.
-- Paginated queries return projections such as SquadView and StandingsView. Avoid transferring the whole world on each change. Send spatial samples in bounded batches and allow cancellation at safe progress checkpoints.
+- Queries return projections such as ClubView and PlayerView, with ratings already on the 1 to 20 scale and without ability, potential or hidden attributes. Paginate a query when its result can grow without limit. A squad and the list of clubs are sent whole. Avoid transferring the whole world on each change. Send spatial samples in bounded batches and allow cancellation at safe progress checkpoints.
 - Fix the seed, engine version, settings and event order. Results are the same [on every device](adr/0001-same-results-on-every-device.md). Isolate random streams by domain and match. Use fixed steps and stable internal IDs to break queue ties. Sporting draws follow competition rules. Cameras, frame rate and audio never consume simulation randomness.
 - Record accepted commands at their simulated time. Compare state summaries when replaying the same version, database, seed and commands. Cross-version reproduction requires migration.
 
@@ -71,7 +71,7 @@ IDs are immutable and independent of names, standings and seasons. Database IDs 
 | Competition | Organizer, rule versions, stages and qualification sources |
 | Edition | Period, frozen rule version, participants, fixtures, sanctions and results |
 | Match | Edition, stage, clubs, venue, kickoff, seed, lineups, events and score |
-| Career | Manager, world, clock, revision, resolved packs, versions and random state |
+| Career | Manager, the team in charge of or none, world, clock, revision, resolved packs, versions and random state |
 
 Store money as integer minor units with its currency, moments as UTC milliseconds and birth and contract dates as calendar dates. A team holds its squad as a list of person IDs, and a player belongs to one squad at a time. Fields arrive with the phase that uses them: foreign players, name pools, local calendars, managers, injuries, suspensions, loans, contract clauses, club philosophy, staff roles and tactical plans are not in the first contracts.
 
@@ -90,6 +90,7 @@ Accept one JSON file or ZIP through the file picker or drag and drop. Minimal JS
   "manifest": {
     "id": "exemplo.guanabara",
     "version": "1.0.0",
+    "name": "Cores da Guanabara",
     "schemaVersion": 1,
     "baseId": "mister-br-2027",
     "dependencies": []
@@ -105,7 +106,7 @@ Accept one JSON file or ZIP through the file picker or drag and drop. Minimal JS
 }
 ```
 
-In a ZIP, manifest.json contains the inner manifest object. Each collection has a JSON file of the same name. The collections are countries, regions, cities, stadiums, clubs, teams, players and contracts. Staff, competitions, rules, history, rivalries, finances and namePools are refused as not supported yet and arrive with the phases that model them. Until then, a club's rivals are its rivalIds field. A player's record joins the person and the football side. Values use the scale of the game: attributes from 100 to 2000 and money in minor units. Store club badges and player photos under assets/ and refer to them by relative path in the badge and photo fields. Kits arrive with the phase that draws them.
+The name is optional, and the interface shows the ID without it. In a ZIP, manifest.json contains the inner manifest object. Each collection has a JSON file of the same name. The collections are countries, regions, cities, stadiums, clubs, teams, players and contracts. Staff, competitions, rules, history, rivalries, finances and namePools are refused as not supported yet and arrive with the phases that model them. Until then, a club's rivals are its rivalIds field. A player's record joins the person and the football side. Values use the scale of the game: attributes from 100 to 2000 and money in minor units. Store club badges and player photos under assets/ and refer to them by relative path in the badge and photo fields. Kits arrive with the phase that draws them.
 
 Limits are 100 MB for the file, 200 MB and 5,000 files extracted, 20 MB for each JSON, and 2 MB and 1024 × 1024 pixels for each image. They have not been measured on phones. Every problem names a reason and, when they apply, the pack, file, collection, ID and field.
 
@@ -113,7 +114,7 @@ Limits are 100 MB for the file, 200 MB and 5,000 files extracted, 20 MB for each
 2. Compose the base, dependencies and user-selected order. Reject cycles and missing dependencies. Matching IDs update supplied fields, explicit arrays replace entire arrays and omitted fields remain unchanged. New IDs require complete records. Show conflicts by entity and field. A conflict is two packs giving different values to the same field, and changing the base is not one. The last pack in the user's order wins, with dependencies always applied first. A dependency names a pack and its lowest accepted version. Removing a pack that another needs is refused.
 3. To replace a full squad, declare replaceRoster with a team and final list of IDs. This is the only way to change the squad of an existing team. A player who leaves loses the contract with that club and becomes free, unless the pack places the player elsewhere. A newcomer needs a contract with the club, existing or in the pack. Reject a player left in two squads, and any player whose contract does not match a squad. Registrations join this operation when they exist.
 4. Validate references, colors, dates, slot counts and rules. Preview changes and report errors by file, ID and field. Cancellation or failure leaves the previous database intact.
-5. Store the packs and their order in IndexedDB, and compose the base again when a career is created. Freeze a logical snapshot and assets at career creation. Store each image once, by the hash of its content, for as long as a career or an installed pack uses it. Removing an original pack must not break saves. Explicit cosmetic updates to existing careers, after preview and backup, are not implemented and wait for a decision in phase 4.
+5. Store the packs and their order in IndexedDB, and compose the base again when a career is created. Freeze a logical snapshot and assets at career creation. Store each image once, by the hash of its content, for as long as a career or an installed pack uses it. Removing an original pack must not break saves. Packs never change an existing career, not even its images. Every new career uses all installed packs, in their order. A preview lists at most 50 changes and 50 conflicts, with the totals, and shows neither the values of hidden attributes nor those of lists.
 
 ### Recovery and portability
 
@@ -216,13 +217,13 @@ Three.js interpolates samples at 30 or 60 FPS. Start with sideline and overhead 
 
 ## 9. Interface, PWA and quality
 
-Support portrait from 320 px wide, landscape, tablet and desktop. Use navy, green, light and dark themes and contrasting club colors. Use translation keys for Brazilian Portuguese from the start, followed by English. Mobile navigation includes Home, Squad, Tactics, Calendar and More. Keep Continue accessible without covering content. Desktop has a sidebar, date, club, history and shortcuts.
+Support portrait from 320 px wide, landscape, tablet and desktop. Use navy, green, light and dark themes and contrasting club colors. Use translation keys for Brazilian Portuguese from the start, followed by English. Mobile navigation includes Home, Squad, Tactics, Calendar and More. Keep Continue accessible without covering content. Below 1024 px wide the navigation is at the bottom, and above it is a sidebar. The header shows the club and the date. Search, filters and sorting of a squad live in the address, so that going back keeps them. The game opens the last career used in that browser. The approved layouts of phase 4 show a club without a badge as a shield in its two colors with the first three letters of its name, and a player without a photo as initials.
 
 Tables support priority columns, a pinned first column, local scrolling, sorting, filters, saved views and optional cards. Every drag action also works through selection and touch or keyboard. Target 44 px touch areas, visible focus, text scaling, reduced motion and cues beyond color. During matches provide collapsible bottom panels, optional full screen and battery saver.
 
 Add Home, messages, manager, squad, profiles, comparisons, tactics, training, calendar, match, competitions, market, scouting, contracts, finances, board, staff, academy, history, world, settings, saves and packs as their phases arrive.
 
-Deploy static files over HTTPS at the domain root, on a host that serves index.html for unknown paths, with a manifest, icons and Workbox via vite-plugin-pwa. Cache the shell, routes, Worker, database and essential local assets before showing offline readiness. Keep versioned caches separate from saves. Announce updates and activate at a safe checkpoint after backup. Pause and attempt to persist when hidden. Resume from the latest consistent revision even after process termination.
+Deploy static files over HTTPS at the domain root, on a host that serves index.html for unknown paths, with a manifest, icons and Workbox via vite-plugin-pwa. Cache the shell, routes, Worker, database and essential local assets before showing offline readiness. Keep versioned caches separate from saves. Announce an update and never reload by itself. It activates when the user accepts, after the Worker has stored every pending call and closed the career, or the next time the game opens. A career needs no extra backup, because each command is already stored and a migration keeps the original. Pause when hidden. Nothing else needs saving then. Resume from the latest consistent revision even after process termination.
 
 | Indicator | Initial target |
 |---|---|
