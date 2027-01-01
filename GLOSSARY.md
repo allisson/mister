@@ -20,9 +20,21 @@ _Avoid_: Schedule, agenda
 The clubs, people and competitions a career starts from.
 _Avoid_: Storage (where saves are kept on the device)
 
+**Data Pack** (pt-BR: Pacote de dados):
+A file that adds to or changes the database for the careers created after it is installed.
+_Avoid_: Mod, patch, expansion
+
 **Career** (pt-BR: Carreira):
 One saved world and its history, played by one user.
 _Avoid_: Game, save
+
+**Save** (pt-BR: Salvamento):
+A point of a career that the user chose to keep and can return to.
+_Avoid_: Career, backup
+
+**Autosave** (pt-BR: Salvamento automático):
+A point of a career that the game keeps by itself. Only the three newest remain.
+_Avoid_: Checkpoint
 
 **Manager** (pt-BR: Técnico):
 The person in charge of a team, whether the user or the AI.
