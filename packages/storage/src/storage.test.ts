@@ -1,0 +1,521 @@
+// @vitest-environment node
+import "fake-indexeddb/auto";
+import {
+  type AssetId,
+  type Career,
+  type CareerId,
+  careerIdSchema,
+  entityIdSchemas,
+} from "@mister/core";
+import { type Asset, digest, type Pack, readPack } from "@mister/data-packs";
+import { demoDatabase, generateWorld } from "@mister/generator";
+import { processCommand } from "@mister/simulation";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { testManifest, testPng, zipFile } from "../../data-packs/src/testing";
+import { createTestCareer, testCommand, testHandlers } from "../../simulation/src/scenario";
+import { type CareerSession, MisterStorage, type StorageError } from ".";
+import { MisterDatabase } from "./database";
+
+const { id, version, seed } = demoDatabase;
+const base = { id, version, world: generateWorld(seed) };
+const clubId = entityIdSchemas.club.parse("BRA-CLUB-0001");
+
+let name = "";
+let number = 0;
+let storage: MisterStorage;
+let database: MisterDatabase;
+const sessions: CareerSession[] = [];
+
+beforeEach(() => {
+  name = `test-${++number}`;
+  storage = new MisterStorage(name);
+  database = new MisterDatabase(name);
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  for (const session of sessions.splice(0)) await session.close();
+  storage.close();
+  database.close();
+});
+
+async function open(careerId: CareerId, from = storage) {
+  const session = await from.openCareer(careerId);
+  sessions.push(session);
+  return session;
+}
+
+/** Sends accepted commands until the career reaches `revision`. */
+async function play(session: CareerSession, revision: number) {
+  while (session.career.revision < revision) {
+    const command = testCommand(session.career, ++number, "AdvanceDays", { days: 2 });
+    await session.commit(processCommand(session.career, testHandlers, command).career);
+  }
+}
+
+async function newCareer(change: Partial<Career> = {}): Promise<CareerId> {
+  const careerId = careerIdSchema.parse(crypto.randomUUID());
+  await storage.createCareer({ ...createTestCareer(), id: careerId, ...change });
+  return careerId;
+}
+
+async function readTestPack(packId: string, badge?: Uint8Array, manifest: object = {}) {
+  const result = await readPack(
+    zipFile({
+      "manifest.json": { ...testManifest, id: packId, ...manifest },
+      "clubs.json": [{ id: clubId, name: packId, ...(badge && { badge: "assets/a.png" }) }],
+      ...(badge && { "assets/a.png": badge }),
+    }),
+  );
+  if (!result.ok) throw new Error(JSON.stringify(result.problems));
+  return result;
+}
+
+/** Everything stored, to prove that a failure changed nothing. */
+async function dump(): Promise<string> {
+  const tables = database.tables.map(async (table) => [table.name, await table.toArray()]);
+  return JSON.stringify(await Promise.all(tables));
+}
+
+const reasonOf = (promise: Promise<unknown>) =>
+  promise.then(
+    () => "no error",
+    (error: StorageError) => error.reason ?? error,
+  );
+
+function fillDiskAt(call: number) {
+  let calls = 0;
+  for (const method of ["put", "add"] as const) {
+    const original = IDBObjectStore.prototype[method];
+    vi.spyOn(IDBObjectStore.prototype, method).mockImplementation(function (this, ...args) {
+      if (++calls >= call) throw new DOMException("Full", "QuotaExceededError");
+      return original.apply(this, args);
+    });
+  }
+}
+
+describe("careers", () => {
+  it("resumes after the last accepted command", async () => {
+    const careerId = await newCareer();
+    const session = await open(careerId);
+    await play(session, 3);
+    await session.close();
+    const again = await open(careerId);
+    expect(again.career).toEqual(session.career);
+    expect(again).toMatchObject({ readOnly: false, rollback: undefined });
+  });
+
+  it("replays from the stored start and commands to the same career", async () => {
+    const careerId = await newCareer();
+    const session = await open(careerId);
+    await play(session, 4);
+    const [initial] = (await storage.saves(careerId)).filter(({ kind }) => kind === "initial");
+    const content = await database.contents.get(initial?.id ?? "");
+    let career: Career = JSON.parse(content?.json ?? "");
+    for (const { command, clock } of await database.commands.toArray()) {
+      expect(clock).toBe(career.clock);
+      career = processCommand(career, testHandlers, JSON.parse(command)).career;
+    }
+    expect(career).toEqual(session.career);
+  });
+
+  it("refuses anything but the result of one accepted command", async () => {
+    const session = await open(await newCareer());
+    const { career } = session;
+    await expect(session.commit(career)).rejects.toThrow(RangeError);
+    await expect(session.commit({ ...career, revision: 1 })).rejects.toThrow(RangeError);
+  });
+
+  it("keeps careers apart, and deletes only the one requested", async () => {
+    const [a, b] = [await newCareer(), await newCareer()];
+    const [first, second] = [await open(a), await open(b)];
+    await play(first, 2);
+    await play(second, 1);
+    expect(await reasonOf(storage.deleteCareer(a))).toBe("careerInUse");
+    await first.close();
+    await storage.deleteCareer(a);
+    expect(await reasonOf(storage.openCareer(a))).toBe("notFound");
+    expect((await storage.careers()).map((career) => career.id)).toEqual([b]);
+    expect(await database.commands.count()).toBe(1);
+    expect(await database.contents.count()).toBe(2);
+    await second.close();
+    expect((await open(b)).career).toEqual(second.career);
+  });
+});
+
+describe("single writer", () => {
+  it("opens the second session read-only until the first closes", async () => {
+    const careerId = await newCareer();
+    const writer = await open(careerId);
+    await play(writer, 1);
+    const reader = await open(careerId, new MisterStorage(name));
+    expect(reader).toMatchObject({ readOnly: true, career: writer.career });
+    expect(await reasonOf(play(reader, 2))).toBe("readOnly");
+    expect(await reasonOf(reader.autosave())).toBe("readOnly");
+    expect(await reasonOf(reader.load("any"))).toBe("notFound");
+    await writer.close();
+    expect((await open(careerId)).readOnly).toBe(false);
+  });
+
+  it("refuses a writer whose revision is no longer the stored one", async () => {
+    const careerId = await newCareer();
+    const session = await open(careerId);
+    await play(session, 1);
+    await database.saves.update(careerId, { revision: 7 });
+    const before = await dump();
+    expect(await reasonOf(play(session, 2))).toBe("staleWriter");
+    expect(await dump()).toBe(before);
+  });
+});
+
+describe("saves", () => {
+  it("keeps the three newest automatic saves and every manual one", async () => {
+    const careerId = await newCareer();
+    const session = await open(careerId);
+    for (let revision = 1; revision <= 5; revision++) {
+      await play(session, revision);
+      await session.autosave();
+      await session.saveAs(`Save ${revision}`);
+    }
+    const saves = await storage.saves(careerId);
+    const revisions = (kind: string) =>
+      saves
+        .filter((save) => save.kind === kind)
+        .map((save) => save.revision)
+        .sort();
+    expect(revisions("auto")).toEqual([3, 4, 5]);
+    expect(revisions("manual")).toEqual([1, 2, 3, 4, 5]);
+    expect(await database.contents.count()).toBe(saves.length);
+  });
+
+  it("goes back to an older save without losing the present", async () => {
+    const careerId = await newCareer();
+    const session = await open(careerId);
+    await play(session, 2);
+    const save = await session.saveAs("Before");
+    const before = session.career;
+    await play(session, 4);
+    const present = session.career;
+
+    await session.load(save.id);
+    expect(session.career).toEqual(before);
+    await play(session, 3);
+    await session.close();
+    const again = await open(careerId);
+    expect(again.career).toEqual(session.career);
+
+    const auto = (await storage.saves(careerId)).find(({ kind }) => kind === "auto");
+    await again.load(auto?.id ?? "");
+    expect(again.career).toEqual(present);
+    await play(again, 5);
+    await again.close();
+
+    // The archive carries the commands of this line only, including the part before the detour.
+    const copy = await open(await storage.importCareer(await storage.exportCareer(careerId)));
+    expect(copy.career).toEqual({ ...again.career, id: copy.careerId });
+  });
+
+  it("does not delete what a career needs", async () => {
+    const careerId = await newCareer();
+    const session = await open(careerId);
+    const manual = await session.saveAs("Mine");
+    for (const save of await storage.saves(careerId)) {
+      const reason = await reasonOf(storage.deleteSave(save.id));
+      expect(reason).toBe(save.id === manual.id ? "no error" : "notFound");
+    }
+    expect(await storage.saves(careerId)).toHaveLength(2);
+  });
+});
+
+describe("recovery", () => {
+  it("returns to the newest valid save, says so and keeps the damaged one", async () => {
+    const careerId = await newCareer();
+    const session = await open(careerId);
+    await play(session, 2);
+    await session.autosave();
+    const expected = session.career;
+    await play(session, 4);
+    await session.close();
+    await database.contents.put({ id: careerId, json: '{"schemaVersion":1,' });
+
+    const recovered = await open(careerId);
+    expect(recovered.career).toEqual(expected);
+    expect(recovered.rollback).toMatchObject({ lostRevision: 4, revision: 2 });
+    await play(recovered, 3);
+    await recovered.close();
+    expect((await open(careerId)).rollback).toBeUndefined();
+    const damaged = (await storage.saves(careerId)).find(({ kind }) => kind === "damaged");
+    expect(await database.contents.get(damaged?.id ?? "")).toMatchObject({
+      json: '{"schemaVersion":1,',
+    });
+  });
+
+  it("prefers a save from the current line over a newer one that the user left", async () => {
+    const careerId = await newCareer();
+    const session = await open(careerId);
+    await play(session, 1);
+    const save = await session.saveAs("Before");
+    await play(session, 5);
+    await session.load(save.id);
+    await play(session, 2);
+    await session.close();
+    await database.contents.put({ id: careerId, json: "" });
+    expect((await open(careerId)).career.revision).toBe(1);
+  });
+
+  it("reports a career with no valid save, and deletes nothing", async () => {
+    const careerId = await newCareer();
+    await database.contents.toCollection().modify({ json: "{}" });
+    const before = await dump();
+    expect(await reasonOf(storage.openCareer(careerId))).toBe("damaged");
+    expect(await dump()).toBe(before);
+  });
+
+  // A commit writes the command, the career and its description, in this order.
+  it.each([1, 2, 3])("keeps the previous revision when space ends at write %i", async (call) => {
+    const careerId = await newCareer();
+    const session = await open(careerId);
+    await play(session, 1);
+    const { career } = session;
+    const before = await dump();
+    fillDiskAt(call);
+    expect(await reasonOf(play(session, 2))).toBe("storageFull");
+    expect(session.career).toBe(career);
+    // Exporting still works, which is how the user frees space without losing the career.
+    expect((await storage.exportCareer(careerId)).size).toBeGreaterThan(0);
+    vi.restoreAllMocks();
+    expect(await dump()).toBe(before);
+    await play(session, 2);
+  });
+});
+
+describe("migration", () => {
+  // Synthetic: version 0 called the seed `worldSeed`.
+  const old = ({ seed, ...career }: Career) =>
+    JSON.stringify({ ...career, schemaVersion: 0, worldSeed: seed });
+  const formats = {
+    current: 1,
+    migrations: {
+      0: ({ worldSeed, ...career }: Record<string, unknown>) => ({ ...career, seed: worldSeed }),
+    },
+  };
+
+  it("promotes a migrated copy and keeps the original", async () => {
+    const careerId = await newCareer();
+    const career = { ...createTestCareer(), id: careerId };
+    await database.contents.put({ id: careerId, json: old(career) });
+    const session = await open(careerId, new MisterStorage(name, formats));
+    expect(session.career).toEqual(career);
+    expect(session.rollback).toBeUndefined();
+    await session.close();
+    expect((await open(careerId)).career).toEqual(career);
+    const original = (await storage.saves(careerId)).find(({ kind }) => kind === "outdated");
+    expect((await database.contents.get(original?.id ?? ""))?.json).toBe(old(career));
+  });
+
+  it("does not touch the career when the migration gives an invalid one", async () => {
+    const careerId = await newCareer();
+    await database.contents.toCollection().modify({ json: old(createTestCareer()) });
+    const before = await dump();
+    const broken = new MisterStorage(name, { current: 1, migrations: { 0: (career) => career } });
+    expect(await reasonOf(broken.openCareer(careerId))).toBe("damaged");
+    expect(await dump()).toBe(before);
+  });
+
+  it.each(["schemaVersion", "engineVersion"])(
+    "refuses a newer %s, without rollback",
+    async (field) => {
+      const careerId = await newCareer();
+      const json = JSON.stringify({ ...createTestCareer(), id: careerId, [field]: 2 });
+      await database.contents.put({ id: careerId, json });
+      const before = await dump();
+      expect(await reasonOf(storage.openCareer(careerId))).toBe("newerVersion");
+      expect(await dump()).toBe(before);
+    },
+  );
+});
+
+describe("packs", () => {
+  it("installs, reorders and removes packs, and deletes unused images", async () => {
+    const a = await readTestPack("a", testPng(1, 1));
+    const b = await readTestPack("b", testPng(2, 2));
+    await storage.setPacks(base, [a.pack], a.assets);
+    await storage.setPacks(base, [a.pack, b.pack], b.assets);
+    expect((await storage.packs()).map(({ manifest }) => manifest.id)).toEqual(["a", "b"]);
+    await storage.setPacks(base, [b.pack, a.pack]);
+    expect((await storage.packs()).map(({ manifest }) => manifest.id)).toEqual(["b", "a"]);
+    await storage.setPacks(base, [b.pack]);
+    expect(await database.assets.toCollection().primaryKeys()).toEqual([...b.assets.keys()]);
+  });
+
+  it("changes nothing when the packs do not work together", async () => {
+    const a = await readTestPack("a", testPng());
+    const b = await readTestPack("b", undefined, { dependencies: [{ id: "a", version: "1.0.0" }] });
+    await storage.setPacks(base, [a.pack, b.pack], a.assets);
+    const before = await dump();
+    expect(await storage.setPacks(base, [b.pack])).toEqual({
+      ok: false,
+      problems: [{ reason: "missingDependency", packId: "b", value: "a" }],
+    });
+    const invalid = { ...b.pack, clubs: [{ id: clubId, cityId: "NOWHERE" }] } as unknown as Pack;
+    expect(await storage.setPacks(base, [a.pack, invalid])).toMatchObject({ ok: false });
+    const c = await readTestPack("c", testPng(3, 3));
+    expect(await reasonOf(storage.setPacks(base, [a.pack, c.pack]))).toBe("missingAsset");
+    fillDiskAt(3);
+    expect(await reasonOf(storage.setPacks(base, [a.pack, c.pack], c.assets))).toBe("storageFull");
+    vi.restoreAllMocks();
+    expect(await dump()).toBe(before);
+  });
+});
+
+describe("archives", () => {
+  let careerId: CareerId;
+  let session: CareerSession;
+  let assets: Map<AssetId, Asset>;
+
+  beforeEach(async () => {
+    const a = await readTestPack("a", testPng());
+    assets = a.assets;
+    const composition = await storage.setPacks(base, [a.pack], assets);
+    if (!composition.ok) throw new Error("Invalid pack");
+    const { world, packs } = composition;
+    careerId = await newCareer({ world, packs, database: { id, version } });
+    session = await open(careerId);
+    await play(session, 3);
+  });
+
+  it("opens in a clean profile with images and squads, as a new career", async () => {
+    const clean = new MisterStorage(`${name}-clean`);
+    const file = await storage.exportCareer(careerId);
+    const copy = await open(await clean.importCareer(file), clean);
+    expect(copy.careerId).not.toBe(careerId);
+    expect(copy.career).toEqual({ ...session.career, id: copy.careerId });
+    const badge = copy.career.world.clubs[clubId]?.badge as AssetId;
+    expect(await clean.asset(badge)).toEqual(assets.get(badge));
+    expect(await clean.packs()).toEqual([]);
+    await play(copy, 4);
+    // A second import does not replace the first.
+    expect(await clean.importCareer(file)).not.toBe(copy.careerId);
+    expect(await clean.careers()).toHaveLength(2);
+    clean.close();
+  });
+
+  it("keeps the images of a career after its pack is removed", async () => {
+    await storage.setPacks(base, []);
+    const badge = session.career.world.clubs[clubId]?.badge as AssetId;
+    expect(await storage.asset(badge)).toBeDefined();
+    await session.close();
+    await storage.deleteCareer(careerId);
+    expect(await storage.asset(badge)).toBeUndefined();
+  });
+
+  it("exports an older save with only the commands that led to it", async () => {
+    const save = await session.saveAs("Old");
+    await play(session, 5);
+    const copyId = await storage.importCareer(await storage.exportCareer(careerId, save.id));
+    expect((await open(copyId)).career.revision).toBe(3);
+    expect(await database.commands.where({ careerId: copyId }).count()).toBe(3);
+    const other = await newCareer();
+    expect(await reasonOf(storage.exportCareer(other, save.id))).toBe("notFound");
+  });
+
+  async function change(edit: (files: Record<string, Uint8Array>) => void, rehash = true) {
+    const file = await storage.exportCareer(careerId);
+    const files = unzipSync(new Uint8Array(await file.arrayBuffer()));
+    edit(files);
+    if (rehash) {
+      const { "manifest.json": manifest, ...others } = files;
+      const hashes: Record<string, string> = {};
+      for (const [file, bytes] of Object.entries(others)) {
+        hashes[file] = await digest(new Uint8Array(bytes));
+      }
+      const data = { ...JSON.parse(strFromU8(manifest as Uint8Array)), files: hashes };
+      files["manifest.json"] = strToU8(JSON.stringify(data));
+    }
+    return new Blob([zipSync(files)]);
+  }
+  const edit =
+    (name: string, update: (data: never) => unknown) => (files: Record<string, Uint8Array>) => {
+      const data = JSON.parse(strFromU8(files[name] as Uint8Array)) as never;
+      files[name] = strToU8(JSON.stringify(update(data) ?? data));
+    };
+  const removeAsset = (files: Record<string, Uint8Array>) => {
+    for (const file of Object.keys(files)) if (file.startsWith("assets/")) delete files[file];
+  };
+
+  it.each<[string, string, (files: Record<string, Uint8Array>) => void, boolean]>([
+    [
+      "a file that does not match its hash",
+      "invalidArchive",
+      edit("career.json", (career: Career) => ({ ...career, seed: "other" })),
+      false,
+    ],
+    ["a listed file that is missing", "invalidArchive", removeAsset, false],
+    [
+      "a file that is not listed",
+      "invalidArchive",
+      (f) => (f[`assets/${"0".repeat(64)}`] = testPng()),
+      false,
+    ],
+    ["an image that is missing", "missingAsset", removeAsset, true],
+    [
+      "an image that is not one",
+      "invalidArchive",
+      (f) => (f[`assets/${"0".repeat(64)}`] = strToU8("x")),
+      true,
+    ],
+    ["a file that does not belong", "invalidArchive", (f) => (f["run.js"] = strToU8("x")), true],
+    ["a missing career", "invalidArchive", (f) => delete f["career.json"], true],
+    [
+      "an invalid career",
+      "damaged",
+      edit("career.json", (c: Career) => ({ ...c, clock: "now" })),
+      true,
+    ],
+    [
+      "a career from a newer version",
+      "newerVersion",
+      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 2 })),
+      true,
+    ],
+    [
+      "a broken reference",
+      "invalidArchive",
+      edit("career.json", (c: Career) => ({ ...c, world: { ...c.world, cities: {} } })),
+      true,
+    ],
+    [
+      "missing commands",
+      "invalidArchive",
+      edit("commands.json", (c: unknown[]) => c.slice(1)),
+      true,
+    ],
+  ])("refuses %s", async (_, reason, update, rehash) => {
+    const file = await change(update, rehash);
+    const before = await dump();
+    expect(await reasonOf(storage.importCareer(file))).toBe(reason);
+    expect(await dump()).toBe(before);
+  });
+
+  it("refuses a newer archive, a truncated one and another kind of file", async () => {
+    const newer = await change(
+      edit("manifest.json", (manifest: object) => ({ ...manifest, formatVersion: 2 })),
+      false,
+    );
+    expect(await reasonOf(storage.importCareer(newer))).toBe("newerVersion");
+    const file = await storage.exportCareer(careerId);
+    expect(await reasonOf(storage.importCareer(file.slice(0, file.size / 2)))).toBe(
+      "invalidArchive",
+    );
+    expect(await reasonOf(storage.importCareer(new Blob(["x"])))).toBe("invalidArchive");
+  });
+
+  it("imports nothing when space ends", async () => {
+    const file = await storage.exportCareer(careerId);
+    const before = await dump();
+    fillDiskAt(5);
+    expect(await reasonOf(storage.importCareer(file))).toBe("storageFull");
+    vi.restoreAllMocks();
+    expect(await dump()).toBe(before);
+  });
+});
