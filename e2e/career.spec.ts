@@ -88,6 +88,34 @@ test("saves, exports, deletes and imports a career", async ({ page }, testInfo) 
   await expect(page.getByText("Aberta agora")).toBeVisible();
 });
 
+test("offers the state from before an update", async ({ page }) => {
+  await createCareer(page);
+  // Version 1 of the format had no queue or messages.
+  await page.evaluate(async () => {
+    const done = <T>(request: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const database = await done(indexedDB.open("mister"));
+    const store = database.transaction("contents", "readwrite").objectStore("contents");
+    for (const { id, json } of await done(store.getAll())) {
+      const { queue, messages, ...career } = JSON.parse(json);
+      await done(store.put({ id, json: JSON.stringify({ ...career, schemaVersion: 1 }) }));
+    }
+    database.close();
+  });
+  await page.goto("/salvamentos");
+  const save = page.getByRole("listitem").filter({ hasText: "Antes da atualização" });
+  const downloading = page.waitForEvent("download");
+  await save.getByRole("button", { name: "Exportar" }).click();
+  await downloading;
+  await save.getByRole("button", { name: "Carregar" }).click();
+  await expect(page.getByText("Você voltou a este ponto.")).toBeVisible();
+  await expect(save).toBeVisible();
+  expect(await overflowing(page)).toEqual([]);
+});
+
 test("a second tab only reads, and can take over after the first closes", async ({
   page,
   context,

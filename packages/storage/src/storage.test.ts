@@ -319,6 +319,22 @@ describe("migration", () => {
     expect((await database.contents.get(original?.id ?? ""))?.json).toBe(old(career));
   });
 
+  it("goes back to the original and exports it, migrating a copy again", async () => {
+    const careerId = await newCareer();
+    const career = { ...createTestCareer(), id: careerId };
+    await database.contents.put({ id: careerId, json: old(career) });
+    const session = await open(careerId);
+    const migrated = session.career;
+    await play(session, 2);
+    const original = (await storage.saves(careerId)).find(({ kind }) => kind === "outdated");
+    const file = await storage.exportCareer(careerId, original?.id);
+    await session.load(original?.id ?? "");
+    expect(session.career).toEqual(migrated);
+    expect((await database.contents.get(original?.id ?? ""))?.json).toBe(old(career));
+    const imported = await storage.importCareer(file);
+    expect((await open(imported)).career).toEqual({ ...migrated, id: imported });
+  });
+
   it("does not touch the career when the migration gives an invalid one", async () => {
     const careerId = await newCareer();
     await database.contents.toCollection().modify({ json: old(createTestCareer()) });
