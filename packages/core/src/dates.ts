@@ -84,7 +84,13 @@ export function localDay(instant: Instant, timeZone: string): number {
   return Math.floor((instant + offset(timeZone)) / day);
 }
 
+/** A time such as 16:00 on a local day. */
+export function localInstant(dayNumber: number, time: string, timeZone: string): Instant {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return instantSchema.parse(dayNumber * day + hours * hour + minutes * 60_000 - offset(timeZone));
+}
+
 /** 9:00 in the zone, when a day of the game starts. */
 export function morning(dayNumber: number, timeZone: string): Instant {
-  return instantSchema.parse(dayNumber * day + 9 * hour - offset(timeZone));
+  return localInstant(dayNumber, "09:00", timeZone);
 }

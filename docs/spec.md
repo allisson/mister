@@ -137,24 +137,53 @@ Use timestamps and competition time zones. Model seasons by start and end dates,
 
 Each version defines effective dates, entries, stages, transitions, dates, priorities, squad restrictions, discipline, substitutions, prizes and outputs. Resolve the applicable version when an edition begins. Future changes preserve earlier results. Implement typed operators in code with JSON parameters. Never execute pack code or branch on country names.
 
-First milestone test scenario with entry IDs resolved by the generator:
+The demo league, with its club IDs filled in by the generator:
 
 ```json
 {
-  "id": "demo.liga",
+  "competitionId": "DEMO-LIGA",
   "version": 1,
   "fromSeason": 2027,
-  "entries": { "source": "demo.top20", "count": 20 },
+  "seasonStart": "01-01",
+  "timeZone": "America/Sao_Paulo",
   "stages": [{
     "id": "liga",
     "type": "roundRobin",
+    "clubs": 20,
+    "berths": [{ "from": "list", "clubIds": ["BRA-CLUB-0001", "…"] }],
     "legs": 2,
     "points": { "win": 3, "draw": 1, "loss": 0 },
-    "tieBreakers": ["wins", "goalDifference", "goalsScored", "drawLots"]
+    "tieBreakers": ["wins", "goalDifference", "goalsScored", "headToHead", "drawLots"],
+    "calendar": {
+      "from": "03-08",
+      "until": "12-19",
+      "slots": [
+        { "weekday": "saturday", "time": "16:00" },
+        { "weekday": "saturday", "time": "18:30" },
+        { "weekday": "saturday", "time": "21:00" },
+        { "weekday": "sunday", "time": "16:00" },
+        { "weekday": "sunday", "time": "18:30" }
+      ],
+      "lastMatchday": { "weekday": "sunday", "time": "16:00" },
+      "spareSlots": [{ "weekday": "wednesday", "time": "19:30" }],
+      "minRestHours": 66,
+      "attempts": 60
+    }
   }],
-  "outputs": [{ "stage": "liga", "positions": [1], "award": "champion" }]
+  "outputs": [{ "stageId": "liga", "first": 1, "last": 1, "award": "champion" }]
 }
 ```
+
+The rules in code today, in packages/competitions:
+
+- **Format.** Round robin with 2 to 64 clubs and up to 8 legs. Any other format is refused with a message. Groups and knockouts arrive in phase 13.
+- **Berths.** A stage takes clubs from a list, from the final standings of the season before or from another stage of the edition. Berths are in order of priority. A club with two of them keeps the first, and the next club in the same standings takes the other when the berth allows it. A berth left without a club stops the edition and is reported.
+- **Order of matches.** Clubs are drawn with the seed. Each leg repeats the order of the first, with home and away exchanged in the even ones. No club has more than two matches in a row at home or away, except with four clubs in two or more legs, where it can be three.
+- **Ties.** Points come first. Clubs still tied go on to the next criterion and never back to an earlier one. Head to head counts points and then goal difference, only in matches among the clubs still tied. Lots are drawn once per edition and always come last. Cards arrive with the matches that have them.
+- **Dates.** One matchday a week, in the time zone of the competition, with the matches spread over the moments of the regulation and the last matchday all at once. The demo league runs from March 13 to November 28, 2027. Its dates are fictional.
+- **Limits.** 66 hours from the planned end of a match, two hours after kickoff, to the next kickoff of the same club, and one match per stadium per day. A match that does not fit goes to the next free moment, up to a number of attempts and the last day of the stage. An impossible calendar returns no match at all and lists each one that did not fit, with the rule in the way. The 66 hours come from article 25 of the [2022 general regulations of the CBF](https://fpfpara.com.br/images/blog/RGC%202022.pdf). In 2026 the CBF [announced a manual](https://www.cbf.com.br/a-cbf/noticias/noticias-institucionais/a/cbf-divulga-manual-de-competicoes-documento-que-substituira-o-regulamento-geral-das-competicoes) to replace them, and its number was not checked.
+
+The full scope, delivered over the next phases:
 
 - Stages form an acyclic graph within each edition. Support multiple round-robin cycles, byes, groups, four-team pools, table splits, carried points and knockout rounds. Swiss formats and opening and closing tournaments follow in expansion.
 - Accept entries by list, prior standings, region, ranking, champion or stage outcome. Draw using pots, seeds and geographical constraints. Provide explicit comparison rules for the best teams across unequal groups.
