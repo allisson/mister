@@ -239,9 +239,9 @@ Measure the configurable pitch in meters. Agents have position, orientation, vel
 
 1. Apply valid commands and observe the pitch every 50 ms of simulated time. Reassess agents 2–5 times per simulated second and team shape on events. Every player looks at the pitch four times per second. A whole match takes about one second on a mid-range phone.
 2. Generate legal actions. Off the ball, seek space, offer passing lanes, press, cover or recover shape. On the ball, evaluate passing, carrying, dribbling, shooting, crossing, shielding and waiting.
-3. Score options by progress, scoring chance, turnover risk, pressure, instructions, attributes and fatigue. Separate decision quality from execution accuracy. Logging the factors arrives with the lab.
+3. Score options by progress, scoring chance, turnover risk, pressure, instructions, attributes and fatigue. Separate decision quality from execution accuracy. The lab can list the factors of every decision of a match.
 4. Resolve simultaneous intentions, movement, trajectories, challenges, interceptions, saves and rebounds. Officiating handles offside, advantage, fouls, cards, injuries, balls out of play, goals, added time and restarts.
-5. Emit events with sequence, time, actors, location and outcome. Derive commentary, statistics and visuals from the same stream. Events determine the score. Goals [come from the ball](adr/0002-goals-come-from-the-ball.md) and not from a drawn chance.
+5. Emit events with sequence, time, actors, location and outcome. Derive commentary, statistics and visuals from the same stream. Events determine the score. Goals [come from the ball](adr/0002-goals-come-from-the-ball.md) and not from a drawn chance. Each shot carries its expected goals, worked out before the outcome from the distance, the angle, the players in the way and the pressure, and not from who shoots.
 6. Apply tactical changes at the next permitted step. Substitutions await legal stoppages. Revalidate limits and windows on execution. Pause freezes the clock. Stop at mandatory decisions unless delegated.
 
 The engine in packages/match-engine receives players, lineups with coordinates, rules and a seed, and knows nothing about clubs or careers. `advanceMatch` plays any number of steps, returns the events and stops at every interval. Its state is plain data that can be saved at any step and resumed with the same events to the end. Trajectories are read from the state between calls and never stored. In a stoppage the ball keeps rolling, into the net after a goal, and is back in place three seconds before the restart. Until the lineup editor, both teams play 4-4-2 with their best available players and a bench of 12.
@@ -250,7 +250,9 @@ The default rules follow the [Laws of the Game 2026/27](https://www.theifab.com/
 
 These are approximations: added time is estimated from goals, cards, injuries and substitutions, every foul outside the box gives a direct free kick, an injured player always leaves, and there is no handball, video review, concussion substitution or time limit for restarts. Weather and referees do not vary.
 
-Run the full engine for the user's match including instant results, reduced simulation for other active games and statistical simulation in passive leagues. Share strength factors and calibrate distributions. Identical commands and automatic decisions must produce the same result across viewing modes. Highlights advance in batches, retain preceding context and stop at major incidents. Replay reads a copy of the circular buffer without changing match state.
+In the last half hour a team that is losing moves four meters up and one that is winning moves back, until the tactics of phase 11.
+
+Run the full engine for the user's match including instant results, reduced simulation for other active games and statistical simulation in passive leagues. Share strength factors and calibrate distributions. `playReduced` plays attack by attack and tells who shot, scored, assisted, was booked, got injured or came on, in each minute. It has no ball and no places, so possession, passes, corners, fouls, offsides and expected goals are not available. `playStatistical` needs only the strength of each team and gives only the score. Both know extra time and shootouts. `teamStrength` is an attack and a defense taken from the lineup, and `goalRate` turns them into the average goals measured in the full engine. Nothing in the game uses the three engines until phase 12. Identical commands and automatic decisions must produce the same result across viewing modes. Highlights advance in batches, retain preceding context and stop at major incidents. Replay reads a copy of the circular buffer without changing match state.
 
 Three.js interpolates samples at 30 or 60 FPS. Start with sideline and overhead cameras. Use original low-poly players with numbers, colors, skin tones, hair and running, shooting and saving animations. Provide a lightweight stadium, instancing, optional shadows and tactical markers. Offer full matches, extended highlights, key highlights, goals, text and instant results. Speeds are 1×, 2×, 4×, 8× and 16×. On graphics context loss continue in text and allow scene restoration. Optional ambient audio and extra cameras follow later.
 
@@ -289,6 +291,23 @@ Preserve champions, final tables, results, records, titles, promotions, relegati
 
 Generate possession, shots, shots on target, xG based on chance features before the outcome, passing, tackles, interceptions, crosses, set pieces, cards, saves, distances and maps. Identify unavailable statistics in simplified simulations. Reconcile aggregates with events.
 
-Use Vitest for rules and invariants, Testing Library for components and Playwright for user journeys and offline behavior. A headless lab compares thousands of games with paired seeds, varying home advantage, strength and one instruction at a time. Measure goals, draws, upsets, cards, injuries, conversion, pressing and width. Establish reference ranges before tuning. Run 10, 30, 50 and 100 seasons and monitor qualification slots, population, wages, cash, strength and save size.
+Use Vitest for rules and invariants, Testing Library for components and Playwright for user journeys and offline behavior. A headless lab compares thousands of games with paired seeds, varying home advantage, strength and one instruction at a time. Measure goals, draws, upsets, cards, injuries, conversion, pressing and width. Establish reference ranges before tuning.
+
+`pnpm lab` plays 1,010 matches between the clubs of the demo league in four threads. The scenarios are the whole league, neutral ground, the five strongest clubs against the five weakest, and the 4-4-2 against itself, the 4-3-3, the 5-3-2, a wide and a narrow team and a high and a deep defense. Except in the league, every pair plays at both venues, and the tactical scenarios share their seeds, so that only the formation tells them apart. Roles and instructions join them in phase 11. `--scenario` plays one of them, `--match league:12` lists the events and decisions of one match, `--output` writes the numbers of every match and `--quick` leaves the full engine out.
+
+The results are compared with a baseline kept in `packages/testing`. The lab fails and names the scenario, the metric or the match when an average of the league is outside its range, when an average is more than four standard errors from the baseline, when a quick engine is too far from the full one, or when any event of a match changed. CI repeats six of the matches. These ranges were set before the calibration. Results follow the Brazilian Série A from 2022 to 2026 (1,900 matches) and the rest follows the five largest European leagues from 2023 to 2026 (5,256 matches), both from [football-data.co.uk](https://www.football-data.co.uk/) accessed 2027-01-01.
+
+| Average of a league match | Range | Brazil | Europe |
+|---|---|---|---|
+| Goals | 2.3 to 2.8 | 2.50 | 2.83 |
+| Home wins, draws and away wins | 44 to 51%, 23 to 29% and 23 to 30% | 47.5%, 26.6% and 25.9% | 43.0%, 25.6% and 31.4% |
+| Shots and shots on target | 22 to 28 and 7.5 to 10 | | 25.3 and 8.8 |
+| Corners | 8 to 11 | | 9.7 |
+| Fouls | 21 to 27 | | 23.6 |
+| Yellow and red cards | 3.5 to 5 and 0.1 to 0.3 | | 4.1 and 0.19 |
+
+The ranges of offsides (2 to 6), throw-ins (28 to 50), passes (750 to 1,250), passes completed (70 to 88%), penalties (0.15 to 0.45) and minutes with the ball in play (50 to 65) are approximations without a source. In the scenarios without tactics, the quick engines can be up to 0.3 goals per team, 8 points of wins, draws or losses, 3 shots, 1.5 shots on target, 0.6 yellow cards, 0.15 red cards, 0.3 injuries and one substitution away from the full one.
+
+Run 10, 30, 50 and 100 seasons and monitor qualification slots, population, wages, cash, strength and save size.
 
 The visual editor, other countries, national teams, optional cloud sync and challenges follow the national release. Multiplayer and monetization require future decisions. The roadmap defines deliverables and acceptance criteria. Record scope changes in both documents.

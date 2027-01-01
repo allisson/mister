@@ -148,6 +148,22 @@ _Avoid_: Stop (of the calendar), pause
 The kick, throw or drop that puts the ball back in play.
 _Avoid_: Set piece (only the ones that are prepared)
 
+**Expected Goals** (pt-BR: Gols esperados, xG):
+How many goals the chances of a team were worth, judged before each shot and whoever took it.
+_Avoid_: Chance, conversion
+
+**Match Lab** (pt-BR: Laboratório de partidas):
+The tool that plays many matches without a screen to measure the engines. Players never see it.
+_Avoid_: Simulator, benchmark
+
+**Scenario** (pt-BR: Cenário):
+A group of lab matches that differ from the others in one thing, such as the venue, the strength of the teams or a formation.
+_Avoid_: Test case, experiment
+
+**Baseline** (pt-BR: Referência):
+The accepted results of the lab, which every later run is compared with.
+_Avoid_: Snapshot (of a career), target
+
 **Region** (pt-BR: Estado):
 A country's first-level division. In Brazil, a state.
 _Avoid_: Macro-region (Nordeste, Sul)

@@ -41,14 +41,15 @@ export function tryTackle(match: Match, agent: Agent, owner: Agent) {
   const chance = clamp(0.52 + 0.9 * (defense - attack) - (away - 0.8) * 0.15, 0.08, 0.85);
   const draw = random(match);
   const won = draw < chance;
-  // Attackers inside the box and defenders with a temper make fouls more or less likely.
+  // Inside the box and after a yellow card, defenders take care. A bad temper does the opposite.
   const careful = inBox(match, agent.side, ball.x, ball.y) ? 0.3 : 1;
   const rash =
-    (0.16 +
+    (0.53 +
       0.14 * skill(match, agent, "aggression") +
       0.12 * (1 - hidden(match, agent, "temperament")) -
       0.1 * skill(match, agent, "tackling")) *
-    careful;
+    careful *
+    (agent.booked ? 0.35 : 1);
   emit(match, { type: "tackle", ...actor(agent), opponentId: owner.playerId, won });
   hurt(match, owner, 0.0035);
   if (!won) {
@@ -65,8 +66,8 @@ export function tryTackle(match: Match, agent: Agent, owner: Agent) {
   ball.ownerId = null;
   ball.lastId = agent.playerId;
   ball.lastSide = agent.side;
-  ball.vx = agent.faceX * 7;
-  ball.vy = agent.faceY * 7;
+  ball.vx = agent.faceX * 7.5;
+  ball.vy = agent.faceY * 7.5;
   deflect(match, 0.8, Math.sign(noise(match)));
   ball.vz = 0;
 }
@@ -93,8 +94,8 @@ function foul(match: Match, agent: Agent, victim: Agent) {
   emit(match, { type: "foul", ...actor(agent), opponentId: victim.playerId, advantage });
   hurt(match, victim, 0.012);
   const temper = 0.7 + 0.6 * (1 - hidden(match, agent, "temperament"));
-  const red = last ? 0.35 : 0.002 * temper;
-  const yellow = (promising ? 0.26 : 0.13) * temper;
+  const red = last ? 0.1 : 0.0015 * temper;
+  const yellow = (promising ? 0.3 : 0.15) * temper;
   const draw = random(match);
   if (draw < red + yellow) state.cards.push({ playerId: agent.playerId, red: draw < red });
   if (advantage) {
@@ -103,8 +104,8 @@ function foul(match: Match, agent: Agent, victim: Agent) {
   }
   if (penalty) {
     const spot = goal + Math.sign(match.input.pitch.length / 2 - goal) * 11;
-    stop(match, "penalty", victim.side, spot, middle, 55);
-  } else stop(match, "freeKick", victim.side, x, y, promising ? 32 : 14);
+    stop(match, "penalty", victim.side, spot, middle, 75);
+  } else stop(match, "freeKick", victim.side, x, y, promising ? 45 : 28);
 }
 
 /** Goes back to the foul when the team that suffered it loses the ball too soon. */
@@ -112,7 +113,7 @@ export function checkAdvantage(match: Match) {
   const { advantage, ball, clock } = match.state;
   if (!advantage) return;
   if (ball.ownerId !== null && ball.lastSide !== advantage.side) {
-    stop(match, "freeKick", advantage.side, advantage.x, advantage.y, 18);
+    stop(match, "freeKick", advantage.side, advantage.x, advantage.y, 28);
   } else if (clock >= advantage.until) match.state.advantage = null;
 }
 
@@ -132,7 +133,7 @@ export function hurt(match: Match, agent: Agent, risk: number) {
 
 export function offside(match: Match, agent: Agent) {
   emit(match, { type: "offside", ...actor(agent) });
-  stop(match, "freeKick", other(agent.side), agent.x, agent.y, 14);
+  stop(match, "freeKick", other(agent.side), agent.x, agent.y, 28);
 }
 
 /** Stops play until a restart, which is also when cards, injuries and substitutions happen. */
@@ -159,6 +160,7 @@ export function stop(
     ownerId: null,
     held: false,
     passerId: null,
+    shooterId: null,
     kick: null,
   });
   showCards(match);
@@ -235,7 +237,7 @@ export function checkOut(match: Match, before: { x: number; y: number; z: number
   const y = before.y + (ball.y - before.y) * clamp(part, 0, 1);
   if ((ball.x >= 0 && ball.x <= length) || y < 0 || y > width) {
     const out = ball.y < 0 || y < 0 ? 0 : width;
-    stop(match, "throwIn", other(ball.lastSide), clamp(ball.x, 0.5, length - 0.5), out, 10);
+    stop(match, "throwIn", other(ball.lastSide), clamp(ball.x, 0.5, length - 0.5), out, 18);
     return true;
   }
   const defending: Side = goalX(match, "home") === goal ? "away" : "home";
@@ -261,10 +263,10 @@ export function checkOut(match: Match, before: { x: number; y: number; z: number
       other(defending),
       goal + back * 0.3,
       y < width / 2 ? 0.3 : width - 0.3,
-      24,
+      34,
     );
   } else {
-    stop(match, "goalKick", defending, goal + back * 5.5, width / 2 + (y < width / 2 ? -5 : 5), 20);
+    stop(match, "goalKick", defending, goal + back * 5.5, width / 2 + (y < width / 2 ? -5 : 5), 28);
   }
   return true;
 }
@@ -272,11 +274,11 @@ export function checkOut(match: Match, before: { x: number; y: number; z: number
 function goalScored(match: Match, side: Side) {
   const { state, input } = match;
   const { ball } = state;
-  // A deflected shot still belongs to who took it.
-  const shooterId =
-    ball.kick?.kind === "shot" && ball.kick.side === side ? ball.kick.playerId : ball.lastId;
+  // A shot that somebody only touched still belongs to who took it.
+  const shooter = findAgent(match, ball.shooterId);
   const scorer =
-    findAgent(match, shooterId) ?? (state.agents.find((agent) => agent.side === side) as Agent);
+    (shooter?.side === side ? shooter : findAgent(match, ball.lastId)) ??
+    (state.agents.find((agent) => agent.side === side) as Agent);
   state.score[side]++;
   emit(match, {
     type: "goal",
@@ -288,5 +290,5 @@ function goalScored(match: Match, side: Side) {
       : {}),
   });
   state.lostSeconds += 35;
-  stop(match, "kickOff", other(side), input.pitch.length / 2, input.pitch.width / 2, 45);
+  stop(match, "kickOff", other(side), input.pitch.length / 2, input.pitch.width / 2, 60);
 }

@@ -4,6 +4,7 @@ import {
   askSubstitution,
   chooseTeam,
   createMatch,
+  type Decision,
   type Match,
   type MatchEvent,
   matchEventSchema,
@@ -129,6 +130,96 @@ it("shows the ball in the net after a goal, and out of the pitch before other re
   expect(outOfNet).toBe(0);
 });
 
+describe("a ball on its way to the net", () => {
+  /** Stops a match with the ball about to cross the line of the goal the home team attacks. */
+  const prepare = (seed: string, ahead: number, keeperAhead: number) => {
+    const given = copy(testInput(seed));
+    // A goalkeeper who often drops the ball.
+    for (const player of given.away.players) player.attributes.aerialAbility = 100;
+    const match = createMatch(given);
+    advanceMatch(match, 1_000);
+    const { state, input } = match;
+    while (state.phase !== "live") advanceMatch(match, 1);
+    const goal = state.homeDirection > 0 ? input.pitch.length : 0;
+    const spot = (meters: number) => goal - state.homeDirection * meters;
+    for (const agent of state.agents) Object.assign(agent, { x: input.pitch.length / 2, y: 3 });
+    const keeper = state.agents.find(
+      (a) => a.side === "away" && a.place.position === "goalkeeper",
+    ) as (typeof state.agents)[number];
+    const striker = state.agents.find(
+      (a) => a.side === "home" && a.place.x > 0.7,
+    ) as (typeof state.agents)[number];
+    const middle = input.pitch.width / 2;
+    Object.assign(keeper, { x: spot(keeperAhead), y: middle, vx: 0, vy: 0, wait: 0 });
+    Object.assign(state.ball, {
+      x: spot(ahead),
+      y: middle,
+      z: 1,
+      vx: 14 * state.homeDirection,
+      vy: 0,
+      vz: 1,
+      ownerId: null,
+      held: false,
+      passerId: null,
+    });
+    return { match, keeper, striker };
+  };
+
+  it("gives the goal to who shot when the goalkeeper only touches it", () => {
+    const { match, keeper, striker } = prepare("touched", 0.3, 20);
+    const { playerId } = striker;
+    Object.assign(match.state.ball, {
+      kick: null,
+      shooterId: playerId,
+      lastId: keeper.playerId,
+      lastSide: "away",
+    });
+    const [goal] = ofType(advanceMatch(match, 2), "goal");
+    expect(goal).toMatchObject({ side: "home", playerId, ownGoal: false });
+  });
+
+  it("never goes through a goalkeeper who is in front of a pass", () => {
+    let goals = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      const { match, striker } = prepare(`through ${seed}`, 6, 5);
+      const { playerId, side } = striker;
+      Object.assign(match.state.ball, {
+        shooterId: null,
+        lastId: playerId,
+        lastSide: side,
+        kick: {
+          kind: "pass",
+          playerId,
+          side,
+          targetId: null,
+          age: 10,
+          offside: [],
+          tried: [],
+          restart: false,
+          guess: null,
+        },
+      });
+      goals += ofType(advanceMatch(match, 12), "goal").length;
+    }
+    expect(goals).toBe(0);
+  });
+});
+
+it("explains the decisions on the ball without changing them", () => {
+  const input = testInput("why", 1, 2, { halfMinutes: 5 });
+  const events = playAll(createMatch(input));
+  const match = createMatch(input);
+  const decisions: Decision[] = [];
+  match.onDecision = (decision) => decisions.push(decision);
+  expect(playAll(match)).toEqual(events);
+  expect(new Set(decisions.map(({ choice }) => choice))).toContain("pass");
+  for (const { choice, pass, shot, here, carry, risk } of decisions) {
+    if (choice === "pass") expect(pass?.value).toBeDefined();
+    if (choice === "shoot") expect(shot).toBeDefined();
+    expect([here, carry, risk].every(Number.isFinite)).toBe(true);
+  }
+});
+
 describe("the laws", () => {
   const matches = ["a", "b", "c", "d"].map((seed, index) => {
     const match = createMatch(testInput(seed, index + 5, index + 11));
@@ -154,6 +245,21 @@ describe("the laws", () => {
     expect(shots).toBeGreaterThan(12);
     expect(shots).toBeLessThan(40);
     expect(countEvents(all, "pass") / matches.length).toBeGreaterThan(600);
+  });
+
+  it("expects more goals from better chances, whoever shoots", () => {
+    const shots = ofType(all, "shot");
+    const open = shots.filter(({ style }) => style === "foot");
+    const away = (shot: (typeof open)[number]) =>
+      Math.min(
+        Math.sqrt(shot.x * shot.x + (shot.y - 34) * (shot.y - 34)),
+        Math.sqrt((105 - shot.x) * (105 - shot.x) + (shot.y - 34) * (shot.y - 34)),
+      );
+    const mean = (found: typeof open) => found.reduce((sum, { xg }) => sum + xg, 0) / found.length;
+    const near = open.filter((shot) => away(shot) < 12);
+    const far = open.filter((shot) => away(shot) > 20);
+    expect(near.length * far.length).toBeGreaterThan(0);
+    expect(mean(near)).toBeGreaterThan(2 * mean(far));
   });
 
   it("sees every kind of restart and of stoppage", () => {

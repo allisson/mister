@@ -358,6 +358,18 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/testing:
+    dependencies:
+      '@mister/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mister/generator':
+        specifier: workspace:*
+        version: link:../generator
+      '@mister/match-engine':
+        specifier: workspace:*
+        version: link:../match-engine
+
   packages/ui:
     dependencies:
       i18next:

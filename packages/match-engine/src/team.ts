@@ -2,9 +2,9 @@ import type { Player } from "@mister/core";
 import type { MatchTeam, Place } from "./model";
 import { suitability } from "./substitutions";
 
-/** 4-4-2, until the user can choose a formation. */
-export const defaultFormation: readonly Place[] = [
-  { position: "goalkeeper", x: 0, y: 0.5 },
+const goalkeeper: Place = { position: "goalkeeper", x: 0, y: 0.5 };
+const fourFourTwo: readonly Place[] = [
+  goalkeeper,
   { position: "leftBack", x: 0.24, y: 0.1 },
   { position: "centerBack", x: 0.2, y: 0.36 },
   { position: "centerBack", x: 0.2, y: 0.64 },
@@ -16,14 +16,49 @@ export const defaultFormation: readonly Place[] = [
   { position: "striker", x: 0.8, y: 0.38 },
   { position: "striker", x: 0.8, y: 0.62 },
 ];
+export const formations = {
+  "4-4-2": fourFourTwo,
+  "4-3-3": [
+    goalkeeper,
+    { position: "leftBack", x: 0.24, y: 0.1 },
+    { position: "centerBack", x: 0.2, y: 0.36 },
+    { position: "centerBack", x: 0.2, y: 0.64 },
+    { position: "rightBack", x: 0.24, y: 0.9 },
+    { position: "defensiveMidfield", x: 0.38, y: 0.5 },
+    { position: "centralMidfield", x: 0.5, y: 0.3 },
+    { position: "centralMidfield", x: 0.5, y: 0.7 },
+    { position: "leftWing", x: 0.74, y: 0.12 },
+    { position: "striker", x: 0.82, y: 0.5 },
+    { position: "rightWing", x: 0.74, y: 0.88 },
+  ],
+  "5-3-2": [
+    goalkeeper,
+    { position: "leftBack", x: 0.4, y: 0.08 },
+    { position: "centerBack", x: 0.2, y: 0.28 },
+    { position: "centerBack", x: 0.18, y: 0.5 },
+    { position: "centerBack", x: 0.2, y: 0.72 },
+    { position: "rightBack", x: 0.4, y: 0.92 },
+    { position: "centralMidfield", x: 0.54, y: 0.28 },
+    { position: "centralMidfield", x: 0.44, y: 0.5 },
+    { position: "centralMidfield", x: 0.54, y: 0.72 },
+    { position: "striker", x: 0.8, y: 0.38 },
+    { position: "striker", x: 0.8, y: 0.62 },
+  ],
+} satisfies Record<string, readonly Place[]>;
+/** Until the user can choose a formation. */
+export const defaultFormation = formations["4-4-2"];
 const benchSize = 12;
 
 /**
  * Picks the eleven and the bench of a squad. The best pair of player and place goes first, so a
  * player who does well in two places takes the one where he is ahead of the others.
  */
-export function chooseTeam(squad: readonly Player[], automaticSubstitutions = true): MatchTeam {
-  const places = [...defaultFormation];
+export function chooseTeam(
+  squad: readonly Player[],
+  automaticSubstitutions = true,
+  formation = defaultFormation,
+): MatchTeam {
+  const places = [...formation];
   const players = [...squad];
   const lineup: MatchTeam["lineup"] = [];
   while (places.length > 0 && players.length > 0) {
@@ -42,7 +77,7 @@ export function chooseTeam(squad: readonly Player[], automaticSubstitutions = tr
   lineup.sort((a, b) => a.x - b.x || a.y - b.y);
   const strength = (player: Player) =>
     Math.max(
-      ...defaultFormation
+      ...formation
         .filter(({ position }) => position !== "goalkeeper")
         .map(({ position }) => suitability(player, position)),
     );

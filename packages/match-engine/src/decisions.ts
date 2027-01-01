@@ -19,7 +19,7 @@ import {
   random,
   skill,
 } from "./match";
-import type { Agent, PersonId, Side } from "./model";
+import { type Agent, type Decision, type PersonId, type Side, stepMs } from "./model";
 
 /** How much it is worth to have the ball at a point: roughly, the chance of a goal from there. */
 export function threat(match: Match, side: Side, x: number, y: number): number {
@@ -56,6 +56,21 @@ function blockers(match: Match, side: Side, x: number, y: number): number {
     if (along > 0.3 && along < length && off < 0.7 + along * 0.05) found++;
   }
   return found;
+}
+
+/** From what anyone can see before the shot. Who shoots and who is in goal do not count. */
+function expectedGoals(
+  match: Match,
+  side: Side,
+  style: "foot" | "header" | "freeKick" | "penalty",
+): number {
+  if (style === "penalty") return 0.76;
+  const { x, y } = match.state.ball;
+  if (style === "freeKick") return 0.04;
+  let open = 1;
+  for (let left = blockers(match, side, x, y); left > 0; left--) open *= 0.55;
+  const chance = shotChance(match, side, x, y) * open * (1 - 0.3 * pressure(match, side, x, y));
+  return chance * (style === "header" ? 0.53 : 0.86);
 }
 
 /** The line no attacker of `side` can be beyond: the ball, halfway or the second-last opponent. */
@@ -96,6 +111,8 @@ interface PassLimits {
 }
 
 interface PassOption extends PassPlan {
+  /** Of getting there. */
+  chance: number;
   value: number;
 }
 
@@ -116,7 +133,7 @@ export function bestPass(
     if (mate.side !== side || mate === agent) continue;
     const at = forward(match, side, mate.x);
     // A passer notices a clear offside, and not always a narrow one.
-    if (!limits.free && at > line + 0.4 + Math.abs(noise(match)) * 2.5 * (1.6 - sight)) continue;
+    if (!limits.free && at > line + 2 + Math.abs(noise(match)) * 8 * (1.6 - sight)) continue;
     for (const style of [0, 1, 2]) {
       const lofted = style === 1;
       if (limits.lofted !== undefined && lofted !== limits.lofted) continue;
@@ -142,7 +159,7 @@ export function bestPass(
         (1 - chance) * danger(match, side, x, y) * 1.5 +
         noise(match) * error;
       if (!best || value > best.value) {
-        best = { targetId: mate.playerId, x, y, lofted, value };
+        best = { targetId: mate.playerId, x, y, lofted, chance, value };
       }
     }
   }
@@ -217,8 +234,12 @@ export function clear(match: Match, agent: Agent, header = false) {
   const { width, length } = match.input.pitch;
   const ahead = header ? 16 : 38;
   const wing = across(match, side, agent.y) < width / 2 ? -1 : 1;
-  const x = clamp(agent.x + direction(match, side) * (ahead + noise(match) * 6), 3, length - 3);
-  const y = agent.y + direction(match, side) * wing * (8 + random(match) * 10);
+  // Close to the own goal, putting the ball behind is often the safest way out.
+  const behind = forward(match, side, agent.x) < 20 && random(match) < 0.5;
+  const x = behind
+    ? goalX(match, other(side)) - direction(match, side) * 6
+    : clamp(agent.x + direction(match, side) * (ahead + noise(match) * 6), 3, length - 3);
+  const y = agent.y + direction(match, side) * wing * (14 + random(match) * 18);
   emit(match, { type: "clearance", ...actor(agent) });
   kickPass(
     match,
@@ -253,10 +274,10 @@ export function shoot(
   const open = keeper && keeper.y > middle ? -1 : 1;
   const corner = random(match) < (style === "penalty" ? 0.5 : 0.55 + 0.35 * calm) ? open : -open;
   const strain = style === "penalty" ? 0 : pressure(match, side, agent.x, agent.y);
-  const base = { foot: 0.28, header: 0.32, freeKick: 0.11, penalty: 0.055 }[style];
+  const base = { foot: 0.265, header: 0.38, freeKick: 0.11, penalty: 0.055 }[style];
   const power = { foot: 20, header: 13, freeKick: 20, penalty: 21 }[style];
   const { passerId } = ball;
-  emit(match, { type: "shot", ...actor(agent), style });
+  emit(match, { type: "shot", ...actor(agent), style, xg: expectedGoals(match, side, style) });
   kickShot(
     match,
     agent,
@@ -318,24 +339,54 @@ export function playBall(match: Match, agent: Agent) {
   agent.effort = agent.intent === "carry" ? 0.35 + 0.5 * (1 - strain) : 0.3;
   if (agent.wait > 0) return;
 
+  let shot: number | undefined;
+  let plan: PassOption | undefined;
+  const choose = (choice: Decision["choice"]) =>
+    match.onDecision?.({
+      period: match.state.period,
+      time: match.state.clock * stepMs,
+      side,
+      playerId: agent.playerId,
+      choice,
+      pressure: strain,
+      here,
+      risk: lost,
+      carry,
+      ...(shot === undefined ? {} : { shot }),
+      ...(plan && {
+        pass: {
+          targetId: plan.targetId,
+          lofted: plan.lofted,
+          chance: plan.chance,
+          value: plan.value,
+        },
+      }),
+    });
   const chance = shotChance(match, side, ball.x, ball.y);
   if (chance > 0.045 && !isKeeper(agent)) {
     let open = 1;
     for (let left = blockers(match, side, ball.x, ball.y); left > 0; left--) open *= 0.55;
     const finish = 0.7 + 0.6 * skill(match, agent, "finishing");
-    const shot = chance * open * finish * (1 - 0.3 * strain) + doubt() * 0.5;
-    if (shot > Math.max(carry, here) * 1.05) {
+    shot = chance * open * finish * (1 - 0.3 * strain) + doubt() * 0.5;
+    if (shot > Math.max(carry, here) * 0.7) {
+      choose("shoot");
       shoot(match, agent, "foot");
       return;
     }
   }
-  const plan = bestPass(match, agent);
+  plan = bestPass(match, agent);
   // Keeping the ball for long is not worth more than moving it.
   if (plan && plan.value > carry + 0.004 - 0.008 * strain) {
+    choose("pass");
     pass(match, agent, plan);
     return;
   }
-  if (strain > 0.55 && forward(match, side, agent.x) < 22) clear(match, agent);
+  if (strain > 0.55 && forward(match, side, agent.x) < 26) {
+    choose("clear");
+    clear(match, agent);
+    return;
+  }
+  choose(agent.intent === "carry" ? "carry" : "shield");
 }
 const carries = [
   [1, 0],

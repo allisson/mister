@@ -167,6 +167,8 @@ export const matchEventSchema = z.discriminatedUnion("type", [
     type: z.literal("shot"),
     ...by,
     style: z.enum(["foot", "header", "freeKick", "penalty"]),
+    /** Expected goals: how often a chance like this goes in, whoever shoots. */
+    xg: share,
   }),
   z.strictObject({ ...base, type: z.literal("block"), ...by }),
   z.strictObject({ ...base, type: z.literal("save"), ...by, held: z.boolean() }),
@@ -249,6 +251,25 @@ export const agentSchema = z.strictObject({
 });
 export type Agent = z.infer<typeof agentSchema>;
 
+/** What a player with the ball weighed before acting. Only for diagnosis, and never stored. */
+export interface Decision {
+  period: Period;
+  /** Milliseconds since the start of the period. */
+  time: number;
+  side: Side;
+  playerId: PersonId;
+  choice: "shoot" | "pass" | "clear" | "carry" | "shield";
+  /** How closely opponents surround the player, from 0 to 1. */
+  pressure: number;
+  /** Values of keeping the ball here and of what losing it here costs. */
+  here: number;
+  risk: number;
+  /** Values of each option the player had. */
+  carry: number;
+  shot?: number;
+  pass?: { targetId: PersonId; lofted: boolean; chance: number; value: number };
+}
+
 const kickSchema = z.strictObject({
   kind: z.enum(["pass", "shot", "clearance"]),
   playerId,
@@ -311,6 +332,8 @@ export const matchStateSchema = z.strictObject({
     lastSide: sideSchema,
     /** Who gave the ball to its owner. */
     passerId: playerId.nullable(),
+    /** Who shot, until somebody else plays the ball and not only touches it. */
+    shooterId: playerId.nullable(),
     kick: kickSchema.nullable(),
   }),
   restart: z
