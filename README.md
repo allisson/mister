@@ -8,3 +8,5 @@ pnpm dev
 ```
 
 Requires Node 26 and pnpm. See the [specification](docs/spec.md), [roadmap](docs/roadmap.md), [glossary](GLOSSARY.md) and [contributor instructions](AGENTS.md).
+
+Released under the [MIT license](LICENSE).
