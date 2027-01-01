@@ -1,0 +1,161 @@
+import type { AssetId } from "@mister/core";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { type Game, GameError } from "./connection";
+import type { OpenCareer } from "./service";
+
+const lastCareerKey = "mister.career";
+
+interface GameState {
+  game: Game;
+  /** Undefined until the last career opens, and null when there is none. */
+  career: OpenCareer | null | undefined;
+  /** Code of the last failure, until the user closes it or something else works. */
+  failure: string | undefined;
+  message: string | undefined;
+  openCareer: (id: string) => Promise<boolean>;
+  /** Reads the open career again, after something changed it. */
+  refresh: () => Promise<void>;
+  /** After the open career was deleted. */
+  leaveCareer: () => void;
+  /** Runs work that may fail and shows the failure. Undefined means that it failed. */
+  attempt: <T>(work: () => Promise<T>) => Promise<T | undefined>;
+  say: (message: string) => void;
+  dismiss: () => void;
+}
+
+const GameContext = createContext<GameState | null>(null);
+
+export function useGame(): GameState {
+  const state = useContext(GameContext);
+  if (!state) throw new Error("useGame needs a GameProvider");
+  return state;
+}
+
+/** Screens that show a career are only rendered while one is open. */
+export function useCareer(): OpenCareer {
+  const { career } = useGame();
+  if (!career) throw new Error("No open career");
+  return career;
+}
+
+/** The result of a question to the game. It asks again when `key` changes or the career does. */
+export function useAnswer<T>(ask: (game: Game) => Promise<T>, key = ""): T | undefined {
+  const { game, career, attempt } = useGame();
+  const [answer, setAnswer] = useState<T>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `ask` is new on every render, and `key` and `career` say when its answer may change
+  useEffect(() => {
+    let isCurrent = true;
+    attempt(() => ask(game)).then((result) => {
+      if (isCurrent && result !== undefined) setAnswer(() => result);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [game, attempt, key, career]);
+  return answer;
+}
+
+// An ID is the hash of the image, so an address never needs to change.
+const addresses = new Map<AssetId, Promise<string | undefined>>();
+
+/** The address of an image from a pack, once it is read. */
+export function useImage(id: AssetId | undefined): string | undefined {
+  const { game } = useGame();
+  const [loaded, setLoaded] = useState<{ id: AssetId; address: string | undefined }>();
+  useEffect(() => {
+    if (!id) return;
+    const address =
+      addresses.get(id) ??
+      game.image(id).then(
+        (image) => image && URL.createObjectURL(image),
+        // The drawn badge or the initials stay.
+        () => undefined,
+      );
+    addresses.set(id, address);
+    address.then((address) => setLoaded({ id, address }));
+  }, [game, id]);
+  return loaded && loaded.id === id ? loaded.address : undefined;
+}
+
+export function GameProvider({ game, children }: { game: Game; children: ReactNode }) {
+  const [career, setCareer] = useState<OpenCareer | null>();
+  const [failure, setFailure] = useState<string>();
+  const [message, setMessage] = useState<string>();
+
+  const dismiss = useCallback(() => {
+    setFailure(undefined);
+    setMessage(undefined);
+  }, []);
+  const say = useCallback((text: string) => {
+    setFailure(undefined);
+    setMessage(text);
+  }, []);
+  const attempt = useCallback(async <T,>(work: () => Promise<T>) => {
+    try {
+      return await work();
+    } catch (error) {
+      if (!(error instanceof GameError)) console.error(error);
+      setMessage(undefined);
+      setFailure(error instanceof GameError ? error.reason : "unexpected");
+      return undefined;
+    }
+  }, []);
+
+  const openCareer = useCallback(
+    async (id: string) => {
+      const opened = await attempt(() => game.openCareer(id));
+      // Opening another career already closed this one.
+      setCareer(opened ?? null);
+      if (!opened) return false;
+      try {
+        localStorage.setItem(lastCareerKey, id);
+      } catch {
+        // Only the next start is affected: it opens the career saved most recently.
+      }
+      return true;
+    },
+    [game, attempt],
+  );
+  const refresh = useCallback(async () => {
+    const current = await attempt(() => game.currentCareer());
+    if (current) setCareer(current);
+  }, [game, attempt]);
+  const leaveCareer = useCallback(() => setCareer(null), []);
+
+  useEffect(() => {
+    attempt(() => game.careers()).then((careers = []) => {
+      let last: string | null = null;
+      try {
+        last = localStorage.getItem(lastCareerKey);
+      } catch {}
+      const { id } = careers.find(({ id }) => id === last) ?? careers[0] ?? {};
+      if (id) openCareer(id);
+      else setCareer(null);
+    });
+  }, [game, attempt, openCareer]);
+
+  const state = useMemo(
+    () => ({
+      game,
+      career,
+      failure,
+      message,
+      openCareer,
+      refresh,
+      leaveCareer,
+      attempt,
+      say,
+      dismiss,
+    }),
+    [game, career, failure, message, openCareer, refresh, leaveCareer, attempt, say, dismiss],
+  );
+  return <GameContext value={state}>{children}</GameContext>;
+}

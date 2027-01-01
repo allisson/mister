@@ -1,56 +1,55 @@
-import { ThemePicker, useTranslation } from "@mister/ui";
-import type { ReactNode } from "react";
-import { Link, NavLink, Route, Routes } from "react-router";
+import { Banner, Button, Dialog, Icon, type IconName, useTranslation } from "@mister/ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
+import { longDate, savedTime, shortDate } from "./format";
+import type { Game } from "./game/connection";
+import { GameProvider, useGame } from "./game/GameProvider";
+import { applyUpdate, usePwa } from "./pwa";
+import { Careers, useExport } from "./screens/Careers";
+import { Club, Clubs } from "./screens/Clubs";
+import { Home, Start } from "./screens/Home";
+import { More, Settings } from "./screens/More";
+import { NewCareer } from "./screens/NewCareer";
+import { Packs } from "./screens/Packs";
+import { Player, Squad } from "./screens/Players";
+import { Saves } from "./screens/Saves";
+import { ClubCrest, Loading, NotFound, Screen } from "./screens/shared";
 
+// `under` lists the addresses that belong to a destination without being inside its path. The first
+// destination that matches wins.
 const destinations = [
-  { key: "home", path: "/", icon: "M4 11 12 4l8 7v9h-5v-6H9v6H4z" },
+  { key: "home", path: "/", under: ["/carreiras/nova"] },
+  { key: "squad", path: "/elenco", under: ["/jogadores"] },
+  { key: "tactics", path: "/tatica", under: [] },
+  { key: "calendar", path: "/calendario", under: [] },
   {
-    key: "squad",
-    path: "/elenco",
-    icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2.5.8 4 2.7 4 5.5",
+    key: "more",
+    path: "/mais",
+    under: ["/clubes", "/salvamentos", "/carreiras", "/pacotes", "/configuracoes"],
   },
-  {
-    key: "tactics",
-    path: "/tatica",
-    icon: "M4 3h16v18H4zM4 12h16M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM9 3v3h6V3M9 21v-3h6v3",
-  },
-  { key: "calendar", path: "/calendario", icon: "M4 6h16v14H4zM4 10.5h16M8 3v5M16 3v5" },
-  { key: "more", path: "/mais", icon: "M4 7h16M4 12h16M4 17h16" },
-] as const;
-
-function Screen({ title, children }: { title: string; children: ReactNode }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <title>{`${title} · ${t("app.name")}`}</title>
-      <h1 className="mb-4 text-2xl font-bold">{title}</h1>
-      {children}
-    </>
-  );
-}
+] as const satisfies { key: IconName; path: string; under: readonly string[] }[];
 
 function Navigation() {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const inside = destinations.find(({ under }) =>
+    under.some((start) => pathname.startsWith(start)),
+  );
   return (
     <nav
       aria-label={t("nav.label")}
-      className="order-last bg-navy pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-white md:order-none md:w-56 md:shrink-0 md:p-3"
+      className="order-last bg-navy pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-white lg:order-none lg:w-56 lg:shrink-0 lg:p-3"
     >
-      <ul className="flex md:flex-col md:gap-1">
-        {destinations.map(({ key, path, icon }) => (
-          <li key={key} className="min-w-0 flex-1 md:flex-none">
+      <ul className="flex lg:flex-col lg:gap-1">
+        {destinations.map(({ key, path }) => (
+          <li key={key} className="min-w-0 flex-1 lg:flex-none">
             <NavLink
               to={path}
               end
-              className="flex min-h-14 flex-col items-center justify-center gap-1 border-t-4 border-transparent px-0.5 text-center text-[0.6875rem] wrap-anywhere aria-[current=page]:border-[#4cc383] aria-[current=page]:font-bold md:min-h-11 md:flex-row md:justify-start md:gap-3 md:border-t-0 md:border-l-4 md:px-3 md:text-base"
+              data-inside={key === inside?.key || undefined}
+              className="flex min-h-14 flex-col items-center justify-center gap-1 border-t-4 border-transparent px-0.5 text-center text-[0.6875rem] wrap-anywhere aria-[current=page]:border-[#4cc383] aria-[current=page]:font-bold data-inside:border-[#4cc383] data-inside:font-bold lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:border-t-0 lg:border-l-4 lg:px-3 lg:text-base"
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="size-5 shrink-0 fill-none stroke-current stroke-2"
-              >
-                <path d={icon} />
-              </svg>
+              <Icon name={key} />
               {t(`nav.${key}`)}
             </NavLink>
           </li>
@@ -60,9 +59,213 @@ function Navigation() {
   );
 }
 
-export function App() {
+function Header() {
   const { t } = useTranslation();
-  const needsCareer = <p className="text-muted">{t("screen.needsCareer")}</p>;
+  const { career } = useGame();
+  return (
+    <header className="flex min-h-13 items-center gap-2.5 bg-navy pt-[env(safe-area-inset-top)] pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-white">
+      <p
+        className={`text-lg font-bold lg:block lg:w-50 lg:shrink-0 ${career?.club ? "hidden" : ""}`}
+      >
+        {t("app.name")}
+      </p>
+      {career?.club && (
+        <>
+          <ClubCrest club={career.club} className="h-7.5" />
+          <p className="min-w-0 flex-1 truncate font-bold">{career.club.name}</p>
+          <p className="text-sm whitespace-nowrap">
+            <span className="lg:hidden">{shortDate(career.clock, career.timeZone)}</span>
+            <span className="hidden first-letter:uppercase lg:inline-block">
+              {longDate(career.clock, career.timeZone)}
+            </span>
+          </p>
+        </>
+      )}
+    </header>
+  );
+}
+
+/** Messages that can appear over any screen, the most urgent first. */
+function Notices() {
+  const { t, i18n } = useTranslation();
+  const { game, career, failure, message, openCareer, dismiss } = useGame();
+  const { updateReady } = usePwa();
+  const [isUpdateLater, setUpdateLater] = useState(false);
+  const exportCareer = useExport();
+  const navigate = useNavigate();
+
+  const close = (
+    <Button look="line" size="sm" onClick={dismiss}>
+      {t("action.close")}
+    </Button>
+  );
+  const failureText = i18n.exists(`error.${failure}`) ? failure : "unexpected";
+  return (
+    <>
+      {failure === "storageFull" && (
+        <Banner
+          look="danger"
+          title={t("storageFull.title")}
+          actions={
+            <>
+              {career && (
+                <Button size="sm" onClick={() => exportCareer(career, career.id)}>
+                  {t("storageFull.export")}
+                </Button>
+              )}
+              <Button
+                look="line"
+                size="sm"
+                onClick={() => {
+                  dismiss();
+                  navigate(career ? "/salvamentos" : "/carreiras");
+                }}
+              >
+                {t("storageFull.free")}
+              </Button>
+              {close}
+            </>
+          }
+        >
+          {t("storageFull.body")}
+        </Banner>
+      )}
+      {failure && failure !== "storageFull" && (
+        <Banner look="danger" title={t("error.title")} actions={close}>
+          {t(`error.${failureText as "unexpected"}`)}
+        </Banner>
+      )}
+      {message && <Banner look="info" title={message} actions={close} />}
+      {career?.readOnly && (
+        <Banner
+          look="warning"
+          title={t("readOnly.title")}
+          actions={
+            <Button look="line" size="sm" onClick={() => openCareer(career.id)}>
+              {t("action.retry")}
+            </Button>
+          }
+        >
+          {t("readOnly.body")}
+        </Banner>
+      )}
+      {updateReady && !isUpdateLater && (
+        <Banner
+          look="info"
+          title={t("update.title")}
+          actions={
+            <>
+              <Button
+                size="sm"
+                onClick={async () => {
+                  // Calls are answered in order, so everything before this is already stored.
+                  await game.close();
+                  applyUpdate();
+                }}
+              >
+                {t("update.now")}
+              </Button>
+              <Button look="line" size="sm" onClick={() => setUpdateLater(true)}>
+                {t("update.later")}
+              </Button>
+            </>
+          }
+        >
+          {t("update.body")}
+        </Banner>
+      )}
+    </>
+  );
+}
+
+function RollbackDialog() {
+  const { t } = useTranslation();
+  const { career } = useGame();
+  const [seen, setSeen] = useState<object>();
+  const rollback = career?.rollback;
+  if (!rollback || rollback === seen) return null;
+  const close = () => setSeen(rollback);
+  return (
+    <Dialog title={t("rollback.title")} onClose={close}>
+      <p>
+        {t("rollback.body", {
+          savedAt: savedTime(t, rollback.savedAt),
+          count: rollback.lostRevision - rollback.revision,
+        })}
+      </p>
+      <p className="text-muted">{t("rollback.kept")}</p>
+      <Button onClick={close}>{t("rollback.continue")}</Button>
+    </Dialog>
+  );
+}
+
+/** A screen that only makes sense with an open career. */
+function NeedsCareer({ title, children }: { title: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  const { career } = useGame();
+  if (career) return children;
+  return (
+    <Screen title={title}>
+      <p className="text-muted">{t("screen.needsCareer")}</p>
+    </Screen>
+  );
+}
+
+function Screens() {
+  const { t } = useTranslation();
+  const { career } = useGame();
+  const { pathname } = useLocation();
+  if (career === undefined) return <Loading />;
+
+  const withCareer = (title: string, screen: ReactNode) => (
+    <NeedsCareer title={title}>{screen}</NeedsCareer>
+  );
+  const notYet = (title: string) =>
+    withCareer(
+      title,
+      <Screen title={title}>
+        <p className="text-muted">{t("screen.notYet")}</p>
+      </Screen>,
+    );
+  return (
+    // Each club and player starts clean, instead of showing the previous one while it loads.
+    <Routes key={pathname}>
+      <Route path="/" element={career ? <Home /> : <Start />} />
+      <Route path="/elenco" element={withCareer(t("squad.title"), <Squad />)} />
+      <Route path="/jogadores/:id" element={withCareer(t("home.players"), <Player />)} />
+      <Route path="/tatica" element={notYet(t("nav.tactics"))} />
+      <Route path="/calendario" element={notYet(t("nav.calendar"))} />
+      <Route path="/clubes" element={withCareer(t("club.title"), <Clubs />)} />
+      <Route path="/clubes/:id" element={withCareer(t("club.title"), <Club />)} />
+      <Route path="/mais" element={<More />} />
+      <Route path="/carreiras" element={<Careers />} />
+      <Route path="/carreiras/nova" element={<NewCareer />} />
+      <Route path="/salvamentos" element={withCareer(t("saves.title"), <Saves />)} />
+      <Route path="/pacotes" element={<Packs />} />
+      <Route path="/configuracoes" element={<Settings />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+}
+
+function Shell() {
+  const { t } = useTranslation();
+  const { pathname, search } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const step = pathname + (pathname === "/carreiras/nova" ? search : "");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every new screen starts at its top
+  useEffect(() => {
+    // Some browsers return a promise, which React would take for a cleanup function.
+    main.current?.scrollTo(0, 0);
+  }, [step]);
+  // Dropping a file outside the drop area must not make the browser leave the game.
+  useEffect(() => {
+    const ignore = (event: Event) => event.preventDefault();
+    for (const type of ["dragover", "drop"]) addEventListener(type, ignore);
+    return () => {
+      for (const type of ["dragover", "drop"]) removeEventListener(type, ignore);
+    };
+  }, []);
 
   return (
     <div className="flex h-dvh flex-col">
@@ -72,42 +275,30 @@ export function App() {
       >
         {t("app.skipToContent")}
       </a>
-      <header className="bg-navy px-[max(1rem,env(safe-area-inset-left))] pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 text-lg font-bold text-white">
-        {t("app.name")}
-      </header>
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+      <Header />
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <Navigation />
         <main
+          ref={main}
           id="content"
           tabIndex={-1}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-8"
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto"
         >
-          <Routes>
-            {destinations.map(({ key, path }) => (
-              <Route
-                key={key}
-                path={path}
-                element={
-                  <Screen title={t(`nav.${key}`)}>
-                    {key === "more" ? <ThemePicker /> : needsCareer}
-                  </Screen>
-                }
-              />
-            ))}
-            <Route
-              path="*"
-              element={
-                <Screen title={t("screen.notFoundTitle")}>
-                  <p className="mb-4 text-muted">{t("screen.notFoundBody")}</p>
-                  <Link to="/" className="inline-flex min-h-11 items-center text-accent underline">
-                    {t("screen.backHome")}
-                  </Link>
-                </Screen>
-              }
-            />
-          </Routes>
+          <Notices />
+          <div className="p-4 md:p-8">
+            <Screens />
+          </div>
         </main>
       </div>
+      <RollbackDialog />
     </div>
+  );
+}
+
+export function App({ game }: { game: Game }) {
+  return (
+    <GameProvider game={game}>
+      <Shell />
+    </GameProvider>
   );
 }

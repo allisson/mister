@@ -1,0 +1,170 @@
+import type { ClubCard } from "@mister/core";
+import type { PlayerRow } from "@mister/simulation";
+import { Avatar, Crest, Icon, textOn, useTranslation } from "@mister/ui";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { ageOn, localDate } from "../format";
+import { useCareer, useImage } from "../game/GameProvider";
+
+/** One screen: the title of the page, a way back and the content. */
+export function Screen({
+  title,
+  back,
+  heading,
+  children,
+}: {
+  title: string;
+  back?: { to: string; label: string };
+  /** In the place of the plain title. It must contain the h1. */
+  heading?: ReactNode;
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-4">
+      <title>{`${title} · ${t("app.name")}`}</title>
+      {back && (
+        <Link
+          to={back.to}
+          className="-mb-2 inline-flex min-h-11 items-center gap-1 self-start font-semibold text-accent"
+        >
+          <Icon name="back" />
+          {back.label}
+        </Link>
+      )}
+      {heading ?? <h1 className="text-2xl font-bold">{title}</h1>}
+      {children}
+    </div>
+  );
+}
+
+export function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex min-w-0 flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-bold">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function ClubCrest({ club, className }: { club: ClubCard; className?: string }) {
+  const image = useImage(club.badge);
+  return <Crest club={club} image={image} {...(className && { className })} />;
+}
+
+export function PlayerFace({
+  player,
+  club,
+  className,
+}: {
+  player: Pick<PlayerRow, "name"> & { photo?: Parameters<typeof useImage>[0] };
+  club: ClubCard | null;
+  className?: string;
+}) {
+  const image = useImage(player.photo);
+  return (
+    <Avatar
+      name={player.name}
+      color={club?.primaryColor}
+      image={image}
+      {...(className && { className })}
+    />
+  );
+}
+
+/** Two lines of text that open another screen. */
+export function RowLink({
+  to,
+  icon,
+  title,
+  detail,
+  onClick,
+}: {
+  to: string;
+  icon?: ReactNode;
+  title: string;
+  detail: string;
+  onClick?: () => void;
+}) {
+  return (
+    <Link to={to} onClick={onClick} className="flex min-h-11 items-center gap-3 py-2.5">
+      {icon}
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold wrap-anywhere">{title}</span>
+        <span className="block text-sm text-muted">{detail}</span>
+      </span>
+      <Icon name="next" className="size-4.5 text-muted" />
+    </Link>
+  );
+}
+
+/** The club's identity across the top of the screen, with the h1. */
+export function ClubBand({
+  club,
+  back,
+  children,
+}: {
+  club: ClubCard;
+  back?: { to: string; label: string };
+  children: ReactNode;
+}) {
+  const style = { background: club.primaryColor, color: textOn(club.primaryColor) };
+  return (
+    <div
+      className={`-mx-4 -mt-4 px-4 pb-5 md:-mx-8 md:-mt-8 md:px-8 md:pb-7 ${back ? "pt-1" : "pt-5 md:pt-7"}`}
+      style={style}
+    >
+      {back && (
+        <Link
+          to={back.to}
+          className="inline-flex min-h-11 items-center gap-1 font-semibold focus-visible:outline-current"
+        >
+          <Icon name="back" />
+          {back.label}
+        </Link>
+      )}
+      <div className="flex items-center gap-4">
+        <ClubCrest club={club} className="h-21 md:h-30" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl leading-tight font-bold wrap-anywhere">{club.name}</h1>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The date in the open career, and how old people are on it. */
+export function useToday() {
+  const { clock, timeZone } = useCareer();
+  const today = localDate(clock, timeZone);
+  return { today, age: (player: Pick<PlayerRow, "birthDate">) => ageOn(today, player.birthDate) };
+}
+
+export function Loading() {
+  const { t } = useTranslation();
+  return <p className="text-muted">{t("screen.loading")}</p>;
+}
+
+export function NotFound() {
+  const { t } = useTranslation();
+  return (
+    <Screen title={t("screen.notFoundTitle")}>
+      <p className="text-muted">{t("screen.notFoundBody")}</p>
+      <Link to="/" className="inline-flex min-h-11 items-center text-accent underline">
+        {t("screen.backHome")}
+      </Link>
+    </Screen>
+  );
+}
