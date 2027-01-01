@@ -84,6 +84,30 @@ _Avoid_: Edition, championship
 One playing of a competition, with its own rules, participants and results.
 _Avoid_: Season
 
+**Regulation** (pt-BR: Regulamento):
+The rules of a competition, in numbered versions. Each edition keeps the version it started with.
+_Avoid_: Rulebook, format
+
+**Stage** (pt-BR: Fase):
+A part of an edition with its own format, clubs and standings.
+_Avoid_: Phase (used for the phases of the roadmap), round
+
+**Matchday** (pt-BR: Rodada):
+A set of matches of a stage in which each club plays at most once.
+_Avoid_: Round, week
+
+**Standings** (pt-BR: Classificação):
+The order of the clubs in a stage.
+_Avoid_: Table, ranking
+
+**Bye** (pt-BR: Folga):
+A matchday in which a club does not play.
+_Avoid_: Rest, day off
+
+**Berth** (pt-BR: Vaga):
+A place in a stage, to be taken by one club.
+_Avoid_: Slot, spot, entry
+
 **Season** (pt-BR: Temporada):
 The period between a start date and an end date in which editions are played.
 _Avoid_: Year, edition

@@ -1,0 +1,13 @@
+{
+  "name": "@mister/competitions",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mister/core": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
