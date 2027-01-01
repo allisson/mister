@@ -4,15 +4,26 @@ import { version } from "../../package.json";
 import { fileSize } from "../format";
 import { useAnswer, useGame } from "../game/GameProvider";
 import { install, usePwa } from "../pwa";
+import { competitionPath } from "./Competition";
 import { RowLink, Screen, Section } from "./shared";
 
 export function More() {
   const { t } = useTranslation();
   const { career } = useGame();
+  const league = useAnswer(async (game) => (career ? game.league() : null));
   return (
     <Screen title={t("nav.more")}>
       {career && (
         <List>
+          {league && (
+            <li>
+              <RowLink
+                to={competitionPath(league.id)}
+                title={league.name}
+                detail={t("more.league")}
+              />
+            </li>
+          )}
           <li>
             <RowLink to="/clubes" title={t("club.title")} detail={t("more.clubs")} />
           </li>

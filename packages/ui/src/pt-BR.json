@@ -1,5 +1,8 @@
 {
-  "app": { "name": "Mister", "skipToContent": "Pular para o conteúdo" },
+  "app": {
+    "name": "Mister",
+    "skipToContent": "Pular para o conteúdo"
+  },
   "nav": {
     "label": "Navegação principal",
     "home": "Início",
@@ -24,15 +27,25 @@
     "notFoundBody": "O endereço não corresponde a nenhuma tela.",
     "backHome": "Voltar ao Início"
   },
-  "theme": { "label": "Tema", "system": "Sistema", "light": "Claro", "dark": "Escuro" },
-  "database": { "mister-br-2027": "Brasil 2027" },
+  "theme": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Escuro"
+  },
+  "database": {
+    "mister-br-2027": "Brasil 2027"
+  },
   "unit": {
     "years": "{{count}} anos",
     "seats": "{{amount}} lugares",
     "height": "{{height}} cm · {{weight}} kg",
     "outOf20": "{{value}} de 20"
   },
-  "time": { "today": "hoje, {{time}}", "yesterday": "ontem, {{time}}" },
+  "time": {
+    "today": "hoje, {{time}}",
+    "yesterday": "ontem, {{time}}"
+  },
   "start": {
     "title": "Assuma um clube",
     "body": "Escolha um clube fictício do Brasil e comece em janeiro de 2027.",
@@ -70,7 +83,9 @@
     "subject": {
       "contractsEnding": "Contratos perto do fim",
       "contractsRenewed": "Contratos renovados",
-      "newYear": "Começou {{year}}"
+      "newYear": "Começou {{year}}",
+      "leagueEnded": "Fim da {{name}} {{season}}",
+      "leagueNotHeld": "Temporada {{year}} sem Liga Nacional"
     },
     "summary": {
       "contractsEnding_zero": "Nenhum jogador do elenco",
@@ -78,7 +93,8 @@
       "contractsEnding_other": "{{count}} jogadores do elenco",
       "contractsRenewed_zero": "Nenhum jogador do elenco",
       "contractsRenewed_one": "{{count}} jogador, por mais um ano",
-      "contractsRenewed_other": "{{count}} jogadores, por mais um ano"
+      "contractsRenewed_other": "{{count}} jogadores, por mais um ano",
+      "leagueEnded": "Campeão: {{club}}"
     },
     "body": {
       "contractsEnding_zero": "Nenhum contrato do elenco termina neste ano.",
@@ -87,7 +103,10 @@
       "contractsRenewed_zero": "Nenhum contrato do elenco terminou neste ano.",
       "contractsRenewed_one": "O clube renovou este contrato por mais um ano, com o mesmo salário.",
       "contractsRenewed_other": "O clube renovou estes contratos por mais um ano, com o mesmo salário.",
-      "newYear": "Um novo ano começou no calendário."
+      "newYear": "Um novo ano começou no calendário.",
+      "leagueEndedOwn": "O clube terminou em {{position}}º lugar, com {{points}}.",
+      "leagueEnded": "A próxima edição começa em {{from}}, com os mesmos {{clubs}} clubes.",
+      "leagueNotHeld": "A Liga Nacional não acontece em {{year}}, porque não há datas para todos os jogos. A carreira continua sem ela.\n\nMais de um clube usa o mesmo estádio, e cada estádio recebe só um jogo por dia. Isso costuma vir de um pacote de dados instalado antes de criar a carreira."
     }
   },
   "calendar": {
@@ -96,9 +115,12 @@
       "careerStart": "Início da carreira",
       "contractsEnding": "Aviso de contratos",
       "contractsRenewed": "Fim de contratos",
-      "newYear": "Ano novo"
+      "newYear": "Ano novo",
+      "leagueEnded": "Fim da liga",
+      "leagueNotHeld": "Temporada sem liga"
     },
-    "renewal": "Renovação por mais um ano"
+    "renewal": "Renovação por mais um ano",
+    "showPast": "Mostrar meses anteriores"
   },
   "holiday": {
     "title": "Tirar férias",
@@ -111,6 +133,67 @@
     "messages_zero": "Nenhuma mensagem nova.",
     "messages_one": "{{count}} mensagem nova.",
     "messages_other": "{{count}} mensagens novas."
+  },
+  "match": {
+    "win": "Vitória",
+    "draw": "Empate",
+    "loss": "Derrota",
+    "home": "Casa",
+    "away": "Fora",
+    "homeTo": "Casa: {{club}}",
+    "awayTo": "Fora: {{club}}"
+  },
+  "league": {
+    "title": "Liga",
+    "see": "Ver liga",
+    "next": "Próximo jogo",
+    "last": "Último jogo",
+    "matchday": "Rodada {{matchday}}",
+    "matchdayLabel": "Rodada",
+    "matchdays": "Rodadas",
+    "previousMatchday": "Rodada anterior",
+    "nextMatchday": "Próxima rodada",
+    "seeMatchday": "Ver rodada",
+    "seeFinal": "Ver classificação final",
+    "season": "Temporada",
+    "standings": "Classificação",
+    "club": "Clube",
+    "position": "{{position}}º",
+    "points_zero": "{{count}} pontos",
+    "points_one": "{{count}} ponto",
+    "points_other": "{{count}} pontos",
+    "matches_zero": "{{count}} jogos",
+    "matches_one": "{{count}} jogo",
+    "matches_other": "{{count}} jogos",
+    "pointsIn": "{{points}} em {{matches}}",
+    "champion": "Campeão de {{season}}",
+    "stop": "{{outcome}}. O clube está em {{position}}º lugar, com {{points}}.",
+    "stopEnded": "{{outcome}}. A {{name}} terminou. {{champion}} é o campeão, e o clube ficou em {{position}}º lugar.",
+    "stopWon": "{{outcome}}. A {{name}} terminou, e o clube é o campeão, com {{points}}.",
+    "otherClubs": "O clube não participa desta competição.",
+    "nextSeason": "Esta carreira já tinha passado do início da liga de {{season}}. Ela entra na edição de {{next}}.",
+    "notHeld": "A {{name}} não acontece em {{season}}. A carreira continua sem ela.",
+    "noEdition": "Nenhuma edição nesta carreira ainda.",
+    "column": {
+      "points": "Pontos",
+      "played": "Jogos",
+      "wins": "Vitórias",
+      "draws": "Empates",
+      "losses": "Derrotas",
+      "goalsFor": "Gols pró",
+      "goalsAgainst": "Gols contra",
+      "goalDifference": "Saldo de gols"
+    },
+    "columnShort": {
+      "points": "P",
+      "played": "J",
+      "wins": "V",
+      "draws": "E",
+      "losses": "D",
+      "goalsFor": "GP",
+      "goalsAgainst": "GC",
+      "goalDifference": "SG"
+    }
   },
   "newCareer": {
     "title": "Nova carreira",
@@ -182,8 +265,17 @@
     "leftWing": "PE",
     "striker": "ATA"
   },
-  "positionLevel": { "natural": "Principal", "adapted": "Adaptado", "makeshift": "Improvisado" },
-  "morale": { "low": "Baixa", "fair": "Regular", "good": "Boa", "excellent": "Muito boa" },
+  "positionLevel": {
+    "natural": "Principal",
+    "adapted": "Adaptado",
+    "makeshift": "Improvisado"
+  },
+  "morale": {
+    "low": "Baixa",
+    "fair": "Regular",
+    "good": "Boa",
+    "excellent": "Muito boa"
+  },
   "player": {
     "free": "Sem clube",
     "ageValue": "{{age}} anos ({{date}})",
@@ -272,7 +364,8 @@
     "saves": "Salvar, voltar a um ponto ou exportar",
     "careers": "Trocar, criar ou importar",
     "packs": "Instalar, ordenar ou remover",
-    "settings": "Tema, espaço e instalação"
+    "settings": "Tema, espaço e instalação",
+    "league": "Classificação, rodadas e edições"
   },
   "careers": {
     "title": "Carreiras",
@@ -454,7 +547,10 @@
     "offlineReady": "Pronto",
     "offlineNotReady": "Ainda não"
   },
-  "offline": { "ready": "Pronto para uso offline", "preparing": "Preparando o uso offline…" },
+  "offline": {
+    "ready": "Pronto para uso offline",
+    "preparing": "Preparando o uso offline…"
+  },
   "update": {
     "title": "Versão nova disponível",
     "body": "Sua carreira está salva. Sem tocar em nada, ela entra na próxima vez que você abrir o jogo.",

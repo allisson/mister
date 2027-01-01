@@ -1,9 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { createCareer, overflowing } from "./app";
 
-test("Continue stops before contracts end, can be interrupted, and resumes after a reload", async ({
+/** Goes past the league, which stops after each match of the club. */
+async function holidayUntil(page: Page, date: string) {
+  await page.goto("/calendario");
+  await page.getByRole("button", { name: "Tirar férias" }).click();
+  await page.getByLabel("Voltar em").fill(date);
+  await page.getByRole("button", { name: "Sair de férias" }).click();
+  await expect(page.getByText("Você voltou das férias")).toBeVisible({ timeout: 60_000 });
+}
+
+test("Continue can be interrupted, resumes after a reload and stops before contracts end", async ({
   page,
 }) => {
+  test.slow();
   await createCareer(page);
   const header = page.getByRole("banner");
   const go = header.getByRole("button", { name: "Continuar" });
@@ -11,7 +21,7 @@ test("Continue stops before contracts end, can be interrupted, and resumes after
   expect(await overflowing(page)).toEqual([]);
 
   await go.click();
-  await expect(page.getByText("Próxima parada: 1 dez 2027")).toBeVisible();
+  await expect(page.getByText(/Próxima parada: 1[34] mar 2027/)).toBeVisible();
   // Any later day will do: a whole month can go by between two looks at the page.
   await expect(header).not.toContainText(/\b1 jan 2027/);
   expect(await overflowing(page)).toEqual([]);
@@ -22,8 +32,13 @@ test("Continue stops before contracts end, can be interrupted, and resumes after
   await expect(go).toBeVisible();
   expect(await header.innerText()).toBe(date);
 
+  await holidayUntil(page, "2027-11-29");
+  await page.getByRole("link", { name: "Ver mensagens" }).click();
+  await page.getByRole("button", { name: "Marcar todas como lidas" }).click();
+  await expect(page.getByText("Nova", { exact: true })).toHaveCount(0);
+  await page.goto("/");
   await go.click();
-  await expect(page.getByRole("link", { name: "Ver mensagem" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("link", { name: "Ver mensagem" })).toBeVisible();
   await expect(header).toContainText("1 dez 2027");
   expect(await overflowing(page)).toEqual([]);
   await page.reload();
@@ -65,7 +80,7 @@ test("a holiday goes past the notices and comes back on the chosen day", async (
   await expect(page.getByText("Volta em 5 dez 2027")).toBeVisible();
   await expect(page.getByRole("button", { name: "Tirar férias" })).toBeHidden();
   await expect(page.getByText("Você voltou das férias")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("1 mensagem nova.")).toBeVisible();
+  await expect(page.getByText("2 mensagens novas.")).toBeVisible();
   await expect(page.getByRole("banner")).toContainText("5 dez 2027");
 
   await page.goto("/salvamentos");

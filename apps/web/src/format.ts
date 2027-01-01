@@ -46,6 +46,28 @@ export function weekday(clock: number, timeZone: string): string {
     .replace(".", "");
 }
 
+/** 16:00 */
+export function timeOfDay(clock: number, timeZone: string): string {
+  return new Intl.DateTimeFormat(locale, { timeZone, timeStyle: "short" }).format(clock);
+}
+
+/** sáb, 13 mar */
+export function matchDate(clock: number, timeZone: string): string {
+  return `${weekday(clock, timeZone)}, ${shortDate(clock, timeZone).replace(/ \d+$/, "")}`;
+}
+
+/** Sábado, 13 mar */
+export function matchDay(clock: number, timeZone: string): string {
+  const day = new Intl.DateTimeFormat(locale, { timeZone, weekday: "long" }).format(clock);
+  const name = day.charAt(0).toUpperCase() + day.slice(1).replace("-feira", "");
+  return `${name}, ${shortDate(clock, timeZone).replace(/ \d+$/, "")}`;
+}
+
+/** The name of a club without what most names end with, for tables and scores. */
+export function shortName(name: string): string {
+  return name.replace(/ ((Futebol|Esporte|Atlético) Clube|Futebol|Esportes?)$/, "");
+}
+
 /** The calendar date some days after another. */
 export function daysAfter(date: string, days: number): string {
   return new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);

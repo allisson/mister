@@ -4,6 +4,7 @@ import { money } from "../format";
 import { useAnswer, useCareer } from "../game/GameProvider";
 import { usePwa } from "../pwa";
 import { ImportCareer } from "./Careers";
+import { League } from "./Competition";
 import { NewMessages } from "./Messages";
 import { ClubBand, PlayerFace, RowLink, Screen, Section, useToday } from "./shared";
 
@@ -66,6 +67,7 @@ export function Home() {
   const { manager, club } = useCareer();
   const { today, age } = useToday();
   const view = useAnswer((game) => game.club(club?.id ?? ""), club?.id);
+  const league = useAnswer((game) => game.league());
   if (!club) return <Screen title={t("nav.home")} />;
 
   const squad = view?.squad ?? [];
@@ -87,9 +89,10 @@ export function Home() {
         </ClubBand>
       }
     >
-      {view && (
+      {view && league !== undefined && (
         <div className="grid gap-5 md:grid-cols-2 md:gap-8">
           <div className="flex min-w-0 flex-col gap-5">
+            {league && <League league={league} />}
             <NewMessages />
             <Section
               title={t("nav.squad")}

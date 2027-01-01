@@ -32,6 +32,7 @@ function show(path: string, answers: Partial<Record<keyof Game, unknown>>) {
     currentCareer: async () => career("a"),
     saves: async () => [],
     club: async () => null,
+    league: async () => null,
     ...answers,
   } as unknown as Game;
   render(
@@ -142,6 +143,61 @@ test("Continue sends one day at a time until the game stops, and says why", asyn
     })),
   );
   expect(screen.getByRole("button", { name: "Continuar" })).toBeTruthy();
+});
+
+test("a stop after a match says the score and the position, and opens the matchday", async () => {
+  const game = playable(2);
+  const last = {
+    competitionId: "L",
+    season: 2027,
+    matchday: 19,
+    kickoff: Date.UTC(2027, 0, 2, 20),
+    home: { ...club, id: "d", name: "Outro Esporte Clube" },
+    away: club,
+    score: { home: 1, away: 2 },
+  };
+  const standing = { position: 3, points: 33, played: 19 };
+  const league = { id: "L", name: "Liga", season: 2027, state: "held", standing, next: null, last };
+  show("/calendario", { ...game, messages: async () => [], league: async () => league });
+  fireEvent.click(await screen.findByRole("button", { name: "Continuar" }));
+  expect(await screen.findByText("Liga · Rodada 19")).toBeTruthy();
+  expect(screen.getByText("Outro")).toBeTruthy();
+  expect(screen.getByText("1 × 2")).toBeTruthy();
+  expect(screen.getByText("Vitória. O clube está em 3º lugar, com 33 pontos.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Ver rodada" }).getAttribute("href")).toBe(
+    "/competicoes/L?temporada=2027&rodada=19",
+  );
+});
+
+test.each([
+  ["c", "Vitória. A Liga terminou, e o clube é o campeão, com 80 pontos."],
+  ["d", "Vitória. A Liga terminou. Outro é o campeão, e o clube ficou em 2º lugar."],
+])("the last match says who the champion is (%s)", async (id, text) => {
+  const game = playable(2);
+  const other = { ...club, id: "d", name: "Outro Esporte Clube" };
+  const champion = id === "c" ? club : other;
+  const last = {
+    competitionId: "L",
+    season: 2027,
+    matchday: 38,
+    kickoff: Date.UTC(2027, 0, 2, 20),
+    home: club,
+    away: other,
+    score: { home: 1, away: 0 },
+  };
+  const standing = { position: id === "c" ? 1 : 2, points: 80, played: 38 };
+  const league = { id: "L", name: "Liga", season: 2027, state: "held", standing, next: null, last };
+  const result = { ...league, champion, championPoints: 80, clubs: 20, nextFrom: "03-08" };
+  const at = Date.UTC(2027, 0, 3, 12);
+  const ended = { id: 7, type: "leagueEnded", read: false, count: 0, at, result };
+  show("/calendario", {
+    ...game,
+    messages: async () => [ended],
+    league: async () => league,
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Continuar" }));
+  expect(await screen.findByText(text)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Ver mensagem" })).toBeTruthy();
 });
 
 test("Stop ends the advance after the day that is on its way", async () => {

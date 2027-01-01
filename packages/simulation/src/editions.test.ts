@@ -150,6 +150,12 @@ describe("a season of the demo league", () => {
     expect(competitionView(career, "DEMO-LIGA", 2027)?.edition?.champion).not.toBeNull();
     career = untilStop(career);
     expect(leagueSummary(career)).toMatchObject({ season: 2028, last: { matchday: 1 } });
+
+    // The end of the second edition leaves the first as it was, with its one message.
+    career = untilStop(career, "2028-12-20");
+    expect(edition(career)).toBe(edition(end));
+    const ended = messageList(career).filter(({ type }) => type === "leagueEnded");
+    expect(ended.map(({ result }) => result?.season)).toEqual([2028, 2027]);
   });
 
   it("shows the matches of the club in the calendar, in order", () => {

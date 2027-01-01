@@ -1,6 +1,6 @@
 # Mister | Implementation roadmap
 
-Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F07.1**
+Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F08.1**
 
 Decisions D01–D12, A3, B2 progressing to B3 and C4 are approved. Open checkboxes below represent pending implementation work.
 
@@ -89,10 +89,10 @@ Dependencies 05 · Specification § 5
 
 Dependencies 06 · Specification § 1, 5
 
-- [ ] Integrate entrants, temporary statistical results, standings, matchdays and champion.
-- [ ] Apply results once and freeze final standings.
-- [ ] Automate the entire journey with a halfway interruption.
-- [ ] **Acceptance** — Run 38 matchdays offline. Total goals for equal total goals against. The champion survives reopening.
+- [x] Integrate entrants, temporary statistical results, standings, matchdays and champion.
+- [x] Apply results once and freeze final standings.
+- [x] Automate the entire journey with a halfway interruption.
+- [x] **Acceptance** — Run 38 matchdays offline. Total goals for equal total goals against. The champion survives reopening.
 
 ## F08 — Spatial match simulation
 
@@ -297,3 +297,4 @@ Dependencies 25 · Specification § 7–10
 | 2027-01-01 | F05 on the same phone, 101c640 | The published game on the Galaxy A54. A synthetic career created there by the previous version stayed in format 1, and "Atualizar agora" moved the game to format 2. The career opened unchanged, advanced to December 1 and December 31, reopened without network and went back to its start. The saves screen only let the user delete the state from before the migration. Loading and exporting it now work, with regression tests. | The fix was checked in emulation, not on the phone. Not tested: a long career stored on the phone, the game installed on the home screen, and any iPhone. | F06.1 |
 | 2027-01-01 | F05 on the same phone, b3e49e7 | The state from before the migration loads and exports on the Galaxy A54. Two defects found there are fixed, with regression tests. "Atualizar agora" once took over a minute and showed nothing: the game now says it is updating and stays usable until the browser changes the version. Chrome on Android saved exports as ".mister.zip": they now keep ".mister". Both fixes ran on the phone from a local build, with a version held back on purpose and an export imported through the system picker. | The slow change did not happen again in five later updates, and its cause is unknown. Not tested: a long career stored on the phone, the game installed on the home screen, and any iPhone. | F06.1 |
 | 2027-01-01 | F06 closed, unreleased | `packages/competitions`: regulations, berths, round robins, standings, calendars and rescheduling. Lint, typecheck, 370 Vitest tests, build and 128 Playwright tests passed locally, 12 skipped. The demo league has 380 matches, 38 per club and 19 at home, on 38 weekends of 2027. Round robins are complete and balanced from 2 to 40 clubs and from 1 to 4 legs, and its dates fit every year from 2027 to 2056. Odd leagues give each club one bye per leg. Schedules that do not fit return no match and name the rule in the way. Breaking 15 rules on purpose made a test fail each time, one of them after a test was added. | Nothing in the game uses the package yet, and it ran only in Node. Regulations are not in the database or in packs. No cause of postponement exists. The 66 hours come from the 2022 rules of the CBF. | F07.1 |
+| 2027-01-01 | F07 closed, unreleased | The demo league in the game: yearly editions, a provisional simulator, standings, matchdays, champion, stops after each match, and the approved screens, with career format 3 and engine version 2. Lint, typecheck, 395 Vitest tests, build and 140 Playwright tests passed locally, 12 skipped. In Chromium and emulated WebKit, 38 matchdays run without network, closed and reopened after the 19th, and end with a champion and final standings that survive a reload, with as many goals for as against. Node and both browsers play an identical season. A season interrupted halfway, with every command sent twice, ends identical too. Two careers made by the build of 3703e43 were opened by the new one in Chromium: the one in February joined the 2027 edition, the one in August waits for 2028, and both kept their previous state. An edition takes about 60 KB of the career. Breaking nine rules on purpose made a test fail each time, one of them after a test was added. | The simulator gives only scores and was not compared with real leagues. Packs cannot change the league. No real-device test, and the time of a day with matches was not measured on a phone. | F08.1 |

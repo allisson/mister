@@ -1,5 +1,5 @@
 import { type CommandResponse, commandIdSchema } from "@mister/core";
-import type { MessageItem } from "@mister/simulation";
+import type { LeagueSummary, MessageItem } from "@mister/simulation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { type Game, GameError } from "./connection";
@@ -18,6 +18,8 @@ export interface Stopped {
   onHoliday: boolean;
   /** Unread messages that arrived on the way, newest first. */
   messages: MessageItem[];
+  /** Set when the club has just played, which is not a message. */
+  league: LeagueSummary | undefined;
 }
 
 async function whileHidden() {
@@ -95,10 +97,16 @@ export function useAdvance(
       await refresh();
       setProgress(undefined);
       if (!isStop) return;
-      const messages = await attempt(() => game.messages());
-      if (messages) {
+      const news = await attempt(() => Promise.all([game.messages(), game.league()]));
+      if (news) {
+        const [messages, league] = news;
         const isNew = ({ at, read }: MessageItem) => at > from && !read;
-        setStopped({ onHoliday, messages: messages.filter(isNew) });
+        const hasPlayed = league?.last && league.last.kickoff >= from;
+        setStopped({
+          onHoliday,
+          messages: messages.filter(isNew),
+          league: hasPlayed ? league : undefined,
+        });
       }
     },
     [game, career, attempt, refresh, dismiss, send],

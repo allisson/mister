@@ -137,6 +137,21 @@ export function TextField({
   );
 }
 
+/** A native list of options. The label is only for screen readers. */
+export function SelectField({
+  label,
+  className = "",
+  ...props
+}: ComponentProps<"select"> & { label: string }) {
+  return (
+    <select
+      aria-label={label}
+      className={`min-h-11 min-w-0 rounded-lg border border-line bg-surface px-2.5 text-base font-semibold text-ink ${className}`}
+      {...props}
+    />
+  );
+}
+
 export function SearchField({
   label,
   value,
