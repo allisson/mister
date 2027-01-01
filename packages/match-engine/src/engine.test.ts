@@ -96,6 +96,38 @@ it("keeps every player and the ball in real places at all times", () => {
   }
 });
 
+it("shows the ball in the net after a goal, and out of the pitch before other restarts", () => {
+  const seen = { kickOff: 0, goalKick: 0, corner: 0, throwIn: 0 };
+  for (const seed of ["net-a", "net-b", "net-c"]) {
+    const match = createMatch(testInput(seed, 3, 9));
+    const { length, width } = match.input.pitch;
+    while (match.state.phase !== "finished") {
+      const events = advanceMatch(match, 1);
+      const { ball, restart } = match.state;
+      const behind = Math.max(-ball.x, ball.x - length);
+      const aside = Math.max(-ball.y, ball.y - width);
+      expect(Math.max(behind, aside)).toBeLessThanOrEqual(4);
+      if (ofType(events, "goal").length > 0 && restart) {
+        seen.kickOff++;
+        for (let step = 0; step < 100; step++) {
+          advanceMatch(match, 1);
+          const now = match.state.ball;
+          const depth = Math.max(-now.x, now.x - length);
+          expect(depth).toBeGreaterThan(0);
+          expect(depth).toBeLessThanOrEqual(2);
+          expect(Math.abs(now.y - width / 2)).toBeLessThanOrEqual(3.66);
+          expect(now.z).toBeLessThanOrEqual(2.44);
+        }
+      } else if (restart && restart.kind in seen && Math.max(behind, aside) > 0) {
+        seen[restart.kind as keyof typeof seen]++;
+      }
+      if (restart && match.state.clock >= restart.ready)
+        expect(ball).toMatchObject({ x: restart.x, y: restart.y });
+    }
+  }
+  for (const [kind, times] of Object.entries(seen)) expect(times, kind).toBeGreaterThan(0);
+});
+
 describe("the laws", () => {
   const matches = ["a", "b", "c", "d"].map((seed, index) => {
     const match = createMatch(testInput(seed, index + 5, index + 11));

@@ -14,6 +14,7 @@ import {
   type Match,
   noise,
   other,
+  playSpot,
   pressure,
   random,
   skill,
@@ -69,7 +70,7 @@ export function offsideLine(match: Match, side: Side): number {
       last = at;
     } else if (at > second) second = at;
   }
-  return Math.max(second, forward(match, side, match.state.ball.x), match.input.pitch.length / 2);
+  return Math.max(second, forward(match, side, playSpot(match).x), match.input.pitch.length / 2);
 }
 
 const offsidePlayers = (match: Match, passer: Agent): PersonId[] => {

@@ -2,6 +2,8 @@ import {
   clamp,
   distance,
   forward,
+  goalHeight,
+  goalWidth,
   isKeeper,
   type Match,
   noise,
@@ -41,6 +43,43 @@ export function moveBall(ball: Flight, time = dt) {
   const rest = speed > 0 ? next / speed : 0;
   ball.vx *= rest;
   ball.vy *= rest;
+}
+
+const netDepth = 2;
+/** Meters from the pitch to the boards around it. */
+const boards = 4;
+
+/** Keeps a ball that left the pitch moving, until it is back in place for the restart. */
+export function rollOut(match: Match) {
+  const { ball, restart, clock } = match.state;
+  if (!restart) return;
+  if (clock >= restart.ready - 3 * stepsPerSecond) {
+    Object.assign(ball, { x: restart.x, y: restart.y, z: 0, vx: 0, vy: 0, vz: 0 });
+    return;
+  }
+  const { length, width } = match.input.pitch;
+  const before = { x: ball.x, y: ball.y, z: ball.z };
+  const isInNet = ({ x, y, z }: typeof before) => {
+    const behind = Math.max(-x, x - length);
+    const off = Math.abs(y - width / 2);
+    return behind > 0 && behind <= netDepth && off <= goalWidth / 2 && z <= goalHeight;
+  };
+  moveBall(ball);
+  let limit = { x: boards, minY: -boards, maxY: width + boards };
+  // Only a goal is followed by a kick-off.
+  if (restart.kind === "kickOff" || isInNet(before)) {
+    limit = { x: netDepth, minY: (width - goalWidth) / 2, maxY: (width + goalWidth) / 2 };
+    ball.z = Math.min(ball.z, goalHeight);
+  } else if (isInNet(ball)) {
+    // The net also stops a ball that comes from outside.
+    Object.assign(ball, before);
+    ball.vx = ball.vy = 0;
+  }
+  const x = clamp(ball.x, -limit.x, length + limit.x);
+  const y = clamp(ball.y, limit.minY, limit.maxY);
+  if (x !== ball.x || y !== ball.y) ball.vx = ball.vy = 0;
+  ball.x = x;
+  ball.y = y;
 }
 
 export interface PathPoint {

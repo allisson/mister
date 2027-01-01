@@ -12,6 +12,7 @@ import {
   isKeeper,
   type Match,
   other,
+  playSpot,
   pressure,
   random,
   refreshLegs,
@@ -42,12 +43,13 @@ const place = (match: Match, side: Side, ahead: number, sideways: number) => ({
   y: across(match, side, sideways),
 });
 
-/** Where the formation puts a player, given where the ball is. */
+/** Where the formation puts a player, given where the ball is or will be played. */
 function shape(match: Match, agent: Agent, attacking: boolean) {
   const { length, width } = match.input.pitch;
   const { side } = agent;
-  const ballAhead = forward(match, side, match.state.ball.x);
-  const ballAcross = across(match, side, match.state.ball.y);
+  const { x, y } = playSpot(match);
+  const ballAhead = forward(match, side, x);
+  const ballAcross = across(match, side, y);
   const line = attacking ? clamp(ballAhead - 30, 20, 50) : clamp(ballAhead - 17, 8, 42);
   const depth = attacking ? 46 : 27;
   const spread = attacking ? 0.9 : 0.56;

@@ -1,4 +1,4 @@
-import { carryBall, deflect, moveBall, reach, takeBall } from "./ball";
+import { carryBall, deflect, moveBall, reach, rollOut, takeBall } from "./ball";
 import { headBall } from "./decisions";
 import {
   actor,
@@ -47,6 +47,7 @@ function playStep(match: Match) {
   }
   if (state.phase === "stopped") {
     announceAddedTime(match);
+    rollOut(match);
     for (const agent of state.agents) move(match, agent);
     waitForRestart(match);
     return;
@@ -62,7 +63,13 @@ function playStep(match: Match) {
     if (state.ball.kick) state.ball.kick.age++;
   }
   if (!owner) playContacts(match, before);
-  if (state.phase !== "live" || checkOut(match, before)) return;
+  if (state.phase !== "live") return;
+  const { x, y, z, vx, vy, vz } = state.ball;
+  if (checkOut(match, before)) {
+    // The stoppage put it where play goes on, but it is still flying.
+    Object.assign(state.ball, { x, y, z, vx, vy, vz });
+    return;
+  }
   checkAdvantage(match);
   if (state.phase !== "live") return;
   if (state.clock % stepsPerSecond === 0) strain(match);
@@ -256,6 +263,7 @@ function playShootout(match: Match) {
   const { state } = match;
   const { ball } = state;
   if (state.phase === "stopped") {
+    rollOut(match);
     for (const agent of state.agents) move(match, agent);
     waitForRestart(match);
     return;
@@ -272,5 +280,7 @@ function playShootout(match: Match) {
   const saved = ball.kick === null;
   if (!saved && !passed && kick.age < 5 * stepsPerSecond) return;
   const inside = passed && Math.abs(ball.y - width / 2) < 3.56 && ball.z < 2.34;
+  const { x, y, z, vx, vy, vz } = ball;
   endKick(match, kick.side, inside && !saved);
+  Object.assign(ball, { x, y, z, vx, vy, vz });
 }

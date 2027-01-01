@@ -163,6 +163,9 @@ export const forward = (match: Match, side: Side, x: number) =>
 export const across = (match: Match, side: Side, y: number) =>
   direction(match, side) > 0 ? y : match.input.pitch.width - y;
 
+/** Where play is or, in a stoppage, where it goes on: the ball can still be rolling away. */
+export const playSpot = ({ state }: Match) => state.restart ?? state.ball;
+
 /** The goal that `side` attacks. */
 export const goalX = (match: Match, side: Side) =>
   direction(match, side) > 0 ? match.input.pitch.length : 0;
