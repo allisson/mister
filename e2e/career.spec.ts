@@ -75,8 +75,8 @@ test("saves, exports, deletes and imports a career", async ({ page }, testInfo) 
   await expect(page.getByText("Nenhuma carreira neste aparelho.")).toBeVisible();
 
   await page.locator('input[type="file"]').setInputFiles(file);
-  await expect(page.getByText("Carreira importada.")).toBeVisible();
   await expect(page.getByText("Técnico: Helena Prado")).toBeVisible();
+  await expect(page.getByText("Carreira importada.")).toBeVisible();
 
   await page.goto("/carreiras");
   await page.locator('input[type="file"]').setInputFiles({
