@@ -34,7 +34,7 @@ export function Saves() {
   const list = (items: SaveSummary[]) => (
     <List>
       {items.map((save) => {
-        const isReadable = save.kind !== "damaged" && save.kind !== "outdated";
+        const isReadable = save.kind !== "damaged";
         return (
           <li key={save.id} className="flex flex-col gap-2.5 py-3.5 md:flex-row md:items-center">
             <div className="min-w-0 flex-1">
