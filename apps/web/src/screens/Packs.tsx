@@ -302,7 +302,7 @@ function Preview({
         ) : (
           <p>{t("packs.noChanges")}</p>
         )}
-        <div className="sticky -bottom-4 -mx-4 -mb-4 flex gap-2.5 border-t border-soft bg-surface px-4 py-3 md:-bottom-8 md:-mx-8 md:-mb-8 md:px-8">
+        <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-2.5 border-t border-soft bg-surface px-4 py-3 md:-mx-8 md:-mb-8 md:px-8">
           <Button look="line" className="flex-1 md:flex-none" onClick={onCancel}>
             {t("action.cancel")}
           </Button>

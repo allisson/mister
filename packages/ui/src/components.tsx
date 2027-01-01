@@ -197,7 +197,7 @@ const bannerColors = {
   danger: "bg-alert",
 };
 
-/** A message across the top of the screen. */
+/** A message across the top of the screen, in a single row when it is only a title. */
 export function Banner({
   look,
   title,
@@ -210,10 +210,15 @@ export function Banner({
   actions?: ReactNode;
 }) {
   return (
-    <div role="status" className={`flex flex-col gap-1 px-4 py-3.5 md:px-8 ${bannerColors[look]}`}>
+    <div
+      role="status"
+      className={`flex px-4 md:px-8 ${children ? "flex-col gap-1 py-3.5" : "items-center justify-between gap-3 py-2"} ${bannerColors[look]}`}
+    >
       <p className="font-bold">{title}</p>
       {children && <p>{children}</p>}
-      {actions && <div className="mt-2 flex flex-wrap gap-2">{actions}</div>}
+      {actions && (
+        <div className={`flex flex-wrap gap-2 ${children ? "mt-2" : "shrink-0"}`}>{actions}</div>
+      )}
     </div>
   );
 }

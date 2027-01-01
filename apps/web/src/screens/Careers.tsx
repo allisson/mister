@@ -17,7 +17,7 @@ export function ImportCareer() {
       onFile={async (file) => {
         const id = await attempt(() => game.importCareer(file));
         if (id && (await openCareer(id))) {
-          say(t("careers.imported"));
+          say(t("careers.imported"), "/");
           navigate("/");
         }
       }}

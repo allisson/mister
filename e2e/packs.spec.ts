@@ -39,6 +39,7 @@ test("previews, installs, orders and removes packs", async ({ page }) => {
     await choose(page, file);
     if (file === second) await expect(page.getByText("1 conflito com outro pacote")).toBeVisible();
     expect(await overflowing(page)).toEqual([]);
+    await expect(page.getByRole("button", { name: "Instalar" })).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: "Instalar" }).click();
     await expect(page.getByText("Pacote instalado.", { exact: true })).toBeVisible();
   }
@@ -58,6 +59,17 @@ test("previews, installs, orders and removes packs", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Remover" }).click();
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Cafezal de Teste" })).toBeVisible();
+});
+
+test("the message of success takes one row and leaves with the screen", async ({ page }) => {
+  await page.goto("/pacotes");
+  await choose(page, first);
+  await page.getByRole("button", { name: "Instalar" }).click();
+  const message = page.getByRole("status").filter({ hasText: "Pacote instalado." });
+  expect((await message.boundingBox())?.height).toBeLessThanOrEqual(64);
+  await page.getByRole("link", { name: "Início" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(message).toBeHidden();
 });
 
 test("explains why a pack is refused and changes nothing", async ({ page }) => {

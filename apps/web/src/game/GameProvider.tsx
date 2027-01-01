@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useLocation } from "react-router";
 import { type Game, GameError } from "./connection";
 import type { OpenCareer } from "./service";
 
@@ -27,7 +28,8 @@ interface GameState {
   leaveCareer: () => void;
   /** Runs work that may fail and shows the failure. Undefined means that it failed. */
   attempt: <T>(work: () => Promise<T>) => Promise<T | undefined>;
-  say: (message: string) => void;
+  /** The message leaves with the screen. `next` is the address to open right after, where it stays. */
+  say: (message: string, next?: string) => void;
   dismiss: () => void;
 }
 
@@ -88,15 +90,20 @@ export function useImage(id: AssetId | undefined): string | undefined {
 export function GameProvider({ game, children }: { game: Game; children: ReactNode }) {
   const [career, setCareer] = useState<OpenCareer | null>();
   const [failure, setFailure] = useState<string>();
-  const [message, setMessage] = useState<string>();
+  const [message, setMessage] = useState<{ text: string; next: string | undefined }>();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    setMessage((message) => (message?.next === pathname ? message : undefined));
+  }, [pathname]);
 
   const dismiss = useCallback(() => {
     setFailure(undefined);
     setMessage(undefined);
   }, []);
-  const say = useCallback((text: string) => {
+  const say = useCallback((text: string, next?: string) => {
     setFailure(undefined);
-    setMessage(text);
+    setMessage({ text, next });
   }, []);
   const attempt = useCallback(async <T,>(work: () => Promise<T>) => {
     try {
@@ -147,7 +154,7 @@ export function GameProvider({ game, children }: { game: Game; children: ReactNo
       game,
       career,
       failure,
-      message,
+      message: message?.text,
       openCareer,
       refresh,
       leaveCareer,
