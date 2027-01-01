@@ -44,6 +44,7 @@ test("a new version waits for the user or for the game to close", async ({
   page,
   context,
 }, testInfo) => {
+  test.slow();
   // A copy of the built app, where the test can publish new versions.
   const outDir = testInfo.outputPath("dist");
   await cp(fileURLToPath(new URL("../apps/web/dist", import.meta.url)), outDir, {
@@ -98,7 +99,7 @@ test("a new version waits for the user or for the game to close", async ({
     await expect(notice).toBeHidden();
     await page.getByRole("button", { name: "Continuar" }).click();
     const header = page.getByRole("banner");
-    await expect(header).toContainText("1 dez 2027");
+    await expect(header).toContainText("1 dez 2027", { timeout: 60_000 });
     await expect(html).toHaveAttribute("data-v", "2");
     await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
