@@ -4,6 +4,7 @@ import { money } from "../format";
 import { useAnswer, useCareer } from "../game/GameProvider";
 import { usePwa } from "../pwa";
 import { ImportCareer } from "./Careers";
+import { NewMessages } from "./Messages";
 import { ClubBand, PlayerFace, RowLink, Screen, Section, useToday } from "./shared";
 
 /** Without a career: how to get one. */
@@ -88,30 +89,33 @@ export function Home() {
     >
       {view && (
         <div className="grid gap-5 md:grid-cols-2 md:gap-8">
-          <Section
-            title={t("nav.squad")}
-            action={
-              <Link to="/elenco" className={`-my-2 ${buttonClass("text", "sm")}`}>
-                {t("home.seeSquad")}
-              </Link>
-            }
-          >
-            <Facts
-              items={[
-                [t("home.players"), squad.length],
-                [
-                  t("home.averageAge"),
-                  t("home.averageAgeValue", {
-                    age: (ages / (squad.length || 1)).toLocaleString("pt-BR", {
-                      maximumFractionDigits: 1,
+          <div className="flex min-w-0 flex-col gap-5">
+            <NewMessages />
+            <Section
+              title={t("nav.squad")}
+              action={
+                <Link to="/elenco" className={`-my-2 ${buttonClass("text", "sm")}`}>
+                  {t("home.seeSquad")}
+                </Link>
+              }
+            >
+              <Facts
+                items={[
+                  [t("home.players"), squad.length],
+                  [
+                    t("home.averageAge"),
+                    t("home.averageAgeValue", {
+                      age: (ages / (squad.length || 1)).toLocaleString("pt-BR", {
+                        maximumFractionDigits: 1,
+                      }),
                     }),
-                  }),
-                ],
-                [t("home.wages"), money({ amount: wages, currency })],
-                [t("home.endingCount", { year }), ending.length],
-              ]}
-            />
-          </Section>
+                  ],
+                  [t("home.wages"), money({ amount: wages, currency })],
+                  [t("home.endingCount", { year }), ending.length],
+                ]}
+              />
+            </Section>
+          </div>
           {ending.length > 0 && (
             <Section title={t("home.ending", { year })}>
               <List>

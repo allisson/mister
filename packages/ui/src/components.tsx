@@ -23,6 +23,9 @@ const paths = {
   search: "M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM16 16l4 4",
   file: "M7 3h7l4 4v14H7zM14 3v5h4M12 12v6M9 15l3-3 3 3",
   check: "M5 12l5 5 9-10",
+  message: "M3 6h18v13H3zM3 7l9 7 9-7",
+  holiday:
+    "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19",
   trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
 };
 export type IconName = keyof typeof paths;

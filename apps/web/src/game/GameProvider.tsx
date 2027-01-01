@@ -1,20 +1,13 @@
 import type { AssetId } from "@mister/core";
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { useLocation } from "react-router";
+import { useAdvance } from "./advance";
 import { type Game, GameError } from "./connection";
 import type { OpenCareer } from "./service";
 
 const lastCareerKey = "mister.career";
 
-interface GameState {
+interface GameState extends ReturnType<typeof useAdvance> {
   game: Game;
   /** Undefined until the last career opens, and null when there is none. */
   career: OpenCareer | null | undefined;
@@ -116,8 +109,16 @@ export function GameProvider({ game, children }: { game: Game; children: ReactNo
     }
   }, []);
 
+  const refresh = useCallback(async () => {
+    const current = await attempt(() => game.currentCareer());
+    if (current) setCareer(current);
+  }, [game, attempt]);
+  const advance = useAdvance(game, career, attempt, refresh, dismiss);
+  const { stopAdvance } = advance;
+
   const openCareer = useCallback(
     async (id: string) => {
+      stopAdvance();
       const opened = await attempt(() => game.openCareer(id));
       // Opening another career already closed this one.
       setCareer(opened ?? null);
@@ -129,12 +130,8 @@ export function GameProvider({ game, children }: { game: Game; children: ReactNo
       }
       return true;
     },
-    [game, attempt],
+    [game, attempt, stopAdvance],
   );
-  const refresh = useCallback(async () => {
-    const current = await attempt(() => game.currentCareer());
-    if (current) setCareer(current);
-  }, [game, attempt]);
   const leaveCareer = useCallback(() => setCareer(null), []);
 
   useEffect(() => {
@@ -149,20 +146,19 @@ export function GameProvider({ game, children }: { game: Game; children: ReactNo
     });
   }, [game, attempt, openCareer]);
 
-  const state = useMemo(
-    () => ({
-      game,
-      career,
-      failure,
-      message: message?.text,
-      openCareer,
-      refresh,
-      leaveCareer,
-      attempt,
-      say,
-      dismiss,
-    }),
-    [game, career, failure, message, openCareer, refresh, leaveCareer, attempt, say, dismiss],
-  );
+  // While the game advances this changes every day, and only then does everything render again.
+  const state = {
+    game,
+    career,
+    failure,
+    message: message?.text,
+    openCareer,
+    refresh,
+    leaveCareer,
+    attempt,
+    say,
+    dismiss,
+    ...advance,
+  };
   return <GameContext value={state}>{children}</GameContext>;
 }

@@ -44,7 +44,7 @@ export function useExport() {
 
 export function Careers() {
   const { t } = useTranslation();
-  const { game, career, attempt, openCareer, leaveCareer } = useGame();
+  const { game, career, attempt, openCareer, leaveCareer, stopAdvance } = useGame();
   const navigate = useNavigate();
   const exportCareer = useExport();
   const [changes, setChanges] = useState(0);
@@ -53,6 +53,7 @@ export function Careers() {
 
   async function confirmDelete({ id }: CareerSummary) {
     setDeleting(undefined);
+    if (id === career?.id) stopAdvance();
     const deleted = await attempt(async () => {
       await game.deleteCareer(id);
       return true;
