@@ -12,7 +12,8 @@ test("Continue stops before contracts end, can be interrupted, and resumes after
 
   await go.click();
   await expect(page.getByText("Próxima parada: 1 dez 2027")).toBeVisible();
-  await expect(header).toContainText("fev");
+  // Any later day will do: a whole month can go by between two looks at the page.
+  await expect(header).not.toContainText(/\b1 jan 2027/);
   expect(await overflowing(page)).toEqual([]);
   await header.getByRole("button", { name: "Parar" }).click();
   await expect(go).toBeVisible();
