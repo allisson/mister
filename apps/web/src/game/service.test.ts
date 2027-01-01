@@ -1,5 +1,6 @@
 // @vitest-environment node
 import "fake-indexeddb/auto";
+import { gameHandlers } from "@mister/simulation";
 import { MisterStorage } from "@mister/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testManifest, testPng, zipFile } from "../../../../packages/data-packs/src/testing";
@@ -18,7 +19,7 @@ const opened: (() => unknown)[] = [];
 /** A page connected to its own service, as one browser tab. */
 function openTab(): Game {
   const storage = new MisterStorage(name);
-  const service = new GameService(storage, testHandlers);
+  const service = new GameService(storage, new Map([...testHandlers, ...gameHandlers]));
   const page = { onmessage: null, addEventListener: vi.fn() } as unknown as Port & Worker;
   const worker = { onmessage: null } as unknown as Port;
   const send = (port: Port) => (data: unknown) =>
@@ -127,6 +128,30 @@ describe("the open career", () => {
     expect(await reasonOf(game.clubs())).toBe("notFound");
     expect(await reasonOf(game.importCareer(new Blob(["?"])))).toBe("invalidArchive");
     expect(await game.careers()).toEqual([]);
+  });
+});
+
+describe("advancing", () => {
+  const advance = (careerId: string, expectedRevision: number, holidayUntil: string) => ({
+    ...command(careerId, expectedRevision),
+    type: "AdvanceDay",
+    payload: { holidayUntil },
+  });
+
+  it("keeps an automatic save when the game stops, and only then", async () => {
+    const id = await game.createCareer(choice);
+    await game.openCareer(id);
+    const autosaves = async () =>
+      (await game.saves()).filter(({ kind }) => kind === "auto").map(({ clock }) => clock);
+    await game.command(advance(id, 0, "2027-01-03"));
+    expect(await autosaves()).toEqual([]);
+    const last = advance(id, 1, "2027-01-03");
+    await game.command(last);
+    const { clock, revision } = await game.currentCareer();
+    expect([new Date(clock).toISOString(), revision]).toEqual(["2027-01-03T12:00:00.000Z", 2]);
+    // A retry is not another stop.
+    await game.command(last);
+    expect(await autosaves()).toEqual([clock]);
   });
 });
 

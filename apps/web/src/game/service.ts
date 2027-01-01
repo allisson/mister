@@ -20,13 +20,21 @@ import {
 } from "@mister/data-packs";
 import { demoDatabase, generateWorld } from "@mister/generator";
 import {
+  advancedDay,
+  type CalendarItem,
   type CareerView,
   type ClubListItem,
   type ClubView,
   type CommandHandlers,
+  calendarView,
   careerView,
   clubList,
   clubView,
+  gameHandlers,
+  type MessageItem,
+  type MessageView,
+  messageList,
+  messageView,
   type NewCareer,
   type PlayerView,
   playerView,
@@ -125,8 +133,7 @@ export class GameService {
 
   constructor(
     private readonly storage: MisterStorage,
-    /** The game's own commands start in phase 5. */
-    private readonly handlers: CommandHandlers = new Map(),
+    private readonly handlers: CommandHandlers = gameHandlers,
   ) {}
 
   // Careers
@@ -196,7 +203,10 @@ export class GameService {
     const session = this.open();
     const { career, response } = processCommand(session.career, this.handlers, message);
     // A rejected command or a retry leaves the career as it was.
-    if (career !== session.career) await session.commit(career);
+    if (career !== session.career) {
+      await session.commit(career);
+      if (advancedDay(response)?.stopped) await session.autosave();
+    }
     return response;
   }
 
@@ -242,6 +252,18 @@ export class GameService {
 
   async player(id: string): Promise<PlayerView | null> {
     return playerView(this.open().career.world, id);
+  }
+
+  async messages(): Promise<MessageItem[]> {
+    return messageList(this.open().career);
+  }
+
+  async message(id: number): Promise<MessageView | null> {
+    return messageView(this.open().career, id);
+  }
+
+  async calendar(): Promise<CalendarItem[]> {
+    return calendarView(this.open().career);
   }
 
   async image(id: AssetId): Promise<Blob | undefined> {

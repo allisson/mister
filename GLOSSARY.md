@@ -16,6 +16,18 @@ _Avoid_: Strategy, esquema
 The dated sequence of matches, deadlines and events in the game world.
 _Avoid_: Schedule, agenda
 
+**Stop** (pt-BR: Parada):
+A moment at which the game stops advancing and hands control back to the user.
+_Avoid_: Pause, interruption
+
+**Holiday** (pt-BR: Férias):
+A period the manager takes off, in which the game advances to a chosen date without stopping for notices.
+_Avoid_: Public holiday (feriado), vacation
+
+**Message** (pt-BR: Mensagem):
+A dated notice to the manager about something in the game world.
+_Avoid_: News, notification, e-mail
+
 **Database** (pt-BR: Base de dados):
 The clubs, people and competitions a career starts from.
 _Avoid_: Storage (where saves are kept on the device)

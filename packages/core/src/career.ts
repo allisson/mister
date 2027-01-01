@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { instantSchema } from "./dates";
+import { instantSchema, isKnownTimeZone } from "./dates";
 import { type Club, type World, worldSchema } from "./entities";
 import { careerIdSchema, entityIdSchemas } from "./ids";
 import { receiptSchema } from "./protocol";
 import { randomStateSchema } from "./random";
+import { messageSchema, scheduledEventSchema } from "./schedule";
 
 const versionedSourceSchema = z.strictObject({ id: z.string().min(1), version: z.string().min(1) });
 
@@ -12,7 +13,7 @@ export const engineVersion = 1;
 
 /** Plain data only, so a career can be cloned, stored and compared as JSON. */
 export const careerSchema = z.strictObject({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   engineVersion: z.int().positive(),
   id: careerIdSchema,
   // Normalized so that the same accented text gives the same world on every keyboard.
@@ -26,6 +27,10 @@ export const careerSchema = z.strictObject({
   revision: z.int().nonnegative(),
   nextEntityNumber: z.int().positive(),
   nextEventSequence: z.int().positive(),
+  /** What the world will do, in no particular order. */
+  queue: z.array(scheduledEventSchema),
+  /** Oldest first. */
+  messages: z.array(messageSchema),
   /** State of each random stream already used, by name. */
   random: z.record(z.string(), randomStateSchema),
   /** Most recent accepted commands, oldest first. */
@@ -49,16 +54,18 @@ export function clubCard(world: World, { id, cityId, ...club }: Club): ClubCard 
 export interface CareerTitle {
   manager: string;
   club: ClubCard | null;
-  /** Where the manager is, so that the clock can be shown as a local date. */
+  /** Where the manager is. It decides when a day starts and the local date of the clock. */
   timeZone: string;
 }
 
 export function careerTitle({ world, managerId, teamId }: Career): CareerTitle {
   const team = teamId && world.teams[teamId];
   const club = team ? world.clubs[team.clubId] : undefined;
+  const timeZone = club && world.cities[club.cityId]?.timeZone;
   return {
     manager: world.people[managerId]?.name ?? "",
     club: club ? clubCard(world, club) : null,
-    timeZone: (club && world.cities[club.cityId]?.timeZone) ?? "America/Sao_Paulo",
+    // Careers from before phase 5 may hold a zone that the simulation does not know.
+    timeZone: timeZone && isKnownTimeZone(timeZone) ? timeZone : "America/Sao_Paulo",
   };
 }

@@ -1,4 +1,4 @@
-import { type Career, careerSchema, engineVersion } from "@mister/core";
+import { type Career, careerSchema, careerTitle, engineVersion, firstEvents } from "@mister/core";
 import { z } from "zod";
 import { StorageError } from "./errors";
 
@@ -8,7 +8,18 @@ export interface CareerFormats {
   migrations: Record<number, (career: Record<string, unknown>) => Record<string, unknown>>;
 }
 
-export const careerFormats: CareerFormats = { current: 1, migrations: {} };
+export const careerFormats: CareerFormats = {
+  current: 2,
+  migrations: {
+    // Version 2 added the queue and the messages.
+    1(data) {
+      const career = data as unknown as Career;
+      const { clock, nextEntityNumber } = career;
+      const queue = firstEvents(clock, careerTitle(career).timeZone, nextEntityNumber);
+      return { ...data, queue, messages: [], nextEntityNumber: nextEntityNumber + queue.length };
+    },
+  },
+};
 
 const versionSchema = z.looseObject({
   schemaVersion: z.int().nonnegative(),

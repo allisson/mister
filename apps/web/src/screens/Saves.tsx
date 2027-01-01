@@ -8,7 +8,7 @@ import { Loading, Screen, Section } from "./shared";
 
 export function Saves() {
   const { t } = useTranslation();
-  const { game, attempt, refresh, say } = useGame();
+  const { game, attempt, refresh, say, stopAdvance } = useGame();
   const career = useCareer();
   const exportCareer = useExport();
   const [name, setName] = useState("");
@@ -50,7 +50,10 @@ export function Saves() {
                     look="line"
                     size="sm"
                     disabled={career.readOnly}
-                    onClick={() => change(() => game.loadSave(save.id), t("saves.loaded"))}
+                    onClick={() => {
+                      stopAdvance();
+                      change(() => game.loadSave(save.id), t("saves.loaded"));
+                    }}
                   >
                     {t("saves.load")}
                   </Button>

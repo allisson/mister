@@ -28,6 +28,29 @@ export function longDate(clock: number, timeZone: string): string {
   return new Intl.DateTimeFormat(locale, { timeZone, dateStyle: "full" }).format(clock);
 }
 
+/** Dezembro de 2027 */
+export function monthName(clock: number, timeZone: string): string {
+  const format = { timeZone, month: "long", year: "numeric" } as const;
+  const name = new Intl.DateTimeFormat(locale, format).format(clock);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+export function dayOfMonth(clock: number, timeZone: string): number {
+  return Number(localDate(clock, timeZone).slice(8));
+}
+
+/** sex */
+export function weekday(clock: number, timeZone: string): string {
+  return new Intl.DateTimeFormat(locale, { timeZone, weekday: "short" })
+    .format(clock)
+    .replace(".", "");
+}
+
+/** The calendar date some days after another. */
+export function daysAfter(date: string, days: number): string {
+  return new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** 2029-12-31 becomes 31/12/2029. */
 export function calendarDate(date: string): string {
   return date.split("-").reverse().join("/");

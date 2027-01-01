@@ -9,12 +9,14 @@ import {
   careerTitle,
   clubCard,
   type Instant,
+  type Message,
   type Person,
   type Player,
   type Position,
   type World,
 } from "@mister/core";
-import { seniorTeam } from "./new-career";
+import { endingContracts, gameEvents, yearOf } from "./events";
+import { careerStart, seniorTeam } from "./new-career";
 
 // What the interface may see. Ability, potential and hidden attributes never leave here, and
 // ratings leave only on the 1 to 20 scale.
@@ -38,6 +40,18 @@ export interface CareerView extends CareerTitle {
   id: string;
   clock: Instant;
   revision: number;
+  /** When Continue will stop, as far as the queue knows. */
+  nextStop: Instant | null;
+}
+
+export type MessageItem = Omit<Message, "personIds"> & { count: number };
+export type MessageView = Omit<Message, "personIds"> & { players: PlayerRow[] };
+
+/** One line of the calendar. `count` is how many players of the squad it is about. */
+export interface CalendarItem {
+  at: Instant;
+  type: string;
+  count: number;
 }
 
 export interface ClubView {
@@ -65,7 +79,42 @@ const scale = (rating: number) => Math.round(rating / 100);
 
 export function careerView(career: Career): CareerView {
   const { id, clock, revision } = career;
-  return { id, clock, revision, ...careerTitle(career) };
+  const stops = career.queue.filter(({ type }) => gameEvents.get(type)?.stop).map(({ at }) => at);
+  const nextStop = stops.sort((a, b) => a - b)[0] ?? null;
+  return { id, clock, revision, nextStop, ...careerTitle(career) };
+}
+
+/** Newest first. */
+export function messageList({ messages }: Career): MessageItem[] {
+  return messages
+    .map(({ personIds, ...message }) => ({ ...message, count: personIds.length }))
+    .reverse();
+}
+
+export function messageView({ messages, world }: Career, id: number): MessageView | null {
+  const found = messages.find((message) => message.id === id);
+  if (!found) return null;
+  const { personIds, ...message } = found;
+  return { ...message, players: playerRows(world, personIds) };
+}
+
+/** What happened and what is scheduled, in order. */
+export function calendarView(career: Career): CalendarItem[] {
+  const { timeZone } = careerTitle(career);
+  const past = career.messages.map(({ at, type, personIds }) => ({
+    at,
+    type,
+    count: personIds.length,
+  }));
+  const future = career.queue.map(({ at, type }) => ({
+    at,
+    type,
+    count:
+      type === "contractsEnding" ? endingContracts(career, yearOf({ at }, timeZone)).length : 0,
+  }));
+  return [{ at: careerStart, type: "careerStart", count: 0 }, ...past, ...future].sort(
+    (a, b) => a.at - b.at,
+  );
 }
 
 export type ClubListItem = ClubCard & {
@@ -88,7 +137,6 @@ export function clubView(world: World, clubId: string): ClubView | null {
   const stadium = club && world.stadiums[club.stadiumId];
   if (!club || !stadium) return null;
   const { training, academy, medical, scouting } = club.facilities;
-  const contracts = contractsByPerson(world);
   return {
     club: clubCard(world, club),
     stadium: { name: stadium.name, capacity: stadium.capacity },
@@ -104,11 +152,16 @@ export function clubView(world: World, clubId: string): ClubView | null {
       const rival = world.clubs[id];
       return rival ? [clubCard(world, rival)] : [];
     }),
-    squad: (seniorTeam(world, clubId)?.squad ?? []).flatMap((id) => {
-      const [person, player] = [world.people[id], world.players[id]];
-      return person && player ? [playerRow(person, player, contracts.get(id))] : [];
-    }),
+    squad: playerRows(world, seniorTeam(world, clubId)?.squad ?? []),
   };
+}
+
+function playerRows(world: World, ids: readonly Person["id"][]): PlayerRow[] {
+  const contracts = contractsByPerson(world);
+  return ids.flatMap((id) => {
+    const [person, player] = [world.people[id], world.players[id]];
+    return person && player ? [playerRow(person, player, contracts.get(id))] : [];
+  });
 }
 
 export function playerView(world: World, playerId: string): PlayerView | null {

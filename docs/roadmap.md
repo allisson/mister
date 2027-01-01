@@ -1,6 +1,6 @@
 # Mister | Implementation roadmap
 
-Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F05.1**
+Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F06.1**
 
 Decisions D01–D12, A3, B2 progressing to B3 and C4 are approved. Open checkboxes below represent pending implementation work.
 
@@ -71,10 +71,10 @@ Dependencies 03 · Specification § 1, 9
 
 Dependencies 01, 04 · Specification § 5
 
-- [ ] Implement a stable queue, time zones, simultaneous events, holidays and stops.
-- [ ] Connect Continue, calendar and messages to the Worker with progress and safe cancellation.
-- [ ] Persist queue and random state between advances.
-- [ ] **Acceptance** — Resuming before a deadline stops on the same date without repeating events. Cover year rollover.
+- [x] Implement a stable queue, time zones, simultaneous events, holidays and stops.
+- [x] Connect Continue, calendar and messages to the Worker with progress and safe cancellation.
+- [x] Persist queue and random state between advances.
+- [x] **Acceptance** — Resuming before a deadline stops on the same date without repeating events. Cover year rollover.
 
 ## F06 — Declarative competitions
 
@@ -292,3 +292,5 @@ Dependencies 25 · Specification § 7–10
 | 2027-01-01 | F03 closed, unreleased | `packages/storage` and `packages/data-packs`. Lint, typecheck, 206 Vitest tests, build and 54 Playwright tests passed locally. Invalid packs, archives and migrations leave every table identical. In Chromium and emulated WebKit, an exported career opens in a clean profile without network, with the same badges and squads, and a second tab writes only after the first closes. Chromium refuses an import on a simulated full disk and stores nothing. On a Mac, storing a command took 5.3 ms at p95 in Chromium and 3 ms in WebKit, over 40 runs of a career with the demo database. | No screens: they arrive in F04, along with offline opening of the whole app. Decide there on cosmetic updates to existing careers. Pack limits await measurement on phones. Only format version 1 exists, so migration was tested with a synthetic older version. No real-device test. | F04.1 |
 | 2027-01-01 | F04 closed, unreleased | The Worker, every screen of the approved layouts and the installable app. Lint, typecheck, 242 Vitest tests, build and 112 Playwright tests passed locally. In Chromium and emulated WebKit, a production build reopened without network installs a pack, creates a career and shows the squad and a profile, also after a reload. A new version waits, and activates when accepted or when the game reopens. A second tab only reads. A damaged career is recovered and explained. On a Mac with Chromium 161 and the demo database, p95 over 30 or more runs was 17 ms to open a profile, 18 ms to open the squad and 102 ms to reopen the game with its career. | The game has no command of its own yet, so the path through the Worker is proven with a synthetic one. Airplane mode was tested by cutting the browser's network, not on a phone. No real-device test, because it needs hosting over HTTPS. Pack limits await measurement on phones. | F05.1 |
 | 2027-01-01 | F04 on a real phone, 1a6431b | The published game on a Galaxy A54 (Android 16, Chrome 159). In airplane mode it opened in a new tab, installed a pack, created a career and showed the squad and a profile, also after a reload. With the demo database, p95 was 47 ms to open a profile and 50 ms to open the squad (30 runs each), and 338 ms to reopen the game with its career (20 runs). A synthetic 97.5 MB ZIP with 49 images took about 0.9 s to preview and 0.8 s to install, in a single run. Two layout defects appeared and were fixed with regression tests: the buttons of the pack preview were cut by the navigation, and the message of success covered a landscape screen and stayed after leaving it. | The fixes were checked in emulation, not on the phone. Not tested on a phone: the game installed on the home screen, 200 MB extracted or 5,000 files in a pack, the system file picker, recovery after Android ends the browser, and any iPhone. | F05.1 |
+| 2027-01-01 | PR #6 on the same phone, 11432d6 | The published fix on the Galaxy A54: both buttons of a long and a short preview are whole above the navigation, upright and on its side, and the message of success takes one row and leaves with the screen. The phone moved from the previous version through "Atualizar agora". | The update ran without a career stored. | F05.1 |
+| 2027-01-01 | F05 closed, unreleased | The event queue, its time zones, Continue, holidays, messages and the calendar, with career format 2. Lint, typecheck, 275 Vitest tests, build and 124 Playwright tests passed locally, 12 skipped. Tests with synthetic events cover ties, a deadline in the middle of a day, and resuming from it without repeating anything. Two full years stop on the same six dates, and a career saved, reloaded and sent every command twice ends identical. A career exported from the published game in format 1 was imported, migrated and advanced to December 1, 2027. On the Galaxy A54, with the demo database, a day took 21 ms at p50 and 33 ms at p95 over 80 days. There the game also paused in the background and stopped by touch. | No match or required decision exists yet, so only tests use a required stop. Contract renewal is provisional until F14. The phone ran a local build over USB. Migration of a career stored on the phone, rather than imported, was not tested there. No iPhone. | F06.1 |

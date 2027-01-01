@@ -11,7 +11,7 @@ import {
 import { z } from "zod";
 import { type CommandHandlers, defineCommand, processCommand } from "./processor";
 
-// Synthetic commands for tests. The game's own commands arrive with the phases that need them.
+// Synthetic commands for tests, apart from the game's own in commands.ts.
 
 const day = 86_400_000;
 const country = entityIdSchemas.country.parse("TST-COUNTRY-1");
@@ -61,7 +61,7 @@ export const testHandlers: CommandHandlers = new Map([
 
 export function createTestCareer(seed = "seed"): Career {
   return careerSchema.parse({
-    schemaVersion: 1,
+    schemaVersion: 2,
     engineVersion: 1,
     id: "00000000-0000-4000-8000-000000000001",
     seed,
@@ -73,6 +73,8 @@ export function createTestCareer(seed = "seed"): Career {
     revision: 0,
     nextEntityNumber: 1,
     nextEventSequence: 1,
+    queue: [],
+    messages: [],
     random: {},
     receipts: [],
     world: {

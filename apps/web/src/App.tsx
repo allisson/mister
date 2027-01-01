@@ -1,13 +1,23 @@
-import { Banner, Button, Dialog, Icon, type IconName, useTranslation } from "@mister/ui";
+import {
+  Banner,
+  Button,
+  buttonClass,
+  Dialog,
+  Icon,
+  type IconName,
+  useTranslation,
+} from "@mister/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { longDate, savedTime, shortDate } from "./format";
 import type { Game } from "./game/connection";
 import { GameProvider, useGame } from "./game/GameProvider";
 import { applyUpdate, usePwa } from "./pwa";
+import { Calendar } from "./screens/Calendar";
 import { Careers, useExport } from "./screens/Careers";
 import { Club, Clubs } from "./screens/Clubs";
 import { Home, Start } from "./screens/Home";
+import { Message, Messages, useMessageText } from "./screens/Messages";
 import { More, Settings } from "./screens/More";
 import { NewCareer } from "./screens/NewCareer";
 import { Packs } from "./screens/Packs";
@@ -18,7 +28,7 @@ import { ClubCrest, Loading, NotFound, Screen } from "./screens/shared";
 // `under` lists the addresses that belong to a destination without being inside its path. The first
 // destination that matches wins.
 const destinations = [
-  { key: "home", path: "/", under: ["/carreiras/nova"] },
+  { key: "home", path: "/", under: ["/carreiras/nova", "/mensagens"] },
   { key: "squad", path: "/elenco", under: ["/jogadores"] },
   { key: "tactics", path: "/tatica", under: [] },
   { key: "calendar", path: "/calendario", under: [] },
@@ -61,9 +71,10 @@ function Navigation() {
 
 function Header() {
   const { t } = useTranslation();
-  const { career } = useGame();
+  const { career, progress, startAdvance, stopAdvance } = useGame();
+  const clock = progress?.clock ?? career?.clock ?? 0;
   return (
-    <header className="flex min-h-13 items-center gap-2.5 bg-navy pt-[env(safe-area-inset-top)] pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-white">
+    <header className="flex min-h-15 items-center gap-2.5 bg-navy pt-[env(safe-area-inset-top)] pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-white">
       <p
         className={`text-lg font-bold lg:block lg:w-50 lg:shrink-0 ${career?.club ? "hidden" : ""}`}
       >
@@ -72,23 +83,98 @@ function Header() {
       {career?.club && (
         <>
           <ClubCrest club={career.club} className="h-7.5" />
-          <p className="min-w-0 flex-1 truncate font-bold">{career.club.name}</p>
-          <p className="text-sm whitespace-nowrap">
-            <span className="lg:hidden">{shortDate(career.clock, career.timeZone)}</span>
-            <span className="hidden first-letter:uppercase lg:inline-block">
-              {longDate(career.clock, career.timeZone)}
-            </span>
-          </p>
+          <div className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-3">
+            <p className="truncate leading-tight font-bold lg:flex-1">{career.club.name}</p>
+            <p className="text-sm whitespace-nowrap tabular-nums">
+              <span className="lg:hidden">{shortDate(clock, career.timeZone)}</span>
+              <span className="hidden first-letter:uppercase lg:inline-block">
+                {longDate(clock, career.timeZone)}
+              </span>
+            </p>
+          </div>
+          {!career.readOnly && (
+            <button
+              type="button"
+              onClick={() => (progress ? stopAdvance() : startAdvance())}
+              className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 font-bold focus-visible:outline-white ${progress ? "border-white" : "border-[#4cc383] bg-[#4cc383] text-[#06210f]"}`}
+            >
+              {t(progress ? "advance.stop" : "advance.go")}
+              {!progress && <Icon name="next" className="size-4" />}
+            </button>
+          )}
         </>
       )}
     </header>
   );
 }
 
+/** How far the game is from the next stop, while it advances. */
+function AdvanceBar() {
+  const { t } = useTranslation();
+  const { career, progress } = useGame();
+  if (!career || !progress) return null;
+  const { clock, from, to, onHoliday } = progress;
+  const date = shortDate(to, career.timeZone);
+  const percent = Math.min(100, Math.round((100 * (clock - from)) / (to - from || 1)));
+  return (
+    <div className="bg-info px-4 pt-2.5 pb-3 text-sm md:px-8">
+      <p className="flex justify-between gap-3">
+        <strong>{t(onHoliday ? "advance.holiday" : "advance.running")}</strong>
+        <span>{t(onHoliday ? "advance.backOn" : "advance.nextStop", { date })}</span>
+      </p>
+      <div
+        role="progressbar"
+        aria-label={t("advance.progress")}
+        aria-valuenow={percent}
+        className="mt-2 h-1.5 overflow-hidden rounded-full bg-soft"
+      >
+        <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** Why the game stopped, and the way to read about it. */
+function StopNotice() {
+  const { t } = useTranslation();
+  const { stopped } = useGame();
+  const textOf = useMessageText();
+  if (!stopped) return null;
+  const { onHoliday, messages } = stopped;
+  const [message] = messages;
+  const open = (to: string, label: string) => (
+    <Link to={to} className={buttonClass("main", "sm")}>
+      {label}
+    </Link>
+  );
+  if (onHoliday) {
+    return (
+      <Banner
+        look="info"
+        title={t("holiday.over")}
+        actions={messages.length > 0 && open("/mensagens", t("message.openAll"))}
+      >
+        {t("holiday.messages", { count: messages.length })}
+      </Banner>
+    );
+  }
+  if (!message) return null;
+  const { subject, summary } = textOf(message, message.count);
+  return (
+    <Banner
+      look="info"
+      title={subject}
+      actions={open(`/mensagens/${message.id}`, t("message.open"))}
+    >
+      {summary}
+    </Banner>
+  );
+}
+
 /** Messages that can appear over any screen, the most urgent first. */
 function Notices() {
   const { t, i18n } = useTranslation();
-  const { game, career, failure, message, openCareer, dismiss } = useGame();
+  const { game, career, failure, message, openCareer, dismiss, stopAdvance } = useGame();
   const { updateReady } = usePwa();
   const [isUpdateLater, setUpdateLater] = useState(false);
   const exportCareer = useExport();
@@ -136,6 +222,7 @@ function Notices() {
         </Banner>
       )}
       {message && <Banner look="info" title={message} actions={close} />}
+      {career && <StopNotice />}
       {career?.readOnly && (
         <Banner
           look="warning"
@@ -158,6 +245,7 @@ function Notices() {
               <Button
                 size="sm"
                 onClick={async () => {
+                  stopAdvance();
                   // Calls are answered in order, so everything before this is already stored.
                   await game.close();
                   applyUpdate();
@@ -234,7 +322,9 @@ function Screens() {
       <Route path="/elenco" element={withCareer(t("squad.title"), <Squad />)} />
       <Route path="/jogadores/:id" element={withCareer(t("home.players"), <Player />)} />
       <Route path="/tatica" element={notYet(t("nav.tactics"))} />
-      <Route path="/calendario" element={notYet(t("nav.calendar"))} />
+      <Route path="/calendario" element={withCareer(t("nav.calendar"), <Calendar />)} />
+      <Route path="/mensagens" element={withCareer(t("message.title"), <Messages />)} />
+      <Route path="/mensagens/:id" element={withCareer(t("message.title"), <Message />)} />
       <Route path="/clubes" element={withCareer(t("club.title"), <Clubs />)} />
       <Route path="/clubes/:id" element={withCareer(t("club.title"), <Club />)} />
       <Route path="/mais" element={<More />} />
@@ -276,6 +366,7 @@ function Shell() {
         {t("app.skipToContent")}
       </a>
       <Header />
+      <AdvanceBar />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <Navigation />
         <main

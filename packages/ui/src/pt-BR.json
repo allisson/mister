@@ -48,6 +48,70 @@
     "endingCount": "Contratos até dez {{year}}",
     "ending": "Contratos que terminam em {{year}}"
   },
+  "advance": {
+    "go": "Continuar",
+    "stop": "Parar",
+    "running": "Avançando",
+    "nextStop": "Próxima parada: {{date}}",
+    "holiday": "De férias",
+    "backOn": "Volta em {{date}}",
+    "progress": "Avanço até a próxima parada"
+  },
+  "message": {
+    "title": "Mensagens",
+    "new": "Nova",
+    "none": "Nenhuma mensagem nova.",
+    "empty": "Nenhuma mensagem ainda.",
+    "seeAll": "Ver todas",
+    "readAll": "Marcar todas como lidas",
+    "open": "Ver mensagem",
+    "openAll": "Ver mensagens",
+    "until": "até {{date}}",
+    "subject": {
+      "contractsEnding": "Contratos perto do fim",
+      "contractsRenewed": "Contratos renovados",
+      "newYear": "Começou {{year}}"
+    },
+    "summary": {
+      "contractsEnding_zero": "Nenhum jogador do elenco",
+      "contractsEnding_one": "{{count}} jogador do elenco",
+      "contractsEnding_other": "{{count}} jogadores do elenco",
+      "contractsRenewed_zero": "Nenhum jogador do elenco",
+      "contractsRenewed_one": "{{count}} jogador, por mais um ano",
+      "contractsRenewed_other": "{{count}} jogadores, por mais um ano"
+    },
+    "body": {
+      "contractsEnding_zero": "Nenhum contrato do elenco termina neste ano.",
+      "contractsEnding_one": "Este contrato termina até 31 de dezembro. Nesse dia, o clube o renova por mais um ano, com o mesmo salário.",
+      "contractsEnding_other": "Estes contratos terminam até 31 de dezembro. Nesse dia, o clube renova todos por mais um ano, com o mesmo salário.",
+      "contractsRenewed_zero": "Nenhum contrato do elenco terminou neste ano.",
+      "contractsRenewed_one": "O clube renovou este contrato por mais um ano, com o mesmo salário.",
+      "contractsRenewed_other": "O clube renovou estes contratos por mais um ano, com o mesmo salário.",
+      "newYear": "Um novo ano começou no calendário."
+    }
+  },
+  "calendar": {
+    "today": "Hoje",
+    "event": {
+      "careerStart": "Início da carreira",
+      "contractsEnding": "Aviso de contratos",
+      "contractsRenewed": "Fim de contratos",
+      "newYear": "Ano novo"
+    },
+    "renewal": "Renovação por mais um ano"
+  },
+  "holiday": {
+    "title": "Tirar férias",
+    "body": "O jogo avança até a data de volta sem parar nos avisos. As mensagens esperam por você.",
+    "until": "Voltar em",
+    "limit": "Até um ano à frente.",
+    "early": "Você volta antes se surgir uma decisão obrigatória.",
+    "go": "Sair de férias",
+    "over": "Você voltou das férias",
+    "messages_zero": "Nenhuma mensagem nova.",
+    "messages_one": "{{count}} mensagem nova.",
+    "messages_other": "{{count}} mensagens novas."
+  },
   "newCareer": {
     "title": "Nova carreira",
     "manager": "Nome do técnico",
@@ -233,11 +297,11 @@
     "manual": "Seus salvamentos",
     "none": "Nenhum salvamento seu ainda.",
     "automatic": "Automáticos",
-    "automaticHint": "Ficam os três automáticos mais recentes. Carregar um ponto antigo guarda o presente como automático.",
+    "automaticHint": "Ficam os três automáticos mais recentes. O jogo cria um a cada parada. Carregar um ponto antigo guarda o presente como automático.",
     "recovered": "Guardados por segurança",
     "recoveredHint": "Estados que o jogo substituiu ao recuperar ou atualizar a carreira.",
     "kind": {
-      "auto": "Antes de carregar",
+      "auto": "Salvamento automático",
       "initial": "Início da carreira",
       "manual": "Salvamento",
       "damaged": "Estado danificado",
@@ -330,6 +394,7 @@
     "morale": "Moral",
     "fitness": "Condição física",
     "cityId": "Cidade",
+    "timeZone": "Fuso horário",
     "stadiumId": "Estádio",
     "clubId": "Clube",
     "personId": "Pessoa",
@@ -360,6 +425,7 @@
     "tooLarge": "Arquivo grande demais",
     "unexpectedFile": "Tipo de arquivo não aceito",
     "unknownField": "Dado desconhecido",
+    "unknownTimeZone": "Fuso horário que o jogo ainda não conhece: use um do Brasil",
     "unsafePath": "Caminho de arquivo não permitido",
     "unsupportedCollection": "Tipo de dado que o jogo ainda não aceita",
     "unusedFile": "Imagem que nenhum registro usa",

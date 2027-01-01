@@ -54,7 +54,7 @@ test("saves, exports, deletes and imports a career", async ({ page }, testInfo) 
   const save = page.getByRole("listitem").filter({ hasText: "Antes de tudo" });
   await save.getByRole("button", { name: "Carregar" }).click();
   await expect(page.getByText("Você voltou a este ponto.")).toBeVisible();
-  await expect(page.getByText("Antes de carregar")).toBeVisible();
+  await expect(page.getByText("Salvamento automático", { exact: true })).toBeVisible();
   expect(await overflowing(page)).toEqual([]);
 
   const downloading = page.waitForEvent("download");

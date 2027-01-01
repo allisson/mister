@@ -1,4 +1,4 @@
-import { checkWorld, type World, worldSchema } from "@mister/core";
+import { checkWorld, isKnownTimeZone, type World, worldSchema } from "@mister/core";
 import { type Pack, type PackCollection, type PackProblem, packCollections } from "./pack";
 
 export interface BaseDatabase {
@@ -155,6 +155,18 @@ export function composeWorld(base: BaseDatabase, packs: readonly Pack[]): Compos
       })),
     };
   }
+
+  const unknownZones = (["countries", "cities"] as const).flatMap((collection) =>
+    Object.values(world[collection])
+      .filter(({ timeZone }) => !isKnownTimeZone(timeZone))
+      .map(({ id, timeZone }) => ({
+        reason: "unknownTimeZone",
+        ...blame(collection, id),
+        field: "timeZone",
+        value: timeZone,
+      })),
+  );
+  if (unknownZones.length > 0) return { ok: false, problems: unknownZones };
 
   settleContracts(world, rosterPacks, (contractId) =>
     ["personId", "clubId"].map((field) => writers.get(`contracts/${contractId}/${field}`)?.packId),

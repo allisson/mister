@@ -3,8 +3,10 @@ import {
   calendarDateSchema,
   careerEntityId,
   careerSchema,
+  careerTitle,
   engineVersion,
   entityIdSchemas,
+  firstEvents,
   instantSchema,
   personSchema,
   type World,
@@ -12,7 +14,7 @@ import {
 import { z } from "zod";
 
 /** January 1, 2027, at 9:00 in Brasília. */
-const start = instantSchema.parse(1_798_804_800_000);
+export const careerStart = instantSchema.parse(1_798_804_800_000);
 
 /** What the user chooses. Dates are limited to adults at the start. */
 export const newCareerSchema = z.strictObject({
@@ -43,8 +45,8 @@ export function startCareer(
   if (!team || !region) throw new RangeError(`No senior team in ${clubId}`);
   const managerId = careerEntityId("person", 1);
   const person = { id: managerId, name: manager, birthDate, nationalities: [region.countryId] };
-  return {
-    schemaVersion: 1,
+  const career: Career = {
+    schemaVersion: 2,
     engineVersion,
     id,
     seed,
@@ -52,12 +54,16 @@ export function startCareer(
     packs,
     managerId,
     teamId: team.id,
-    clock: start,
+    clock: careerStart,
     revision: 0,
     nextEntityNumber: 2,
     nextEventSequence: 1,
+    queue: [],
+    messages: [],
     random: {},
     receipts: [],
     world: { ...world, people: { ...world.people, [managerId]: person } },
   };
+  const queue = firstEvents(career.clock, careerTitle(career).timeZone, career.nextEntityNumber);
+  return { ...career, queue, nextEntityNumber: career.nextEntityNumber + queue.length };
 }
