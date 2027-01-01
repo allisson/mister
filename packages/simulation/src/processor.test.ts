@@ -84,3 +84,64 @@ describe("processCommand", () => {
     expect(career).toEqual(copy);
   });
 });
+
+describe("revisions and retries", () => {
+  const start = createTestCareer();
+  const message = testCommand(start, 1, "AddPerson", { name: "Ana" });
+  const first = run(start, message);
+
+  it("returns the original response to a retry, even after other commands", () => {
+    const retry = run(first.career, message);
+    expect(retry.career).toBe(first.career);
+    expect(retry.response).toEqual(first.response);
+
+    const later = run(first.career, testCommand(first.career, 2, "AdvanceDays", { days: 1 }));
+    const lateRetry = run(later.career, message);
+    expect(lateRetry.career).toBe(later.career);
+    expect(lateRetry.response).toEqual(first.response);
+  });
+
+  it("recognizes a retry after the career is saved and its properties change order", () => {
+    const saved = careerSchema.parse(JSON.parse(JSON.stringify(first.career)));
+    const reordered = Object.fromEntries(Object.entries(message).reverse());
+    expect(run(saved, reordered).response).toEqual(first.response);
+  });
+
+  it("rejects a commandId reused with different content", () => {
+    const result = run(first.career, { ...message, payload: { name: "Bia" } });
+    expect(errorOf(result.response)).toEqual({ reason: "commandIdReused", field: "commandId" });
+    expect(result.career).toBe(first.career);
+  });
+
+  it.each([0, 2])("rejects revision %d when the career is at 1", (expectedRevision) => {
+    const stale = {
+      ...testCommand(first.career, 2, "AdvanceDays", { days: 1 }),
+      expectedRevision,
+    };
+    const result = run(first.career, stale);
+    expect(result.response).toMatchObject({
+      status: "rejected",
+      revision: 1,
+      error: { reason: "staleRevision", field: "expectedRevision" },
+    });
+    expect(result.career).toBe(first.career);
+  });
+
+  it("lets a rejected command be sent again with the same commandId", () => {
+    const command = testCommand(first.career, 2, "AddPerson", { name: "Ana" });
+    expect(errorOf(run(first.career, command).response)?.reason).toBe("nameTaken");
+    const corrected = { ...command, payload: { name: "Bia" } };
+    expect(run(first.career, corrected).response.status).toBe("accepted");
+  });
+
+  it("keeps the last 100 responses and never repeats an older command", () => {
+    let career = first.career;
+    for (let number = 2; number <= 101; number++) {
+      career = run(career, testCommand(career, number, "AdvanceDays", { days: 1 })).career;
+    }
+    expect(career.receipts).toHaveLength(100);
+    const result = run(career, message);
+    expect(errorOf(result.response)?.reason).toBe("staleRevision");
+    expect(result.career).toBe(career);
+  });
+});

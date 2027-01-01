@@ -1,4 +1,5 @@
 import {
+  type Accepted,
   type Career,
   type Change,
   type CommandError,
@@ -15,6 +16,9 @@ import {
   type WorldEvent,
 } from "@mister/core";
 import type { z } from "zod";
+
+// A retry older than this is still refused, because its expected revision is stale.
+const receiptLimit = 100;
 
 export interface CommandContext {
   /** Random stream of one domain or match. Its progress is saved only if the command is accepted. */
@@ -73,6 +77,17 @@ export function processCommand(
     return reject(commandId, { reason: "wrongCareer", field: "careerId" });
   }
 
+  const content = canonicalJson(command);
+  const receipt = career.receipts.find(({ response }) => response.commandId === commandId);
+  if (receipt) {
+    return receipt.command === content
+      ? { career, response: receipt.response }
+      : reject(commandId, { reason: "commandIdReused", field: "commandId" });
+  }
+  if (command.expectedRevision !== career.revision) {
+    return reject(commandId, { reason: "staleRevision", field: "expectedRevision" });
+  }
+
   const handler = handlers.get(command.type);
   if (!handler) return reject(commandId, { reason: "unknownCommand", field: "type" });
   const payload = handler.payload.safeParse(command.payload);
@@ -102,6 +117,13 @@ export function processCommand(
   if ("error" in outcome) return reject(commandId, outcome.error);
 
   const revision = career.revision + 1;
+  const response: Accepted = {
+    status: "accepted",
+    commandId,
+    revision,
+    events,
+    changes: outcome.changes,
+  };
   return {
     career: {
       ...career,
@@ -111,9 +133,19 @@ export function processCommand(
       nextEntityNumber,
       nextEventSequence,
       random,
+      receipts: [...career.receipts, { command: content, response }].slice(-receiptLimit),
     },
-    response: { status: "accepted", commandId, revision, events, changes: outcome.changes },
+    response,
   };
+}
+
+/** JSON with sorted keys, so that equal content gives equal text. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_, item) =>
+    typeof item === "object" && item !== null && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : item,
+  );
 }
 
 function fieldOf(error: z.ZodError, prefix?: string): { field?: string } {

@@ -25,6 +25,14 @@ export const acceptedSchema = z.strictObject({
 });
 export type Accepted = z.infer<typeof acceptedSchema>;
 
+/** Kept by the career so that a retry gets the original response. */
+export const receiptSchema = z.strictObject({
+  /** Canonical JSON of the accepted command. */
+  command: z.string(),
+  response: acceptedSchema,
+});
+export type Receipt = z.infer<typeof receiptSchema>;
+
 /** `reason` is a code that the interface translates. `field` is a path such as "payload.days". */
 export const commandErrorSchema = z.strictObject({
   reason: z.string().min(1),

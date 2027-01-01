@@ -72,6 +72,7 @@ export function createTestCareer(seed = "seed"): Career {
     nextEntityNumber: 1,
     nextEventSequence: 1,
     random: {},
+    receipts: [],
     world: {
       countries: {},
       regions: {},
