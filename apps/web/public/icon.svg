@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Mister</title>
+  <path fill="#0b1f3a" d="M0 0h512v512H0z" />
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#4cc383" stroke-width="16" />
+  <path fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" d="M182 322V196l74 82 74-82v126" />
+</svg>

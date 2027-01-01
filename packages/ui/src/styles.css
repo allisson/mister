@@ -1,0 +1,42 @@
+@import "tailwindcss";
+@source "./";
+
+@theme {
+  --color-navy: #0b1f3a;
+  --color-canvas: light-dark(#f3f6fa, #0a1322);
+  --color-surface: light-dark(#ffffff, #13203a);
+  --color-ink: light-dark(#0b1f3a, #e8eef7);
+  --color-muted: light-dark(#4a5a73, #a9b7cc);
+  --color-line: light-dark(#76859c, #6b7d9a);
+  --color-accent: light-dark(#14713d, #4cc383);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* The accent loses contrast on navy when the theme is light. */
+  .bg-navy :focus-visible {
+    outline-color: #ffffff;
+    outline-offset: -3px;
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "app": {
+    "name": "Mister",
+    "skipToContent": "Pular para o conteúdo"
+  },
+  "nav": {
+    "label": "Navegação principal",
+    "home": "Início",
+    "squad": "Elenco",
+    "tactics": "Tática",
+    "calendar": "Calendário",
+    "more": "Mais"
+  },
+  "screen": {
+    "needsCareer": "Disponível quando houver uma carreira.",
+    "notFoundTitle": "Página não encontrada",
+    "notFoundBody": "O endereço não corresponde a nenhuma tela.",
+    "backHome": "Voltar ao Início"
+  },
+  "theme": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Escuro"
+  }
+}
