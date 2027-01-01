@@ -1,0 +1,289 @@
+# Mister | Implementation roadmap
+
+Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F01.1**
+
+Decisions D01–D12, A3, B2 progressing to B3 and C4 are approved. Open checkboxes below represent pending implementation work.
+
+## How to resume
+
+1. Read the referenced specification section and locate the first open task whose prerequisites are met. Fxx.y identifies the phase and checkbox position.
+2. Deliver a small change with regression tests. Check touch, keyboard, portrait and landscape for UI changes. Test reopening and migration for persistence changes.
+3. Check each item only after verifying its outcome. When closing a phase, log the version, commands run, evidence, remaining issues and next task. Update the pointer above.
+4. Record the scenario and seed for failing tests. Update both documents when contracts or scope change.
+
+| Milestone | Required phases | Demonstration |
+|---|---|---|
+| Prototype | 00–07 | Open offline, advance the fictional league and resume a save |
+| First playable release | 00–12 | Manage a club through the final matchday with 3D matches |
+| National alpha | 00–20 | Play multiple seasons across four divisions with transfers and squad renewal |
+| National beta | 00–25 | Play the integrated calendar and validate on real devices |
+| 1.0 | Phase 25 exit | Publish after resolving blockers and repeating release tests |
+| Expansions | 26–28 | Editor, international expansion and optional modules |
+
+Dependencies indicate minimum starting requirements. Each milestone requires all phases in its range. The national cup enters after alpha and is part of 1.0. Mobile UI and testing start in the foundation phase.
+
+## F00 — Foundation
+
+Dependencies — · Specification § 2, 9
+
+- [x] Initialize Git if needed, pnpm workspaces, strict TypeScript, Vite and React. Pin versions and commit the lockfile.
+- [x] Build a responsive pt-BR shell with theme, focus, navigation and initial manifest.
+- [x] Configure lint, type checking, Vitest, Testing Library, Playwright and build in CI.
+- [x] **Acceptance** — A clean install builds and opens at 320 px and on desktop without horizontal page scrolling.
+
+## F01 — Domain contracts
+
+Dependencies 00 · Specification § 2–3
+
+- [ ] Model IDs, entities, money, dates, revisions and events.
+- [ ] Implement domain-specific random streams and a Worker protocol with command validation.
+- [ ] Reject stale revisions and make retries idempotent.
+- [ ] **Acceptance** — Repeating the sequence with the same seed produces identical state, even after a duplicate command.
+
+## F02 — Fictional world
+
+Dependencies 01 · Specification § 3, 6
+
+- [ ] Generate regions, clubs, positions, ages and relative strengths with original identities.
+- [ ] Build a demo database with 20 clubs, stadiums and playable squads.
+- [ ] Check references, collisions and position distribution.
+- [ ] **Acceptance** — Every club can field eleven including a goalkeeper plus a bench. The same seed regenerates the same IDs.
+
+## F03 — Saves and packs
+
+Dependencies 02 · Specification § 4
+
+- [ ] Create Dexie tables, career isolation, a single writer, revisions and three rotating autosaves.
+- [ ] Implement JSON and ZIP previews, dependencies, roster replacement, conflict handling and atomic application.
+- [ ] Implement .mister archives, isolated import, migration and recovery from storage exhaustion.
+- [ ] **Acceptance** — Invalid packs leave data unchanged. Exports open offline in a clean profile with badges and squads intact.
+
+## F04 — Installable app
+
+Dependencies 03 · Specification § 1, 9
+
+- [ ] Build career creation, resume, settings and pack management via touch and drag and drop.
+- [ ] Implement mobile and desktop navigation, Home, squad, profiles, filters and compact tables.
+- [ ] Prepare complete caching, offline readiness and deferred updates.
+- [ ] **Acceptance** — After setup, reopen in airplane mode, create a career, import a pack and view the squad offline.
+
+## F05 — Clock and schedule
+
+Dependencies 01, 04 · Specification § 5
+
+- [ ] Implement a stable queue, time zones, simultaneous events, holidays and stops.
+- [ ] Connect Continue, calendar and messages to the Worker with progress and safe cancellation.
+- [ ] Persist queue and random state between advances.
+- [ ] **Acceptance** — Resuming before a deadline stops on the same date without repeating events. Cover year rollover.
+
+## F06 — Declarative competitions
+
+Dependencies 05 · Specification § 5
+
+- [ ] Validate versions, stage graphs, entry references, outputs and replacements.
+- [ ] Generate league cycles, byes, home assignments, points and ordered tie-breakers.
+- [ ] Implement time reservations, minimum rest, stadium conflicts and rescheduling.
+- [ ] **Acceptance** — A 20-club double round robin yields 380 games, 38 per club and 19 at home. Odd leagues distribute byes. Impossible schedules produce diagnostics.
+
+## F07 — Demo league
+
+Dependencies 06 · Specification § 1, 5
+
+- [ ] Integrate entrants, temporary statistical results, standings, matchdays and champion.
+- [ ] Apply results once and freeze final standings.
+- [ ] Automate the entire journey with a halfway interruption.
+- [ ] **Acceptance** — Run 38 matchdays offline. Total goals for equal total goals against. The champion survives reopening.
+
+## F08 — Spatial match simulation
+
+Dependencies 01, 02 · Specification § 7
+
+- [ ] Build pitch, ball, agents, fixed steps, intentions and simultaneous resolution.
+- [ ] Implement possession, movement, passing, shooting, saves, rebounds, pressing, fouls and restarts.
+- [ ] Cover offside, cards, injuries, added time, substitutions, extra time and shootouts.
+- [ ] **Acceptance** — A headless match finishes and reproduces the same event stream after half-time recovery.
+
+## F09 — Match lab
+
+Dependencies 08 · Specification § 7, 10
+
+- [ ] Build a batch runner with seed, version and metric export.
+- [ ] Generate pairs with reversed venues, different strength levels and tactical settings.
+- [ ] Compare full, reduced and statistical engines. Document thresholds and tolerances before calibration.
+- [ ] **Acceptance** — Run 1,000 reproducible matches and identify regressions by scenario and seed.
+
+## F10 — Three.js viewer
+
+Dependencies 04, 08 · Specification § 7, 9
+
+- [ ] Interpolate samples on a 3D pitch with original players, kits, animations and lightweight stadium.
+- [ ] Add sideline and overhead cameras, markers, bottom panel and adaptive quality.
+- [ ] Implement commentary, highlights, goals, pause, speeds, replay and graphics recovery.
+- [ ] **Acceptance** — Switch modes and lose graphics context without changing goal order or advancing while paused.
+
+## F11 — Lineup and tactics
+
+Dependencies 08, 10 · Specification § 6–7
+
+- [ ] Create a formation editor with touch, keyboard and dragging, substitutes, captain and set-piece takers.
+- [ ] Validate eligibility and apply team plans, roles, instructions and set pieces.
+- [ ] Implement live changes, substitution queue, delegation and tactics files.
+- [ ] **Acceptance** — Explain ineligibility. Apply each substitution once at a legal stoppage. A paired experiment shows how width affects positioning.
+
+## F12 — First playable season
+
+Dependencies 07, 09, 11 · Specification § 1, 7
+
+- [ ] Replace the temporary simulator for the user's match and integrate simultaneous rival fixtures.
+- [ ] Connect pre-match preparation, match, report, fitness recovery, standings and history.
+- [ ] Save before, during and after matches. Implement instant results with identical policies.
+- [ ] **Acceptance** — Complete all 38 manager fixtures offline, including resumption. Identical commands yield the same score in instant and broadcast modes.
+
+## F13 — Brazilian pyramid
+
+Dependencies 12 · Specification § 5
+
+- [ ] Register edition rules, sources and approximation status for A–D.
+- [ ] Implement regional groups, four-team pools, knockout rounds, playoffs, promotion and relegation.
+- [ ] Generate regional clubs, provisional schedules and fallback qualification rules until state competitions exist.
+- [ ] **Acceptance** — Advance from 2027 to 2028 with Série C growing from 24 to 28 without duplicate clubs. Test 2026 Série D separately.
+
+## F14 — Market and contracts
+
+Dependencies 12 · Specification § 8
+
+- [ ] Implement search, comparison, shortlists, reports and dynamic value.
+- [ ] Create offers, counteroffers, fund reservations, expiration and personal terms.
+- [ ] Cover free agents, purchases, loans, options, obligations, swaps, trials, pre-contracts and renewals.
+- [ ] **Acceptance** — Expired offers release funds. Completed deals update contracts once and respect registration and windows.
+
+## F15 — Finances
+
+Dependencies 14 · Specification § 8
+
+- [ ] Create currency ledgers, cash balances, budgets and installment forecasts.
+- [ ] Post revenue, wages, bonuses, debts, infrastructure, travel and sell-on payments.
+- [ ] Model inflation, crises and board approval.
+- [ ] **Acceptance** — Closing balances reconcile with entries. Resuming on a due date never duplicates payments.
+
+## F16 — Training and health
+
+Dependencies 11, 13 · Specification § 6
+
+- [ ] Implement weekly cycles, preseason, recovery and individual focus.
+- [ ] Integrate development by minutes, potential, age, familiarity and facilities.
+- [ ] Implement risk, diagnosis, treatment and gradual return.
+- [ ] **Acceptance** — Unavailable players cannot take the pitch. Paired trials distinguish heavy workloads from recovery.
+
+## F17 — Autonomous clubs
+
+Dependencies 13–16 · Specification § 8
+
+- [ ] Define club and coach profiles, needs and target lists.
+- [ ] Implement selection, rotation, negotiation, tactical changes and responses to red cards.
+- [ ] Apply identical budget and eligibility restrictions to everyone.
+- [ ] **Acceptance** — Run an unattended season with valid lineups, recorded commitments and an AI decision log.
+
+## F18 — Staff and scouting
+
+Dependencies 17 · Specification § 6, 8
+
+- [ ] Create jobs, contracts, skills and facilities rated 1–20.
+- [ ] Add task delegation, scouting trips and recommendations.
+- [ ] Show assessment ranges and reduce uncertainty through observation.
+- [ ] **Acceptance** — Delegating and reclaiming duties never duplicates tasks. UI queries conceal hidden potential.
+
+## F19 — Career and board
+
+Dependencies 18 · Specification § 1, 8
+
+- [ ] Implement objectives, confidence, supporters, reputation, conversations and promises.
+- [ ] Add difficulty, sandbox mode, unemployed starts and board requests.
+- [ ] Create a managerial job market, dismissals and subsequent offers.
+- [ ] **Acceptance** — A dismissed manager joins a new club with history intact. Sandbox mode prevents dismissal.
+
+## F20 — World renewal
+
+Dependencies 19 · Specification § 3, 6, 10
+
+- [ ] Generate regional youth players, promote them to senior teams and handle retirements.
+- [ ] Preserve history and monitor goalkeeper availability and age distribution.
+- [ ] Integrate annual contract, squad and division transitions.
+- [ ] **Acceptance** — Simulate 10 full seasons with filled slots, playable squads and valid historical IDs.
+
+## F21 — Cups and state competitions
+
+Dependencies 20 · Specification § 5
+
+- [ ] Implement national cup, state tournaments, super cup and Northeast regional competition.
+- [ ] Replace provisional rankings with state qualification, verified priorities and replacement rules.
+- [ ] Test postponements, shared stadiums, prizes and suspensions.
+- [ ] **Acceptance** — A club outside national divisions can return through state competition. No club has overlapping fixtures.
+
+## F22 — Continental integration
+
+Dependencies 21 · Specification § 3, 5
+
+- [ ] Add active and passive neighboring countries with fictional clubs and a transfer market.
+- [ ] Configure primary and secondary tournaments, cross-qualification and draws.
+- [ ] Update league reputations, travel and continental slots.
+- [ ] **Acceptance** — An already qualified champion triggers the correct replacement. A foreign club can win without a playable home league.
+
+## F23 — History and analysis
+
+Dependencies 20, 22 · Specification § 10
+
+- [ ] Build dashboards for records, careers, titles and season summaries.
+- [ ] Derive xG, maps, passes, shots, ratings and other metrics from events.
+- [ ] Compact old details and preserve favorites and permanent totals.
+- [ ] **Acceptance** — Reports match events. Cleanup preserves champions, records and career totals.
+
+## F24 — Performance and longevity
+
+Dependencies 23 · Specification § 9–10
+
+- [ ] Measure p95 and FPS on desktop, Android and iOS with documented devices and scenarios.
+- [ ] Tune Worker batches, virtualization, graphics resources and save sizes.
+- [ ] Run headless scenarios lasting 10, 30, 50 and 100 seasons.
+- [ ] **Acceptance** — Publish measurements and deviations, fix schedule deadlocks, uncontrolled growth and data loss. Repeat tests after fixes.
+
+## F25 — Beta and 1.0 release
+
+Dependencies 24 · Specification § 1–10
+
+- [ ] Audit edition rules, discrepancies, fictional data and asset licenses.
+- [ ] Test installation, portrait, landscape, accessibility, offline mode, migration, backup and mid-match updates.
+- [ ] Deploy a static HTTPS beta, collect issues, fix them and repeat critical journeys.
+- [ ] **Acceptance** — No known career blockers or save loss. Confirm targets or record accepted deviations before tagging 1.0 with release notes and a rollback plan.
+
+## F26 — Pack editor
+
+Dependencies 25 · Specification § 4
+
+- [ ] Publish a versioned schema, fictional examples and a validator with error locations.
+- [ ] Build a visual editor with conflict preview and JSON and ZIP export.
+- [ ] **Acceptance** — Export and reimport preserve entities, rules and visual identities.
+
+## F27 — International expansion
+
+Dependencies 25 · Specification § 3, 5, 9
+
+- [ ] Add English and a second playable country with a cross-year season and its own currency.
+- [ ] Implement additional formats, national teams and activation of leagues in existing careers with migration.
+- [ ] **Acceptance** — Two distinct national seasons coexist without country-specific changes to the core.
+
+## F28 — Optional modules
+
+Dependencies 25 · Specification § 7–10
+
+- [ ] Evaluate ambient audio, new cameras, youth competitions, additional cups and challenges.
+- [ ] Specify optional sync and conflict resolution before implementation.
+- [ ] **Acceptance** — Each enabled module passes save regression tests and local mode remains complete without an account.
+
+## Implementation log
+
+| Date | Phase and version | Evidence and outcome | Open issue | Next task |
+|---|---|---|---|---|
+| 2027-01-01 | Planning | Scope approved and documents prepared | Implementation pending | F00.1 |
+| 2027-01-01 | F00.1, F00.2 and F00.4, unreleased | Clean clone: frozen install, lint, typecheck, 3 Vitest tests, build and 39 Playwright tests passed in Chromium (320 px, landscape, desktop) and emulated WebKit (320 px). The keyboard test is skipped in WebKit. | F00.3: the CI workflow is written but has not run on GitHub. No real-device test. | F00.3 |
+| 2027-01-01 | F00 closed, unreleased | The CI workflow passed on GitHub for 3d2936d ([PR #1](https://github.com/allisson/mister/pull/1)): install, lint, typecheck, Vitest, build and Playwright. | No real-device test. | F01.1 |

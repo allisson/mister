@@ -1,0 +1,238 @@
+# Mister | Game specification
+
+Planning version 1.0 • 2027-01-01 • Track implementation in [roadmap.md](roadmap.md)
+
+## 1. Product and approved decisions
+
+Mister is an original browser-based football management game. Managers make decisions, see the team respond on the pitch and follow the consequences over decades. Championship Manager 03/04 inspires the pacing and information density. Mister uses original artwork, interfaces, writing, default data and algorithms.
+
+| Decision | Commitment |
+|---|---|
+| D01 and C4 | Moderate management complexity with deep simulation. Prioritize pace, then tactical impact and continuity across seasons. Target 4–10 hours per season at normal speed with highlights. |
+| D02 | Free single-player game without ads, purchases, mandatory accounts or server dependencies. The PWA works offline after setup. |
+| D03–04 | TypeScript, React, Vite and Three.js. Modular monorepo with a simulation independent of the UI. |
+| D05–06 and A3 | Spatial agents, low-poly 3D and tactical views. Switch between commentary, highlights and full coverage without restarting. |
+| D07 | Attributes from 1 to 20. No visible absolute overall rating. |
+| D08–09 and B2 → B3 | Declarative rules for each competition edition. Start in Brazil in 2027 with approximate formats, then increase fidelity as regulations are verified. |
+| D10 | No programmed career limit. Players retire and new generations emerge. |
+| D11 | Mobile-first from the first screen, with compact tables and accessible controls. |
+| D12 | The first playable release covers one league and one full season. Divisions A–D are the national alpha target. |
+
+### Reference journey
+
+1. Start a career. Select a database, packs, optional seed, countries, detail levels and difficulty. Review estimated storage and settings before creation.
+2. Create a manager and take over a club. The full release also supports starting unemployed and receiving offers based on reputation.
+3. Open Home to see the next opponent, league position, actionable alerts and Continue. The inbox groups nonessential news.
+4. Choose the starting eleven, substitutes, captain, set-piece takers and game plan. Explain every eligibility issue and offer an assistant recommendation.
+5. Watch the match, adjust the team and review the report. Return to the calendar with the result, standings and fitness updated together.
+6. End the season by recording the champion and history. From the alpha onward, assemble the next edition and continue even outside the national divisions.
+
+The manager controls football operations, the squad and sporting budgets. The board approves construction, sets goals and can dismiss the manager. Beginner, normal and advanced modes change assistance, report accuracy and board patience. Match rules stay the same. Optional sandbox mode disables dismissal. Holidays delegate duties with configurable return conditions.
+
+## 2. Architecture and boundaries
+
+| pnpm workspace | Responsibility |
+|---|---|
+| apps/web | React, Vite, React Router, Zustand for UI state, Worker orchestration, installation and updates |
+| packages/ui | Tailwind CSS, Radix UI, accessible components, translations with i18next and themes |
+| packages/core | IDs, money, clock, events, TypeScript contracts and reproducible randomness |
+| packages/simulation | World state, commands, calendar, AI decisions and period closing |
+| packages/competitions | Rules interpreter, draws, fixtures, standings and qualification slots |
+| packages/match-engine | Pitch, agents, officiating and statistics without the DOM |
+| packages/match-viewer | Three.js, cameras, interpolation and replay |
+| packages/database | Dexie over IndexedDB, transactions, migrations and backups |
+| packages/data-packs | Zod schemas, JSON, ZIP via fflate and pack composition |
+| packages/generator | Fictional world and youth development |
+| packages/testing | Scenarios, statistical lab and long simulations |
+
+Create packages as needed. Core must not import React, Three.js, storage, networking or the device clock. Competitions and matches depend on core. Simulation coordinates both. Adapters provide persistence and messaging. Run the same engine in the Worker and headless tests. Consider Rust/WASM only after profiling. Lint and format with Biome.
+
+### Execution protocol
+
+- One Worker owns the open career. UI commands carry commandId, careerId, expectedRevision, type and payload. Examples include SetLineup, AdvanceUntilStop, StartMatch, ChangeTactics and SubmitOffer.
+- Validate revision, actor, phase and rules before applying a command. Return the revision, events and changes or an error identifying the field and reason. Retrying a command must not duplicate effects. A second tab opens the career read-only while another writer is active.
+- Paginated queries return projections such as SquadView and StandingsView. Avoid transferring the whole world on each change. Send spatial samples in bounded batches and allow cancellation at safe progress checkpoints.
+- Fix the seed, engine version, settings and event order. Isolate random streams by domain and match. Use fixed steps and stable internal IDs to break queue ties. Sporting draws follow competition rules. Cameras, frame rate and audio never consume simulation randomness.
+- Record accepted commands at their simulated time. Compare state summaries when replaying the same version, database, seed and commands. Cross-version reproduction requires migration.
+
+## 3. Data model
+
+IDs are immutable and independent of names, standings and seasons. Separate database definitions, mutable career state and history by edition.
+
+| Entity | Essential fields and relationships |
+|---|---|
+| Country and region | Confederation, association, currency, time zone, cities, name pools and local calendar |
+| Club | City, stadium, original identity, rivalries, supporters, reputations, philosophy, cash, debts and facilities |
+| Team | Club, senior, reserve or under-20 category, squad and tactical plans |
+| Person | Birth date, nationalities, characteristics, role, contracts and history |
+| Player | Positions, feet, height, weight, attributes, potential, morale, fitness, injuries and suspensions |
+| Contract | Employer, term, amounts, temporary loan, rights and obligations |
+| Registration | Player, team, edition, window and eligibility. Registration is independent of employment. |
+| Competition | Organizer, rule versions, stages and qualification sources |
+| Edition | Period, frozen rule version, participants, fixtures, sanctions and results |
+| Match | Edition, stage, clubs, venue, kickoff, seed, lineups, events and score |
+| Career | Manager, world, clock, revision, resolved packs, versions and random state |
+
+A loaned player keeps the parent contract and may appear only for the eligible team. Preserve historical references after retirement. Playable countries run full simulation. Active countries keep squads and a simplified market. Passive countries retain standings, reputation and key players. Choose levels at creation. Mid-career activation is an expansion feature.
+
+## 4. Data Packs and saves
+
+Ship only fictional clubs, players, badges and kits. Use cities, palettes and strength ranges consistent with each region, with original visual identities. Exclude real-world packs, automatic download links and imported data from telemetry, public tests and builds.
+
+Accept one JSON file or ZIP through the file picker or drag and drop. Minimal JSON override for an existing test club:
+
+```json
+{
+  "manifest": {
+    "id": "exemplo.guanabara",
+    "version": "1.0.0",
+    "schemaVersion": 1,
+    "baseId": "mister-br-2027",
+    "dependencies": []
+  },
+  "clubs": [
+    {
+      "id": "BRA-CLUB-0001",
+      "name": "Atlético da Guanabara",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#171717"
+    }
+  ]
+}
+```
+
+In a ZIP, manifest.json contains the inner manifest object. Each collection has a JSON file of the same name. Support countries, regions, cities, clubs, teams, players, contracts, staff, stadiums, competitions, rules, history, rivalries, finances and namePools. Store badges, kits and photos under assets/ using relative paths.
+
+1. Read into staging. Check size and entry limits before and during extraction. Reject external paths, duplicate entries, executables, scripts, remote URLs, nested archives and invalid images. Accept PNG, JPEG and WebP with pixel limits.
+2. Compose the base, dependencies and user-selected order. Reject cycles and missing dependencies. Matching IDs update supplied fields, explicit arrays replace entire arrays and omitted fields remain unchanged. New IDs require complete records. Show conflicts by entity and field. The last confirmed pack wins.
+3. To replace a full squad, declare replaceRoster with a team and final list of IDs. Reconcile contracts and registrations in the same operation. Reject double assignments and unresolved contract status.
+4. Validate references, colors, dates, slot counts and rules. Preview changes and report errors by file, ID and field. Cancellation or failure leaves the previous database intact.
+5. Store the composed profile in IndexedDB. Freeze a logical snapshot and assets at career creation. Removing an original pack must not break saves. Allow explicit cosmetic updates only after preview and backup.
+
+### Recovery and portability
+
+- Isolate careers. Keep independent manual saves and three rotating autosaves per career. Save before and after matches and at important stops. Maintain an in-match checkpoint with clock, agents, ball, queue, commands and random generator state.
+- Commit the revision and active pointer atomically. After interruption, recover the latest valid revision and disclose any rollback. If space runs out, preserve the previous save and offer export and selective cleanup.
+- Export .mister as a self-contained ZIP with manifest, database, save, engine, rule and pack versions, state, assets and integrity checks. Restore as a new career by default. Test in a profile without installed packs.
+- Migrate a copy, validate it and only then promote it. Clearly reject incompatible future versions. Show estimated storage use, request persistence when available and warn that clearing browser data may erase careers.
+
+## 5. Calendar and competitions
+
+Use timestamps and competition time zones. Model seasons by start and end dates, including August–May. Order the queue by time, priority and ID. At equal times, process eligibility changes before lineup selection and finish simultaneous matches before calculating standings and qualification. Stop for required decisions, fixtures, deadlines, major injuries or selected events. Holidays honor return conditions.
+
+### Declarative regulations
+
+Each version defines effective dates, entries, stages, transitions, dates, priorities, squad restrictions, discipline, substitutions, prizes and outputs. Resolve the applicable version when an edition begins. Future changes preserve earlier results. Implement typed operators in code with JSON parameters. Never execute pack code or branch on country names.
+
+First milestone test scenario with entry IDs resolved by the generator:
+
+```json
+{
+  "id": "demo.liga",
+  "version": 1,
+  "fromSeason": 2027,
+  "entries": { "source": "demo.top20", "count": 20 },
+  "stages": [{
+    "id": "liga",
+    "type": "roundRobin",
+    "legs": 2,
+    "points": { "win": 3, "draw": 1, "loss": 0 },
+    "tieBreakers": ["wins", "goalDifference", "goalsScored", "drawLots"]
+  }],
+  "outputs": [{ "stage": "liga", "positions": [1], "award": "champion" }]
+}
+```
+
+- Stages form an acyclic graph within each edition. Support multiple round-robin cycles, byes, groups, four-team pools, table splits, carried points and knockout rounds. Swiss formats and opening and closing tournaments follow in expansion.
+- Accept entries by list, prior standings, region, ranking, champion or stage outcome. Draw using pots, seeds and geographical constraints. Provide explicit comparison rules for the best teams across unequal groups.
+- Knockouts support single matches, two legs, home advantage, neutral venues, aggregate scores, seeded advantages, optional away goals, extra time, penalties and second-chance playoffs. Keep shootout scores separate.
+- Ordered tie-breakers may use head-to-head mini-tables, disciplinary records and reproducible draws. Specify whether criteria restart after a partial tie is resolved.
+- Outputs grant titles, prizes or places in stages, editions or competitions. Resolve duplicate qualification using configured priorities and replacements. Report the source of any shortfall or excess and stop before committing the transition.
+- Reserve windows by priority and check rest, travel, venue, international breaks and postponements. Limit rescheduling attempts and diagnose impossible calendars. A club cannot play simultaneous games.
+- Apply registration, age, foreign-player quotas, cards, suspensions, windows, bench limits and substitutions per edition. Show the rule behind every restriction.
+
+### Brazil and expansion
+
+The demo league has 20 teams, 38 matchdays and 380 games. The alpha includes A, B, C and D plus regional clubs. Until full state competitions arrive, use a documented fictional ranking and simplified regional schedule. Managers who lose national qualification keep their jobs if the board allows it and can qualify again through state competitions.
+
+| Reference | Application |
+|---|---|
+| A and B | Prepare 20-club scenarios per division. Verify promotion, playoffs, dates and tie-breakers for each edition before claiming fidelity. |
+| C | The CBF announced 24 participants in 2027, two relegations and three stages. Plan for 28 in 2028. Test capacity changes between editions. |
+| D | The 2026 regression scenario has 96 teams, 16 groups of six, four qualifiers per group and six promotions including playoffs. Validate 2027 separately. |
+| Cups | Prioritize the national cup, state competitions, super cup and Northeast regional cup. Then add primary and secondary continental tournaments with neighboring countries in simplified mode. |
+| Expansion | Other regional cups, continental super cup, club world tournament, youth competitions, national teams and additional playable countries. |
+
+Record sources, dates, versions, differences and tests per edition. Published competition regulations take precedence over announcements. Label unverified rules as approximations. CBF references accessed 2027-01-01 — [Série C transition](https://www.cbf.com.br/futebol-brasileiro/noticias/campeonato-brasileiro/campeonato-brasileiro-serie-c/titulo-do-maringa-encerra-ultima-serie-c-com-20-clubes) and [2026 Série D format](https://www.cbf.com.br/futebol-brasileiro/noticias/PaysanduxManaus/827456/com-aumento-nas-cotas-de-participacao-cbf-realiza-conselho-tecnico-da-nova-serie-d).
+
+## 6. Players, tactics and preparation
+
+Show attributes from 1 to 20 with greater internal precision. Assess players in the context of their roles and squad. Scouting reduces uncertainty. UI queries must never expose potential or hidden attributes.
+
+| Group | Attributes |
+|---|---|
+| Technical | Passing, finishing, crossing, dribbling, first touch, heading, marking, tackling, technique, long shots, free kicks, corners, penalties and long passing |
+| Mental | Decisions, anticipation, vision, concentration, positioning, off-the-ball movement, teamwork, determination, leadership, courage, composure, creativity, aggression and discipline |
+| Physical | Acceleration, pace, stamina, strength, agility, balance, jumping and recovery |
+| Goalkeeping | Reflexes, handling, rushing out, one-on-ones, aerial ability, communication, distribution and positioning |
+| Hidden | Potential, professionalism, ambition, consistency, adaptability, loyalty, injury proneness, pressure handling, temperament and learning ability |
+
+Editable formations use coordinates normalized by attacking direction. Include 4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 3-4-3, 4-1-4-1 and 5-3-2. Track positional familiarity and role proficiency. Provide sweeper keeper, ball-playing defender, attacking full-back, holding midfielder, deep-lying playmaker, attacking playmaker, box-to-box midfielder, winger, inside forward, target forward and false nine.
+
+Team plans set mentality, tempo, width, defensive line, pressing, marking, passing, attacking direction, transitions, offside trap, time management, freedom and buildup. Roles supply defaults for runs, cover, dribbling, risk, finishing and crossing. Explicit individual instructions override compatible defaults. Regulations take precedence. Show conflicts. Save, import and export plans with interchangeable roles. Assign takers and attacking and defensive set-piece positions.
+
+Plan weekly physical, technical and tactical work, recovery, preseason and individual goals. Allow partial or full delegation. Load and rest affect fatigue and injury risk. Minutes, age, competition level, staff and facilities influence growth within dynamic potential limits. Generate original youth players by region and investment. Retain retired players' history.
+
+## 7. Match engine and presentation
+
+Measure the configurable pitch in meters. Agents have position, orientation, velocity, acceleration, intent and energy. Track ball trajectory in three dimensions, possession and last touch. Match states include preparation, live play, stoppage, restart, half-time, extra time, shootout and completion.
+
+1. Apply valid commands and observe the pitch every 50 ms of simulated time. Reassess agents 2–5 times per simulated second and team shape on events. Validate these frequencies through profiling.
+2. Generate legal actions. Off the ball, seek space, offer passing lanes, press, cover or recover shape. On the ball, evaluate passing, carrying, dribbling, shooting, crossing, shielding and waiting.
+3. Score options by progress, scoring chance, turnover risk, pressure, instructions, attributes and fatigue. Separate decision quality from execution accuracy. Log factors in diagnostic mode.
+4. Resolve simultaneous intentions, movement, trajectories, challenges, interceptions, saves and rebounds. Officiating handles offside, advantage, fouls, cards, injuries, balls out of play, goals, added time and restarts.
+5. Emit events with sequence, time, actors, location and outcome. Derive commentary, statistics and visuals from the same stream. Events determine the score.
+6. Apply tactical changes at the next permitted step. Substitutions await legal stoppages. Revalidate limits and windows on execution. Pause freezes the clock. Stop at mandatory decisions unless delegated.
+
+Run the full engine for the user's match including instant results, reduced simulation for other active games and statistical simulation in passive leagues. Share strength factors and calibrate distributions. Identical commands and automatic decisions must produce the same result across viewing modes. Highlights advance in batches, retain preceding context and stop at major incidents. Replay reads a copy of the circular buffer without changing match state.
+
+Three.js interpolates samples at 30 or 60 FPS. Start with sideline and overhead cameras. Use original low-poly players with numbers, colors, skin tones, hair and running, shooting and saving animations. Provide a lightweight stadium, instancing, optional shadows and tactical markers. Offer full matches, extended highlights, key highlights, goals, text and instant results. Speeds are 1×, 2×, 4×, 8× and 16×. On graphics context loss continue in text and allow scene restoration. Optional ambient audio and extra cameras follow later.
+
+## 8. Management, AI and career
+
+- **Market.** Search, filters, scouting, comparisons, shortlists and recommendations. Value reflects age, ability, potential estimate, contract, performance, reputation, demand and financial needs. Support purchases, sales, free agents, pre-contracts, trials, swaps and loans with optional or mandatory purchases.
+- **Negotiations.** States include offer, counteroffer, club agreement, personal agreement, awaiting window, completed, rejected, expired and canceled. Reserve funds without double charging. Revalidate at completion. Release funds on withdrawal. Record installments, bonuses, sell-on clauses, buybacks and wage sharing.
+- **Contracts.** Term, wages, signing fees, commissions, bonuses, raises, promotion, relegation, release clauses, automatic renewal, squad status and promises. Agents and players have priorities and limited patience.
+- **Finances.** Maintain a club ledger with unique transaction sources, dates, currencies and integer amounts in minor units. Start with BRL. Record each exchange rate. Separate cash, commitments, wage budget and transfer funds. Track supporter, media, sponsorship, prize and sale revenue. Expenses include personnel, travel, maintenance, academy, health and debt. Crises can force sales, arrears and applicable sanctions. Inflation is configurable.
+- **AI.** Apply the same financial, registration and squad rules as for the user. Clubs evaluate needs and candidates by philosophy, age, ambition and risk. Coaches select by role, form, morale, fatigue, opponent and schedule. They react to scores and red cards, change jobs and retire.
+- **Facilities and staff.** Rate training, academy, medical and scouting facilities from 1 to 20. The board considers requests. Assistants, coaches, goalkeeping coaches, scouts, analysts, doctors, physiotherapists and directors have contracts, skills and delegable duties.
+- **Career.** Goals, derbies, finances, youth, squad relations and supporters affect confidence. Conversations, interviews, half-time talks and promises use local contextual options. After dismissal, keep the world running and offer suitable jobs. League reputations evolve with continental results, squads and finances.
+
+## 9. Interface, PWA and quality
+
+Support portrait from 320 px wide, landscape, tablet and desktop. Use navy, green, light and dark themes and contrasting club colors. Use translation keys for Brazilian Portuguese from the start, followed by English. Mobile navigation includes Home, Squad, Tactics, Calendar and More. Keep Continue accessible without covering content. Desktop has a sidebar, date, club, history and shortcuts.
+
+Tables support priority columns, a pinned first column, local scrolling, sorting, filters, saved views and optional cards. Every drag action also works through selection and touch or keyboard. Target 44 px touch areas, visible focus, text scaling, reduced motion and cues beyond color. During matches provide collapsible bottom panels, optional full screen and battery saver.
+
+Add Home, messages, manager, squad, profiles, comparisons, tactics, training, calendar, match, competitions, market, scouting, contracts, finances, board, staff, academy, history, world, settings, saves and packs as their phases arrive.
+
+Deploy static files over HTTPS at the domain root, on a host that serves index.html for unknown paths, with a manifest, icons and Workbox via vite-plugin-pwa. Cache the shell, routes, Worker, database and essential local assets before showing offline readiness. Keep versioned caches separate from saves. Announce updates and activate at a safe checkpoint after backup. Pause and attempt to persist when hidden. Resume from the latest consistent revision even after process termination.
+
+| Indicator | Initial target |
+|---|---|
+| Navigation and profile opening | 200 ms and 150 ms respectively |
+| Advancing a normal day and a busy day | 1 s and 5 s respectively |
+| Career recovery | Up to 5 s |
+| Moving scene | 30 FPS mobile and 60 FPS desktop |
+
+Measure p95 latency over at least 30 runs, recording device, browser, database size and version. Separate cold and warm starts. Measure FPS in a repeatable sequence. Test Android, installed and browser-based iOS, and desktop. These targets await validation.
+
+## 10. History, validation and evolution
+
+Preserve champions, final tables, results, records, titles, promotions, relegations, coaches, transfers and annual player summaries. Keep recent detail under a configurable retention policy, temporary replays and explicit favorites. Avoid storing full trajectories for every game by default.
+
+Generate possession, shots, shots on target, xG based on chance features before the outcome, passing, tackles, interceptions, crosses, set pieces, cards, saves, distances and maps. Identify unavailable statistics in simplified simulations. Reconcile aggregates with events.
+
+Use Vitest for rules and invariants, Testing Library for components and Playwright for user journeys and offline behavior. A headless lab compares thousands of games with paired seeds, varying home advantage, strength and one instruction at a time. Measure goals, draws, upsets, cards, injuries, conversion, pressing and width. Establish reference ranges before tuning. Run 10, 30, 50 and 100 seasons and monitor qualification slots, population, wages, cash, strength and save size.
+
+The visual editor, other countries, national teams, optional cloud sync and challenges follow the national release. Multiplayer and monetization require future decisions. The roadmap defines deliverables and acceptance criteria. Record scope changes in both documents.
