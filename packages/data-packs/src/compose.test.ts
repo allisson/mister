@@ -166,6 +166,22 @@ describe("composeWorld", () => {
     });
   });
 
+  it("refuses a time zone that the simulation does not know", async () => {
+    const [city = ""] = Object.keys(base.world.cities);
+    const move = (timeZone: string) => pack("a", { cities: [{ id: city, timeZone }] });
+    expect(problemsOf(composeWorld(base, [await move("Europe/Lisbon")]))).toEqual([
+      {
+        reason: "unknownTimeZone",
+        packId: "a",
+        collection: "cities",
+        id: city,
+        field: "timeZone",
+        value: "Europe/Lisbon",
+      },
+    ]);
+    expect(composeWorld(base, [await move("America/Noronha")]).ok).toBe(true);
+  });
+
   it("refuses a contract that ends before it starts", async () => {
     const late = await pack("a", { contracts: [{ id: contract(1), end: "2020-01-01" }] });
     expect(problemsOf(composeWorld(base, [late]))).toMatchObject([

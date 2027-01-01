@@ -6,6 +6,7 @@ import {
   type CareerId,
   careerIdSchema,
   entityIdSchemas,
+  instantSchema,
 } from "@mister/core";
 import { type Asset, digest, type Pack, readPack } from "@mister/data-packs";
 import { demoDatabase, generateWorld } from "@mister/generator";
@@ -290,25 +291,30 @@ describe("recovery", () => {
 });
 
 describe("migration", () => {
-  // Synthetic: version 0 called the seed `worldSeed`.
-  const old = ({ seed, ...career }: Career) =>
-    JSON.stringify({ ...career, schemaVersion: 0, worldSeed: seed });
-  const formats = {
-    current: 1,
-    migrations: {
-      0: ({ worldSeed, ...career }: Record<string, unknown>) => ({ ...career, seed: worldSeed }),
-    },
-  };
+  // Version 1 had no queue or messages.
+  const old = ({ queue, messages, ...career }: Career) =>
+    JSON.stringify({ ...career, schemaVersion: 1 });
 
   it("promotes a migrated copy and keeps the original", async () => {
-    const careerId = await newCareer();
-    const career = { ...createTestCareer(), id: careerId };
+    const clock = instantSchema.parse(Date.parse("2027-01-01T09:00-03:00"));
+    const careerId = await newCareer({ clock });
+    const career = { ...createTestCareer(), id: careerId, clock };
     await database.contents.put({ id: careerId, json: old(career) });
-    const session = await open(careerId, new MisterStorage(name, formats));
-    expect(session.career).toEqual(career);
+    const session = await open(careerId);
+    const at = (date: string) => Date.parse(`${date}T09:00-03:00`);
+    const migrated = {
+      ...career,
+      nextEntityNumber: 4,
+      queue: [
+        { id: 1, at: at("2027-12-01"), type: "contractsEnding" },
+        { id: 2, at: at("2027-12-31"), type: "contractsRenewed" },
+        { id: 3, at: at("2028-01-01"), type: "newYear" },
+      ],
+    };
+    expect(session.career).toEqual(migrated);
     expect(session.rollback).toBeUndefined();
     await session.close();
-    expect((await open(careerId)).career).toEqual(career);
+    expect((await open(careerId)).career).toEqual(migrated);
     const original = (await storage.saves(careerId)).find(({ kind }) => kind === "outdated");
     expect((await database.contents.get(original?.id ?? ""))?.json).toBe(old(career));
   });
@@ -317,22 +323,22 @@ describe("migration", () => {
     const careerId = await newCareer();
     await database.contents.toCollection().modify({ json: old(createTestCareer()) });
     const before = await dump();
-    const broken = new MisterStorage(name, { current: 1, migrations: { 0: (career) => career } });
+    const broken = new MisterStorage(name, { current: 2, migrations: { 1: (career) => career } });
     expect(await reasonOf(broken.openCareer(careerId))).toBe("damaged");
     expect(await dump()).toBe(before);
   });
 
-  it.each(["schemaVersion", "engineVersion"])(
-    "refuses a newer %s, without rollback",
-    async (field) => {
-      const careerId = await newCareer();
-      const json = JSON.stringify({ ...createTestCareer(), id: careerId, [field]: 2 });
-      await database.contents.put({ id: careerId, json });
-      const before = await dump();
-      expect(await reasonOf(storage.openCareer(careerId))).toBe("newerVersion");
-      expect(await dump()).toBe(before);
-    },
-  );
+  it.each([
+    ["schemaVersion", 3],
+    ["engineVersion", 2],
+  ])("refuses a newer %s, without rollback", async (field, version) => {
+    const careerId = await newCareer();
+    const json = JSON.stringify({ ...createTestCareer(), id: careerId, [field]: version });
+    await database.contents.put({ id: careerId, json });
+    const before = await dump();
+    expect(await reasonOf(storage.openCareer(careerId))).toBe("newerVersion");
+    expect(await dump()).toBe(before);
+  });
 });
 
 describe("packs", () => {
@@ -481,7 +487,7 @@ describe("archives", () => {
     [
       "a career from a newer version",
       "newerVersion",
-      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 2 })),
+      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 3 })),
       true,
     ],
     [

@@ -11,7 +11,9 @@ import {
   type EntityId,
   type EntityKind,
   type Instant,
+  type Message,
   type RandomState,
+  type ScheduledEvent,
   type World,
   type WorldEvent,
 } from "@mister/core";
@@ -24,7 +26,12 @@ export interface CommandContext {
   /** Random stream of one domain or match. Its progress is saved only if the command is accepted. */
   random(stream: string): RandomState;
   newId<K extends EntityKind>(kind: K): EntityId<K>;
+  /** An ID for what is not an entity, such as a scheduled event or a message. */
+  newNumber(): number;
   emit(event: Omit<WorldEvent, "sequence">): void;
+  /** Copies to change in place, saved only if the command is accepted. Replace items, not fields. */
+  queue: ScheduledEvent[];
+  messages: Message[];
 }
 
 export type CommandOutcome =
@@ -99,6 +106,8 @@ export function processCommand(
   const used = new Set<string>();
   let { nextEntityNumber, nextEventSequence } = career;
   const events: WorldEvent[] = [];
+  const queue = [...career.queue];
+  const messages = [...career.messages];
   const outcome = handler.execute(career, payload.data, {
     random(stream) {
       let state = random[stream];
@@ -110,6 +119,9 @@ export function processCommand(
       return state;
     },
     newId: (kind) => careerEntityId(kind, nextEntityNumber++),
+    newNumber: () => nextEntityNumber++,
+    queue,
+    messages,
     emit: (event) => {
       events.push({ sequence: nextEventSequence++, ...event });
     },
@@ -132,6 +144,8 @@ export function processCommand(
       revision,
       nextEntityNumber,
       nextEventSequence,
+      queue,
+      messages,
       random,
       receipts: [...career.receipts, { command: content, response }].slice(-receiptLimit),
     },
