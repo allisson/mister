@@ -1,0 +1,24 @@
+import { z } from "zod";
+import { instantSchema } from "./dates";
+import { worldSchema } from "./entities";
+import { careerIdSchema, entityIdSchemas } from "./ids";
+
+const versionedSourceSchema = z.strictObject({ id: z.string().min(1), version: z.string().min(1) });
+
+/** Plain data only, so a career can be cloned, stored and compared as JSON. */
+export const careerSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  engineVersion: z.int().positive(),
+  id: careerIdSchema,
+  // Normalized so that the same accented text gives the same world on every keyboard.
+  seed: z.string().normalize().trim().min(1).max(64),
+  database: versionedSourceSchema,
+  packs: z.array(versionedSourceSchema),
+  managerId: entityIdSchemas.person,
+  clock: instantSchema,
+  revision: z.int().nonnegative(),
+  nextEntityNumber: z.int().positive(),
+  nextEventSequence: z.int().positive(),
+  world: worldSchema,
+});
+export type Career = z.infer<typeof careerSchema>;
