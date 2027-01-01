@@ -1,5 +1,4 @@
-import type { EntityId } from "@mister/core";
-import type { Berth, Stage } from "./regulation";
+import type { Berth, EntityId, Stage } from "@mister/core";
 
 type ClubId = EntityId<"club">;
 export type StandingsSource = Exclude<Berth, { from: "list" }>;

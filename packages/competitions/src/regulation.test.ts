@@ -1,13 +1,12 @@
-import { entityIdSchemas } from "@mister/core";
-import { describe, expect, it } from "vitest";
 import {
   type Berth,
-  checkRegulations,
+  entityIdSchemas,
   type Regulation,
-  regulationFor,
   regulationSchema,
   type Stage,
-} from "./regulation";
+} from "@mister/core";
+import { describe, expect, it } from "vitest";
+import { checkRegulations, regulationFor } from "./regulation";
 import { testClubs, testRegulation, testStage } from "./testing";
 
 const competition = entityIdSchemas.competition;

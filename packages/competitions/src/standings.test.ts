@@ -1,6 +1,5 @@
-import { createRandomState, nextInteger } from "@mister/core";
+import { createRandomState, nextInteger, type Stage } from "@mister/core";
 import { describe, expect, it } from "vitest";
-import type { Stage } from "./regulation";
 import { roundRobin } from "./round-robin";
 import { computeStandings, type Result } from "./standings";
 import { testClubs, testStage } from "./testing";

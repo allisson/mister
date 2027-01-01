@@ -1,4 +1,11 @@
-import { type AssetId, type Career, careerSchema, checkWorld, worldAssets } from "@mister/core";
+import {
+  type AssetId,
+  type Career,
+  careerSchema,
+  checkWorld,
+  isKnownTimeZone,
+  worldAssets,
+} from "@mister/core";
 import {
   type Asset,
   digest,
@@ -125,16 +132,33 @@ export async function readArchive(
     if (!image || name !== `assets/${image.id}`) throw new StorageError("invalidArchive", name);
     assets.set(image.id, image);
   }
-  for (const [name, { world, teamId }] of Object.entries({
+  for (const [name, content] of Object.entries({
     "initial.json": initial,
     "career.json": career,
   })) {
-    if (checkWorld(world).length > 0 || (teamId && !world.teams[teamId]))
+    const { world, teamId } = content;
+    if (checkWorld(world).length > 0 || (teamId && !world.teams[teamId]) || !hasValidRules(content))
       throw new StorageError("invalidArchive", name);
     const missing = worldAssets(world).find((id) => !assets.has(id));
     if (missing) throw new StorageError("missingAsset", missing);
   }
   return { initial, career, commands, assets: [...assets.values()] };
+}
+
+/** Whether the editions only name clubs of the world, and every rule has a known time zone. */
+function hasValidRules({ world, competitions, editions }: Career): boolean {
+  const regulations = [...competitions, ...editions].flatMap((holder) =>
+    "regulation" in holder ? [holder.regulation] : holder.regulations,
+  );
+  const clubIds = editions.flatMap(({ lots, matches, final }) => [
+    ...lots,
+    ...matches.flatMap(({ homeId, awayId }) => [homeId, awayId]),
+    ...(final ? [final.championId, ...final.standings.map(({ clubId }) => clubId)] : []),
+  ]);
+  return (
+    regulations.every(({ timeZone }) => isKnownTimeZone(timeZone)) &&
+    clubIds.every((id) => Object.hasOwn(world.clubs, id))
+  );
 }
 
 function unzip(bytes: Uint8Array): Map<string, Uint8Array> {

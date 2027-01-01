@@ -1,20 +1,8 @@
-import type { EntityId } from "@mister/core";
-import type { Stage, TieBreaker } from "./regulation";
+import type { EntityId, Stage, StandingsRow, TieBreaker } from "@mister/core";
 
 type ClubId = EntityId<"club">;
 
 export type Result = { homeId: ClubId; awayId: ClubId; homeGoals: number; awayGoals: number };
-
-export type StandingsRow = {
-  clubId: ClubId;
-  points: number;
-  played: number;
-  wins: number;
-  draws: number;
-  losses: number;
-  goalsFor: number;
-  goalsAgainst: number;
-};
 
 /** What each club did in the matches among `clubs`. Other matches do not count. */
 function tally(

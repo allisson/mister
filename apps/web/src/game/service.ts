@@ -18,7 +18,7 @@ import {
   type PackProblem,
   readPack,
 } from "@mister/data-packs";
-import { demoDatabase, generateWorld } from "@mister/generator";
+import { demoCompetition, demoDatabase, generateWorld } from "@mister/generator";
 import {
   advancedDay,
   type CalendarItem,
@@ -26,13 +26,19 @@ import {
   type ClubListItem,
   type ClubView,
   type CommandHandlers,
+  type CompetitionView,
   calendarView,
   careerView,
   clubList,
   clubView,
+  competitionView,
   gameHandlers,
+  type LeagueSummary,
+  leagueSummary,
+  type MatchView,
   type MessageItem,
   type MessageView,
+  matchdayView,
   messageList,
   messageView,
   type NewCareer,
@@ -161,6 +167,7 @@ export class GameService {
       id: newCareerId(),
       database: { id, version },
       packs,
+      competitions: [demoCompetition],
       world,
     });
     await this.storage.createCareer(career);
@@ -264,6 +271,18 @@ export class GameService {
 
   async calendar(): Promise<CalendarItem[]> {
     return calendarView(this.open().career);
+  }
+
+  async league(): Promise<LeagueSummary | null> {
+    return leagueSummary(this.open().career);
+  }
+
+  async competition(id: string, season?: number): Promise<CompetitionView | null> {
+    return competitionView(this.open().career, id, season);
+  }
+
+  async matchday(id: string, season: number, matchday: number): Promise<MatchView[]> {
+    return matchdayView(this.open().career, id, season, matchday);
   }
 
   async image(id: AssetId): Promise<Blob | undefined> {

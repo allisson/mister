@@ -21,7 +21,8 @@ const startYear = 2027;
 const countryId = "BRA";
 const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-function id(kind: string, number: number, digits = 4): string {
+/** The ID of an entity of the demo database. */
+export function id(kind: string, number: number, digits = 4): string {
   return `${countryId}-${kind}-${String(number).padStart(digits, "0")}`;
 }
 

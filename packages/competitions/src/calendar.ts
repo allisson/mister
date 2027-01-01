@@ -6,9 +6,12 @@ import {
   localDay,
   localInstant,
   type RandomState,
+  type Regulation,
+  type Slot,
+  type Stage,
+  weekdays,
 } from "@mister/core";
 import { shuffled } from "./draw";
-import { type Regulation, type Slot, type Stage, weekdays } from "./regulation";
 import type { Pairing } from "./round-robin";
 
 type ClubId = EntityId<"club">;
@@ -83,7 +86,7 @@ function stageWeeks({ stage: { calendar }, regulation, season }: StageSeason) {
 
 const hour = 3_600_000;
 /** From kickoff to the planned end. A club is busy for that long even without any rest. */
-const matchLength = 2 * hour;
+export const matchLength = 2 * hour;
 
 /** What already holds the clubs and the stadiums. */
 function createOccupancy(bookings: readonly Booking[], minRestHours: number, timeZone: string) {

@@ -147,7 +147,7 @@ describe("AdvanceDay with synthetic events", () => {
   });
 });
 
-describe("a year of the game", () => {
+describe("a year without competitions", () => {
   const world = generateWorld(demoDatabase.seed);
   const start = (clubId = "BRA-CLUB-0001") =>
     startCareer(
@@ -156,6 +156,7 @@ describe("a year of the game", () => {
         id: careerIdSchema.parse("00000000-0000-4000-8000-000000000001"),
         database: { id: "test", version: "1.0.0" },
         packs: [],
+        competitions: [],
         world,
       },
     );

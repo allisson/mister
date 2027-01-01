@@ -9,9 +9,10 @@ import {
   firstEvents,
   instantSchema,
   personSchema,
-  type World,
 } from "@mister/core";
 import { z } from "zod";
+import { withEditions } from "./editions";
+import { seniorTeam } from "./teams";
 
 /** January 1, 2027, at 9:00 in Brasília. */
 export const careerStart = instantSchema.parse(1_798_804_800_000);
@@ -25,17 +26,16 @@ export const newCareerSchema = z.strictObject({
 });
 export type NewCareer = z.input<typeof newCareerSchema>;
 
-/** Clubs that can be managed are the ones with a senior team. */
-export function seniorTeam(world: World, clubId: string) {
-  return Object.values(world.teams).find(
-    (team) => team.clubId === clubId && team.category === "senior",
-  );
-}
-
 /** The world and packs come from composing the installed packs. Throws if the choice is invalid. */
 export function startCareer(
   choice: unknown,
-  { id, database, packs, world }: Pick<Career, "id" | "database" | "packs" | "world">,
+  {
+    id,
+    database,
+    packs,
+    competitions,
+    world,
+  }: Pick<Career, "id" | "database" | "packs" | "competitions" | "world">,
 ): Career {
   const { manager, birthDate, clubId, seed } = newCareerSchema.parse(choice);
   const team = seniorTeam(world, clubId);
@@ -46,7 +46,7 @@ export function startCareer(
   const managerId = careerEntityId("person", 1);
   const person = { id: managerId, name: manager, birthDate, nationalities: [region.countryId] };
   const career: Career = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     engineVersion,
     id,
     seed,
@@ -62,8 +62,11 @@ export function startCareer(
     messages: [],
     random: {},
     receipts: [],
+    competitions,
+    editions: [],
     world: { ...world, people: { ...world.people, [managerId]: person } },
   };
   const queue = firstEvents(career.clock, careerTitle(career).timeZone, career.nextEntityNumber);
-  return { ...career, queue, nextEntityNumber: career.nextEntityNumber + queue.length };
+  const nextEntityNumber = career.nextEntityNumber + queue.length;
+  return withEditions({ ...career, queue, nextEntityNumber });
 }

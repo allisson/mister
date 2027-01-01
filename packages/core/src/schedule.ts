@@ -26,6 +26,8 @@ export const messageSchema = z.strictObject({
   type: z.string().min(1),
   /** The people it is about. */
   personIds: z.array(entityIdSchemas.person),
+  /** The edition it is about. */
+  editionId: entityIdSchemas.edition.optional(),
   read: z.boolean(),
 });
 export type Message = z.infer<typeof messageSchema>;

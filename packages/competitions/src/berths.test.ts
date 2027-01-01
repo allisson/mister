@@ -1,7 +1,6 @@
-import { entityIdSchemas } from "@mister/core";
+import { type Berth, entityIdSchemas } from "@mister/core";
 import { describe, expect, it } from "vitest";
 import { resolveBerths } from "./berths";
-import type { Berth } from "./regulation";
 import { testClubs, testStage } from "./testing";
 
 const clubs = testClubs(10);

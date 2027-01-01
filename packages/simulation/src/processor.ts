@@ -8,6 +8,7 @@ import {
   commandIdSchema,
   commandSchema,
   createRandomState,
+  type Edition,
   type EntityId,
   type EntityKind,
   type Instant,
@@ -32,6 +33,7 @@ export interface CommandContext {
   /** Copies to change in place, saved only if the command is accepted. Replace items, not fields. */
   queue: ScheduledEvent[];
   messages: Message[];
+  editions: Edition[];
 }
 
 export type CommandOutcome =
@@ -108,6 +110,7 @@ export function processCommand(
   const events: WorldEvent[] = [];
   const queue = [...career.queue];
   const messages = [...career.messages];
+  const editions = [...career.editions];
   const outcome = handler.execute(career, payload.data, {
     random(stream) {
       let state = random[stream];
@@ -122,6 +125,7 @@ export function processCommand(
     newNumber: () => nextEntityNumber++,
     queue,
     messages,
+    editions,
     emit: (event) => {
       events.push({ sequence: nextEventSequence++, ...event });
     },
@@ -146,6 +150,7 @@ export function processCommand(
       nextEventSequence,
       queue,
       messages,
+      editions,
       random,
       receipts: [...career.receipts, { command: content, response }].slice(-receiptLimit),
     },

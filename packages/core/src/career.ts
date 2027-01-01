@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { competitionSchema, editionSchema } from "./competition";
 import { instantSchema, isKnownTimeZone } from "./dates";
 import { type Club, type World, worldSchema } from "./entities";
 import { careerIdSchema, entityIdSchemas } from "./ids";
@@ -9,11 +10,11 @@ import { messageSchema, scheduledEventSchema } from "./schedule";
 const versionedSourceSchema = z.strictObject({ id: z.string().min(1), version: z.string().min(1) });
 
 /** Raise when the same commands would give a different career. */
-export const engineVersion = 1;
+export const engineVersion = 2;
 
 /** Plain data only, so a career can be cloned, stored and compared as JSON. */
 export const careerSchema = z.strictObject({
-  schemaVersion: z.literal(2),
+  schemaVersion: z.literal(3),
   engineVersion: z.int().positive(),
   id: careerIdSchema,
   // Normalized so that the same accented text gives the same world on every keyboard.
@@ -35,6 +36,10 @@ export const careerSchema = z.strictObject({
   random: z.record(z.string(), randomStateSchema),
   /** Most recent accepted commands, oldest first. */
   receipts: z.array(receiptSchema),
+  /** The ones the career started with. */
+  competitions: z.array(competitionSchema),
+  /** Oldest first. */
+  editions: z.array(editionSchema),
   world: worldSchema,
 });
 export type Career = z.infer<typeof careerSchema>;

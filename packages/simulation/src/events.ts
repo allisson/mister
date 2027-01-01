@@ -9,6 +9,7 @@ import {
   type World,
   type YearlyEvent,
 } from "@mister/core";
+import { closeEditions, playMatches, startEditions } from "./editions";
 import type { CommandContext } from "./processor";
 
 export interface EventDefinition {
@@ -16,7 +17,10 @@ export interface EventDefinition {
   priority: number;
   /** Hands control back to the user. A manager on holiday only returns for what is required. */
   stop?: "notice" | "required";
-  /** `career` is at the moment of the event. Returns the new world when it changes. */
+  /**
+   * `career` is at the moment of the event, but what other events changed in the context is only
+   * there. Returns the new world when it changes.
+   */
   run(career: Career, event: ScheduledEvent, context: CommandContext): World | undefined;
 }
 export type EventDefinitions = ReadonlyMap<string, EventDefinition>;
@@ -68,5 +72,32 @@ export const gameEvents: EventDefinitions = new Map([
     ]);
     return { ...world, contracts: Object.fromEntries(contracts) };
   }),
-  yearly("newYear", 90, () => undefined),
+  yearly("newYear", 90, (career, _, context) => {
+    startEditions(career, context);
+    return undefined;
+  }),
+  /** Every match that ends at this moment, in every edition. */
+  [
+    "matches",
+    {
+      priority: 50,
+      run(career, _, context) {
+        playMatches(career, context);
+        return undefined;
+      },
+    },
+  ],
+  [
+    "editionEnd",
+    {
+      priority: 60,
+      stop: "notice",
+      run(career, _, context) {
+        closeEditions(career, context);
+        return undefined;
+      },
+    },
+  ],
+  /** The club of the manager has just played. The score is in the edition, not in a message. */
+  ["managerMatch", { priority: 90, stop: "notice", run: () => undefined }],
 ]);
