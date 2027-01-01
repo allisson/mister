@@ -96,7 +96,7 @@ export const positionSchema = z.enum([
 ]);
 export type Position = z.infer<typeof positionSchema>;
 
-const visibleAttributes = [
+export const visibleAttributes = [
   // Technical
   "passing",
   "finishing",
@@ -147,7 +147,7 @@ const visibleAttributes = [
   "goalkeeperPositioning",
 ] as const;
 
-const hiddenAttributes = [
+export const hiddenAttributes = [
   "potential",
   "professionalism",
   "ambition",
