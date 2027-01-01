@@ -1,6 +1,6 @@
 # Mister | Implementation roadmap
 
-Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F03.1**
+Plan dated 2027-01-01 • [Specification](spec.md) • Next task **F04.1**
 
 Decisions D01–D12, A3, B2 progressing to B3 and C4 are approved. Open checkboxes below represent pending implementation work.
 
@@ -53,10 +53,10 @@ Dependencies 01 · Specification § 3, 6
 
 Dependencies 02 · Specification § 4
 
-- [ ] Create Dexie tables, career isolation, a single writer, revisions and three rotating autosaves.
-- [ ] Implement JSON and ZIP previews, dependencies, roster replacement, conflict handling and atomic application.
-- [ ] Implement .mister archives, isolated import, migration and recovery from storage exhaustion.
-- [ ] **Acceptance** — Invalid packs leave data unchanged. Exports open offline in a clean profile with badges and squads intact.
+- [x] Create Dexie tables, career isolation, a single writer, revisions and three rotating autosaves.
+- [x] Implement JSON and ZIP previews, dependencies, roster replacement, conflict handling and atomic application.
+- [x] Implement .mister archives, isolated import, migration and recovery from storage exhaustion.
+- [x] **Acceptance** — Invalid packs leave data unchanged. Exports open offline in a clean profile with badges and squads intact.
 
 ## F04 — Installable app
 
@@ -289,3 +289,4 @@ Dependencies 25 · Specification § 7–10
 | 2027-01-01 | F00 closed, unreleased | The CI workflow passed on GitHub for 3d2936d ([PR #1](https://github.com/allisson/mister/pull/1)): install, lint, typecheck, Vitest, build and Playwright. | No real-device test. | F01.1 |
 | 2027-01-01 | F01 closed, unreleased | `packages/core` and `packages/simulation`. Lint, typecheck, 72 Vitest tests, build and 43 Playwright tests passed locally. A 30-command sequence, with every command sent once in Node and twice in the browser, ends in identical state in Node, Chromium and emulated WebKit. | The commands are synthetic test commands. The Worker file arrives in F04. No real-device test. | F02.1 |
 | 2027-01-01 | F02 closed, unreleased | `packages/generator` and `checkWorld` in `packages/core`. Lint, typecheck, 114 Vitest tests, build and 47 Playwright tests passed locally. All 20 clubs fill the seven formations of the specification from main positions, with at least 12 players left for the bench. The database is identical in Node, Chromium and emulated WebKit, and its fingerprint is fixed by a test. | Strength, wages, cash and debt await calibration in F09, F14 and F15. Keep the full record of accepted commands in F03, since a career holds only the last 100 responses. No real-device test. | F03.1 |
+| 2027-01-01 | F03 closed, unreleased | `packages/storage` and `packages/data-packs`. Lint, typecheck, 206 Vitest tests, build and 54 Playwright tests passed locally. Invalid packs, archives and migrations leave every table identical. In Chromium and emulated WebKit, an exported career opens in a clean profile without network, with the same badges and squads, and a second tab writes only after the first closes. Chromium refuses an import on a simulated full disk and stores nothing. On a Mac, storing a command took 5.3 ms at p95 in Chromium and 3 ms in WebKit, over 40 runs of a career with the demo database. | No screens: they arrive in F04, along with offline opening of the whole app. Decide there on cosmetic updates to existing careers. Pack limits await measurement on phones. Only format version 1 exists, so migration was tested with a synthetic older version. No real-device test. | F04.1 |

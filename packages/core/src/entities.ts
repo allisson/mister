@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { calendarDateSchema, timeZoneSchema } from "./dates";
-import { entityIdSchemas as ids } from "./ids";
+import { type AssetId, assetIdSchema, entityIdSchemas as ids } from "./ids";
 import { currencySchema, moneySchema } from "./money";
 
 const name = z.string().trim().min(1).max(100);
@@ -48,6 +48,7 @@ export const clubSchema = z.strictObject({
   name,
   primaryColor: color,
   secondaryColor: color,
+  badge: assetIdSchema.optional(),
   rivalIds: z.array(ids.club),
   supporters: z.int().nonnegative(),
   reputation: ratingSchema,
@@ -77,6 +78,7 @@ export const personSchema = z.strictObject({
   name,
   birthDate: calendarDateSchema,
   nationalities: z.array(ids.country).min(1),
+  photo: assetIdSchema.optional(),
 });
 export type Person = z.infer<typeof personSchema>;
 
@@ -202,3 +204,11 @@ export const worldSchema = z.strictObject({
   contracts: z.record(ids.contract, contractSchema),
 });
 export type World = z.infer<typeof worldSchema>;
+
+/** IDs of every image the world shows, without repetition. */
+export function worldAssets(world: World): AssetId[] {
+  const assets = new Set<AssetId>();
+  for (const { badge } of Object.values(world.clubs)) if (badge) assets.add(badge);
+  for (const { photo } of Object.values(world.people)) if (photo) assets.add(photo);
+  return [...assets];
+}

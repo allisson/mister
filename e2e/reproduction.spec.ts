@@ -1,19 +1,7 @@
-import { fileURLToPath } from "node:url";
-import { expect, type Page, test } from "@playwright/test";
-import { build, type Rollup } from "vite";
+import { expect, test } from "@playwright/test";
 import { demoDatabase, generateWorld } from "../packages/generator/src";
 import { playTestSequence } from "../packages/simulation/src/scenario";
-
-/** Bundles a module and makes its exports available in the page as a global called `name`. */
-async function load(page: Page, path: string, name: string) {
-  const entry = fileURLToPath(new URL(path, import.meta.url));
-  const output = (await build({
-    configFile: false,
-    logLevel: "error",
-    build: { write: false, lib: { entry, formats: ["iife"], name } },
-  })) as Rollup.RollupOutput[];
-  await page.addScriptTag({ content: output[0]?.output[0].code });
-}
+import { load } from "./load";
 
 test("the browser reproduces the same career as Node", async ({ page }) => {
   await load(page, "../packages/simulation/src/scenario.ts", "scenario");

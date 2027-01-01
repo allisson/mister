@@ -105,7 +105,14 @@ describe("checkWorld", () => {
 
   it("reports a player in two squads", () => {
     expect(check((world) => world.teams.T2.squad.push("P1"))).toEqual([
-      { collection: "teams", id: "T2", field: "squad", reason: "repeatedPlayer", value: "P1" },
+      {
+        collection: "teams",
+        id: "T2",
+        field: "squad",
+        reason: "repeatedPlayer",
+        value: "P1",
+        otherId: "T1",
+      },
     ]);
   });
 });
