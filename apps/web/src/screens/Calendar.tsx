@@ -1,11 +1,27 @@
-import type { CalendarItem } from "@mister/simulation";
+import type { CalendarItem, MatchView } from "@mister/simulation";
 import { Button, Dialog, Icon, List, TextField, useTranslation } from "@mister/ui";
 import { useState } from "react";
-import { dayOfMonth, daysAfter, localDate, monthName, weekday } from "../format";
+import { Link } from "react-router";
+import {
+  dayOfMonth,
+  daysAfter,
+  localDate,
+  monthName,
+  shortName,
+  timeOfDay,
+  weekday,
+} from "../format";
 import { useAnswer, useCareer, useGame } from "../game/GameProvider";
-import { Loading, Screen, Section, useToday } from "./shared";
+import { matchdayPath, Score, useOpponent, useOutcome } from "./Competition";
+import { ClubCrest, Loading, Screen, Section, useToday } from "./shared";
 
-type Event = "careerStart" | "contractsEnding" | "contractsRenewed" | "newYear";
+type Event =
+  | "careerStart"
+  | "contractsEnding"
+  | "contractsRenewed"
+  | "newYear"
+  | "leagueEnded"
+  | "leagueNotHeld";
 
 export function Calendar() {
   const { t } = useTranslation();
@@ -14,9 +30,11 @@ export function Calendar() {
   const { today } = useToday();
   const items = useAnswer((game) => game.calendar());
   const [isLeaving, setLeaving] = useState(false);
+  const [isPastShown, setPastShown] = useState(false);
   if (!items) return <Loading />;
 
   const months = Map.groupBy(items, ({ at }) => localDate(at, timeZone).slice(0, 7));
+  const hidden = isPastShown ? [] : [...months.keys()].filter((month) => month < today.slice(0, 7));
   const detail = ({ type, count }: CalendarItem) =>
     type === "contractsEnding"
       ? t("message.summary.contractsEnding", { count })
@@ -37,32 +55,84 @@ export function Calendar() {
       }
     >
       <div className="flex max-w-3xl flex-col gap-4">
-        {[...months.values()].map((month) => (
-          <Section key={month[0]?.at} title={monthName(month[0]?.at ?? 0, timeZone)}>
-            <List>
-              {month.map((item) => (
-                <li key={`${item.at} ${item.type}`} className="flex items-center gap-3 py-3">
-                  <p className="w-11 shrink-0 text-center">
-                    <span className="block text-xl leading-tight font-bold">
-                      {dayOfMonth(item.at, timeZone)}
-                    </span>
-                    <span className="block text-sm text-muted">{weekday(item.at, timeZone)}</span>
-                  </p>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold">{t(`calendar.event.${item.type as Event}`)}</p>
-                    {detail(item) && <p className="text-sm text-muted">{detail(item)}</p>}
-                  </div>
-                  {localDate(item.at, timeZone) === today && (
-                    <p className="text-sm font-bold text-accent">{t("calendar.today")}</p>
-                  )}
-                </li>
-              ))}
-            </List>
-          </Section>
-        ))}
+        {hidden.length > 0 && (
+          <Button look="text" size="sm" className="self-start" onClick={() => setPastShown(true)}>
+            {t("calendar.showPast")}
+          </Button>
+        )}
+        {[...months].map(([key, month]) =>
+          hidden.includes(key) ? null : (
+            <Section key={key} title={monthName(month[0]?.at ?? 0, timeZone)}>
+              <List>
+                {month.map((item) => (
+                  <li key={`${item.at} ${item.type}`}>
+                    {item.match ? (
+                      <MatchRow match={item.match} />
+                    ) : (
+                      <div className="flex items-center gap-3 py-3">
+                        <Day at={item.at} />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold">{t(`calendar.event.${item.type as Event}`)}</p>
+                          {detail(item) && <p className="text-sm text-muted">{detail(item)}</p>}
+                        </div>
+                        {localDate(item.at, timeZone) === today && (
+                          <p className="text-sm font-bold text-accent">{t("calendar.today")}</p>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </List>
+            </Section>
+          ),
+        )}
       </div>
       {isLeaving && <HolidayDialog today={today} onClose={() => setLeaving(false)} />}
     </Screen>
+  );
+}
+
+function Day({ at }: { at: number }) {
+  const { timeZone } = useCareer();
+  return (
+    <span className="w-11 shrink-0 text-center">
+      <span className="block text-xl leading-tight font-bold">{dayOfMonth(at, timeZone)}</span>
+      <span className="block text-sm text-muted">{weekday(at, timeZone)}</span>
+    </span>
+  );
+}
+
+function MatchRow({ match }: { match: MatchView }) {
+  const { t } = useTranslation();
+  const { timeZone } = useCareer();
+  const outcomeOf = useOutcome();
+  const { isHome, opponent } = useOpponent()(match);
+  return (
+    <Link to={matchdayPath(match)} className="flex items-center gap-3 py-2.5">
+      <Day at={match.kickoff} />
+      <ClubCrest club={opponent} className="h-8" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold wrap-anywhere">{shortName(opponent.name)}</span>
+        <span className="block text-sm text-muted">
+          {[
+            t(isHome ? "match.home" : "match.away"),
+            t("league.matchday", { matchday: match.matchday }),
+          ].join(" · ")}
+        </span>
+      </span>
+      <span className="shrink-0 text-right text-muted tabular-nums">
+        {match.score ? (
+          <>
+            <span className="block text-lg text-ink">
+              <Score score={match.score} />
+            </span>
+            <span className="block text-sm">{outcomeOf(match)}</span>
+          </>
+        ) : (
+          timeOfDay(match.kickoff, timeZone)
+        )}
+      </span>
+    </Link>
   );
 }
 

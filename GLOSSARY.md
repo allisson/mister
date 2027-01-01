@@ -100,6 +100,18 @@ _Avoid_: Round, week
 The order of the clubs in a stage.
 _Avoid_: Table, ranking
 
+**Final Standings** (pt-BR: Classificação final):
+The order of the clubs when an edition ends. It never changes afterwards.
+_Avoid_: Result, outcome
+
+**Champion** (pt-BR: Campeão):
+The club that wins an edition.
+_Avoid_: Winner (of a match), leader (before the end)
+
+**Score** (pt-BR: Placar):
+The goals of each club in a match.
+_Avoid_: Result (win, draw or loss)
+
 **Bye** (pt-BR: Folga):
 A matchday in which a club does not play.
 _Avoid_: Rest, day off

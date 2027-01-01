@@ -1,1 +1,2 @@
-export * from "./world";
+export * from "./competitions";
+export { demoDatabase, generateWorld } from "./world";

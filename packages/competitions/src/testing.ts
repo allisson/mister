@@ -1,5 +1,10 @@
-import { type EntityId, entityIdSchemas } from "@mister/core";
-import { type Regulation, regulationSchema, type Stage } from "./regulation";
+import {
+  type EntityId,
+  entityIdSchemas,
+  type Regulation,
+  regulationSchema,
+  type Stage,
+} from "@mister/core";
 
 /** CLUB-01, CLUB-02 and so on. */
 export function testClubs(count: number): EntityId<"club">[] {

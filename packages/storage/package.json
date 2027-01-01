@@ -9,12 +9,10 @@
   "dependencies": {
     "@mister/core": "workspace:*",
     "@mister/data-packs": "workspace:*",
+    "@mister/generator": "workspace:*",
+    "@mister/simulation": "workspace:*",
     "dexie": "4.4.7",
     "fflate": "0.8.4",
     "zod": "4.6.7"
-  },
-  "devDependencies": {
-    "@mister/generator": "workspace:*",
-    "@mister/simulation": "workspace:*"
   }
 }

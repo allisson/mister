@@ -61,8 +61,8 @@ export const testHandlers: CommandHandlers = new Map([
 
 export function createTestCareer(seed = "seed"): Career {
   return careerSchema.parse({
-    schemaVersion: 2,
-    engineVersion: 1,
+    schemaVersion: 3,
+    engineVersion: 2,
     id: "00000000-0000-4000-8000-000000000001",
     seed,
     database: { id: "test", version: "1.0.0" },
@@ -77,6 +77,8 @@ export function createTestCareer(seed = "seed"): Career {
     messages: [],
     random: {},
     receipts: [],
+    competitions: [],
+    editions: [],
     world: {
       countries: {},
       regions: {},

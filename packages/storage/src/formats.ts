@@ -1,4 +1,6 @@
 import { type Career, careerSchema, careerTitle, engineVersion, firstEvents } from "@mister/core";
+import { demoCompetition } from "@mister/generator";
+import { withEditions } from "@mister/simulation";
 import { z } from "zod";
 import { StorageError } from "./errors";
 
@@ -9,7 +11,7 @@ export interface CareerFormats {
 }
 
 export const careerFormats: CareerFormats = {
-  current: 2,
+  current: 3,
   migrations: {
     // Version 2 added the queue and the messages.
     1(data) {
@@ -17,6 +19,11 @@ export const careerFormats: CareerFormats = {
       const { clock, nextEntityNumber } = career;
       const queue = firstEvents(clock, careerTitle(career).timeZone, nextEntityNumber);
       return { ...data, queue, messages: [], nextEntityNumber: nextEntityNumber + queue.length };
+    },
+    // Version 3 added competitions and their editions.
+    2(data) {
+      const career = { ...data, competitions: [demoCompetition], editions: [] };
+      return { ...withEditions(career as unknown as Career), engineVersion };
     },
   },
 };

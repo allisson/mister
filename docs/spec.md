@@ -71,7 +71,7 @@ IDs are immutable and independent of names, standings and seasons. Database IDs 
 | Competition | Organizer, rule versions, stages and qualification sources |
 | Edition | Period, frozen rule version, participants, fixtures, sanctions and results |
 | Match | Edition, stage, clubs, venue, kickoff, seed, lineups, events and score |
-| Career | Manager, the team in charge of or none, world, clock, event queue, messages, revision, resolved packs, versions and random state |
+| Career | Manager, the team in charge of or none, world, competitions, editions, clock, event queue, messages, revision, resolved packs, versions and random state |
 
 Store money as integer minor units with its currency, moments as UTC milliseconds and birth and contract dates as calendar dates. A team holds its squad as a list of person IDs, and a player belongs to one squad at a time. Fields arrive with the phase that uses them: foreign players, name pools, local calendars, managers, injuries, suspensions, loans, contract clauses, club philosophy, staff roles and tactical plans are not in the first contracts.
 
@@ -120,7 +120,7 @@ Limits are 100 MB for the file, 200 MB and 5,000 files extracted, 20 MB for each
 
 - Isolate careers. Store the career and the command together after every accepted command. Keep independent manual saves and three rotating autosaves per career. Loading an older save continues the same career from that point, after turning the present into an autosave. Keep the initial world and every accepted command, so that a career can be replayed. Save before and after matches and at important stops. Maintain an in-match checkpoint with clock, agents, ball, queue, commands and random generator state.
 - Commit the revision and active pointer atomically. After interruption, recover the latest valid revision, disclose any rollback and keep the damaged one. The state from before a migration also stays, and the user can load or export it. If space runs out, preserve the previous save and offer export and selective cleanup. Apart from the rotation of autosaves, the game never deletes anything by itself. Web Locks give each career one writer. Another tab opens it read-only, never takes over an active writer, and can try again once that tab closes.
-- Export .mister as a self-contained ZIP with manifest, initial world, one save, its commands, engine, database and pack versions, assets and a SHA-256 of each file. Rule versions join when competitions exist. The hashes reveal damage, not deliberate changes, so validate everything on import. Restore as a new career. Test in a profile without installed packs.
+- Export .mister as a self-contained ZIP with manifest, initial world, one save, its commands, engine, database and pack versions, assets and a SHA-256 of each file. The career carries its competitions with every rule version, and each edition a copy of the one it uses. The hashes reveal damage, not deliberate changes, so validate everything on import. Restore as a new career. Test in a profile without installed packs.
 - Migrate a copy, validate it and only then promote it, keeping the original. Clearly reject incompatible future versions. Show estimated storage use, request persistence when available and warn that clearing browser data may erase careers.
 
 ## 5. Calendar and competitions
@@ -137,7 +137,7 @@ Use timestamps and competition time zones. Model seasons by start and end dates,
 
 Each version defines effective dates, entries, stages, transitions, dates, priorities, squad restrictions, discipline, substitutions, prizes and outputs. Resolve the applicable version when an edition begins. Future changes preserve earlier results. Implement typed operators in code with JSON parameters. Never execute pack code or branch on country names.
 
-The demo league, with its club IDs filled in by the generator:
+The demo league, which the game calls Liga Nacional, with its club IDs filled in by the generator:
 
 ```json
 {
@@ -182,6 +182,14 @@ The rules in code today, in packages/competitions:
 - **Ties.** Points come first. Clubs still tied go on to the next criterion and never back to an earlier one. Head to head counts points and then goal difference, only in matches among the clubs still tied. Lots are drawn once per edition and always come last. Cards arrive with the matches that have them.
 - **Dates.** One matchday a week, in the time zone of the competition, with the matches spread over the moments of the regulation and the last matchday all at once. The demo league runs from March 13 to November 28, 2027. Its dates are fictional.
 - **Limits.** 66 hours from the planned end of a match, two hours after kickoff, to the next kickoff of the same club, and one match per stadium per day. A match that does not fit goes to the next free moment, up to a number of attempts and the last day of the stage. An impossible calendar returns no match at all and lists each one that did not fit, with the rule in the way. The 66 hours come from article 25 of the [2022 general regulations of the CBF](https://fpfpara.com.br/images/blog/RGC%202022.pdf). In 2026 the CBF [announced a manual](https://www.cbf.com.br/a-cbf/noticias/noticias-institucionais/a/cbf-divulga-manual-de-competicoes-documento-que-substituira-o-regulamento-geral-das-competicoes) to replace them, and its number was not checked.
+
+How the demo league runs in a career:
+
+- **Editions.** A new one starts every January 1, with the same 20 clubs and new draws from the seed of the career. Promotion and relegation arrive in phase 13. A career that is already past the first match of the year waits for the next one, because results are never invented. The competition is frozen when the career starts, and packs cannot change it yet. A club added by a pack does not play in it.
+- **Impossible calendar.** When packs leave no date for every match, the career goes on without that edition, and a message explains it.
+- **Results.** All the matches that end at the same moment, two hours after kickoff, get their scores in one event. A score never changes. After the last match, the champion and the final standings are written once and never computed again. Until phase 23 decides what to compact, every score is kept.
+- **Stops.** The game stops after each match of the manager's club, except on holiday. The match is not a message. The end of the league is one, with the champion and the position of the club.
+- **Provisional simulator.** It gives only the score, until the match engine replaces it in phase 12. Each match has its own random stream. The expected goals start at 1.45 for the home club and 1.05 for the other, and move by 1 for every 500 points of difference in strength, never below 0.25. Strength is the average ability of the best goalkeeper and the ten best outfield players. A squad that cannot fill the eleven plays weaker, and the match always happens.
 
 The full scope, delivered over the next phases:
 

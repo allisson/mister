@@ -8,6 +8,7 @@ import {
   type Instant,
   localDay,
   localInstant,
+  type StageCalendar,
 } from "@mister/core";
 import { describe, expect, it } from "vitest";
 import {
@@ -18,7 +19,6 @@ import {
   type StageSeason,
   scheduleStage,
 } from "./calendar";
-import type { StageCalendar } from "./regulation";
 import { roundRobin } from "./round-robin";
 import { testClubs, testRegulation, testStage } from "./testing";
 

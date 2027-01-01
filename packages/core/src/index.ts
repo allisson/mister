@@ -1,6 +1,7 @@
 export * from "./ability";
 export * from "./career";
 export * from "./check-world";
+export * from "./competition";
 export * from "./dates";
 export * from "./entities";
 export * from "./events";
@@ -8,4 +9,5 @@ export * from "./ids";
 export * from "./money";
 export * from "./protocol";
 export * from "./random";
+export * from "./regulation";
 export * from "./schedule";

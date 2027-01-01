@@ -9,13 +9,14 @@ import {
 } from "@mister/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
-import { longDate, savedTime, shortDate } from "./format";
+import { longDate, savedTime, shortDate, shortName } from "./format";
 import type { Game } from "./game/connection";
 import { GameProvider, useGame } from "./game/GameProvider";
 import { applyUpdate, usePwa } from "./pwa";
 import { Calendar } from "./screens/Calendar";
 import { Careers, useExport } from "./screens/Careers";
 import { Club, Clubs } from "./screens/Clubs";
+import { Competition, MatchLine, matchdayPath, useOutcome } from "./screens/Competition";
 import { Home, Start } from "./screens/Home";
 import { Message, Messages, useMessageText } from "./screens/Messages";
 import { More, Settings } from "./screens/More";
@@ -28,7 +29,7 @@ import { ClubCrest, Loading, NotFound, Screen } from "./screens/shared";
 // `under` lists the addresses that belong to a destination without being inside its path. The first
 // destination that matches wins.
 const destinations = [
-  { key: "home", path: "/", under: ["/carreiras/nova", "/mensagens"] },
+  { key: "home", path: "/", under: ["/carreiras/nova", "/mensagens", "/competicoes"] },
   { key: "squad", path: "/elenco", under: ["/jogadores"] },
   { key: "tactics", path: "/tatica", under: [] },
   { key: "calendar", path: "/calendario", under: [] },
@@ -137,10 +138,11 @@ function AdvanceBar() {
 /** Why the game stopped, and the way to read about it. */
 function StopNotice() {
   const { t } = useTranslation();
-  const { stopped } = useGame();
+  const { career, stopped } = useGame();
   const textOf = useMessageText();
+  const outcomeOf = useOutcome();
   if (!stopped) return null;
-  const { onHoliday, messages } = stopped;
+  const { onHoliday, messages, league } = stopped;
   const [message] = messages;
   const open = (to: string, label: string) => (
     <Link to={to} className={buttonClass("main", "sm")}>
@@ -155,6 +157,35 @@ function StopNotice() {
         actions={messages.length > 0 && open("/mensagens", t("message.openAll"))}
       >
         {t("holiday.messages", { count: messages.length })}
+      </Banner>
+    );
+  }
+  if (league?.last && league.standing) {
+    const { name, last, standing } = league;
+    const champion = message?.result?.champion;
+    const values = {
+      outcome: outcomeOf(last),
+      position: standing.position,
+      points: t("league.points", { count: standing.points }),
+    };
+    return (
+      <Banner
+        look="info"
+        title={`${name} · ${t("league.matchday", { matchday: last.matchday })}`}
+        actions={
+          message
+            ? open(`/mensagens/${message.id}`, t("message.open"))
+            : open(matchdayPath(last), t("league.seeMatchday"))
+        }
+      >
+        <span className="mb-1 block max-w-xl">
+          <MatchLine match={last} />
+        </span>
+        {champion && champion.id === career?.club?.id
+          ? t("league.stopWon", { ...values, name })
+          : champion
+            ? t("league.stopEnded", { ...values, name, champion: shortName(champion.name) })
+            : t("league.stop", values)}
       </Banner>
     );
   }
@@ -333,6 +364,7 @@ function Screens() {
       <Route path="/calendario" element={withCareer(t("nav.calendar"), <Calendar />)} />
       <Route path="/mensagens" element={withCareer(t("message.title"), <Messages />)} />
       <Route path="/mensagens/:id" element={withCareer(t("message.title"), <Message />)} />
+      <Route path="/competicoes/:id" element={withCareer(t("league.title"), <Competition />)} />
       <Route path="/clubes" element={withCareer(t("club.title"), <Clubs />)} />
       <Route path="/clubes/:id" element={withCareer(t("club.title"), <Club />)} />
       <Route path="/mais" element={<More />} />

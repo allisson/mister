@@ -8,15 +8,20 @@ import {
   type Contract,
   careerTitle,
   clubCard,
+  type Edition,
+  type EditionMatch,
   type Instant,
   type Message,
   type Person,
   type Player,
   type Position,
+  type StandingsRow,
   type World,
 } from "@mister/core";
+import { matchEnd, stageOf, standingsOf } from "./editions";
 import { endingContracts, gameEvents, yearOf } from "./events";
-import { careerStart, seniorTeam } from "./new-career";
+import { careerStart } from "./new-career";
+import { seniorTeam } from "./teams";
 
 // What the interface may see. Ability, potential and hidden attributes never leave here, and
 // ratings leave only on the 1 to 20 scale.
@@ -44,14 +49,73 @@ export interface CareerView extends CareerTitle {
   nextStop: Instant | null;
 }
 
-export type MessageItem = Omit<Message, "personIds"> & { count: number };
-export type MessageView = Omit<Message, "personIds"> & { players: PlayerRow[] };
+export interface MatchView {
+  competitionId: string;
+  season: number;
+  matchday: number;
+  kickoff: Instant;
+  home: ClubCard;
+  away: ClubCard;
+  /** Null until the match ends. */
+  score: { home: number; away: number } | null;
+}
+
+/** How the club of the manager is doing. */
+export type ClubStanding = { position: number } & Pick<StandingsRow, "points" | "played">;
+
+/** The competition of the open season, as Home shows it. */
+export interface LeagueSummary {
+  id: string;
+  name: string;
+  season: number;
+  /** Without an edition: it could not be held, or the career arrived after its first match. */
+  state: "held" | "notHeld" | "nextSeason";
+  /** Null when the club is not in it, like the matches. */
+  standing: ClubStanding | null;
+  next: MatchView | null;
+  last: MatchView | null;
+}
+
+export interface CompetitionView {
+  id: string;
+  name: string;
+  /** Seasons with an edition, newest first. */
+  seasons: number[];
+  /** Null before the first edition. */
+  edition: {
+    season: number;
+    standings: (StandingsRow & { club: ClubCard })[];
+    matchdays: number;
+    /** The last one with a score, or the first. */
+    matchday: number;
+    champion: ClubCard | null;
+  } | null;
+}
+
+/** What a message about the end of an edition says. */
+export interface EditionResult {
+  id: string;
+  name: string;
+  season: number;
+  champion: ClubCard;
+  championPoints: number;
+  clubs: number;
+  /** Month and day from which the next edition may start, such as 03-08. */
+  nextFrom: string;
+  standing: ClubStanding | null;
+}
+
+type MessageHeader = Omit<Message, "personIds" | "editionId"> & { result: EditionResult | null };
+export type MessageItem = MessageHeader & { count: number };
+export type MessageView = MessageHeader & { players: PlayerRow[] };
 
 /** One line of the calendar. `count` is how many players of the squad it is about. */
 export interface CalendarItem {
   at: Instant;
   type: string;
   count: number;
+  /** Only for the type "match". */
+  match?: MatchView;
 }
 
 export interface ClubView {
@@ -79,23 +143,155 @@ const scale = (rating: number) => Math.round(rating / 100);
 
 export function careerView(career: Career): CareerView {
   const { id, clock, revision } = career;
-  const stops = career.queue.filter(({ type }) => gameEvents.get(type)?.stop).map(({ at }) => at);
+  const stops = career.queue.filter(isStop).map(({ at }) => at);
+  const nextMatch = managerMatches(career).find(({ score }) => !score);
+  if (nextMatch) stops.push(matchEnd(nextMatch));
   const nextStop = stops.sort((a, b) => a - b)[0] ?? null;
   return { id, clock, revision, nextStop, ...careerTitle(career) };
 }
 
+const isStop = ({ type }: { type: string }) => gameEvents.get(type)?.stop !== undefined;
+
+const managerClubId = ({ world, teamId }: Career) => teamId && world.teams[teamId]?.clubId;
+
+function matchView(world: World, edition: Edition, match: EditionMatch): MatchView {
+  // Whoever creates or imports an edition checks that its clubs exist.
+  const card = (id: Club["id"]) => clubCard(world, world.clubs[id] as Club);
+  const { competitionId, season } = edition;
+  const { matchday, kickoff, homeId, awayId, score } = match;
+  const [home, away] = [card(homeId), card(awayId)];
+  return { competitionId, season, matchday, kickoff, home, away, score: score ?? null };
+}
+
+/** Every match of the manager's club, in order. */
+function managerMatches(career: Career): MatchView[] {
+  const clubId = managerClubId(career);
+  return career.editions.flatMap((edition) =>
+    edition.matches
+      .filter(({ homeId, awayId }) => homeId === clubId || awayId === clubId)
+      .map((match) => matchView(career.world, edition, match)),
+  );
+}
+
+function clubStanding(standings: StandingsRow[], clubId: string | null | undefined) {
+  const index = standings.findIndex((row) => row.clubId === clubId);
+  const row = standings[index];
+  return row ? { position: index + 1, points: row.points, played: row.played } : null;
+}
+
+export function leagueSummary(career: Career): LeagueSummary | null {
+  const [competition] = career.competitions;
+  if (!competition) return null;
+  const { id, name } = competition;
+  const { timeZone } = careerTitle(career);
+  const year = yearOf({ at: career.clock }, timeZone);
+  const season = Number(year);
+  const edition = career.editions.find(
+    (edition) => edition.competitionId === id && edition.season === season,
+  );
+  if (!edition) {
+    const isNotHeld = career.messages.some(
+      (message) => message.type === "leagueNotHeld" && yearOf(message, timeZone) === year,
+    );
+    const state = isNotHeld ? "notHeld" : "nextSeason";
+    return { id, name, season, state, standing: null, next: null, last: null };
+  }
+  const matches = managerMatches({ ...career, editions: [edition] });
+  return {
+    id,
+    name,
+    season,
+    state: "held",
+    standing: clubStanding(standingsOf(edition), managerClubId(career)),
+    next: matches.find(({ score }) => !score) ?? null,
+    last: matches.findLast(({ score }) => score) ?? null,
+  };
+}
+
+/** One edition of a competition. Without a season, the newest. */
+export function competitionView(
+  career: Career,
+  competitionId: string,
+  season?: number,
+): CompetitionView | null {
+  const competition = career.competitions.find(({ id }) => id === competitionId);
+  if (!competition) return null;
+  const { id, name } = competition;
+  const editions = career.editions.filter((edition) => edition.competitionId === id).reverse();
+  const seasons = editions.map(({ season }) => season);
+  const edition = editions.find((edition) => edition.season === season) ?? editions[0];
+  if (!edition) return { id, name, seasons, edition: null };
+  const standings = standingsOf(edition).map((row) => ({
+    ...row,
+    club: clubCard(career.world, career.world.clubs[row.clubId] as Club),
+  }));
+  const matchdays = edition.matches.map(({ matchday }) => matchday);
+  const played = edition.matches.flatMap(({ matchday, score }) => (score ? [matchday] : []));
+  const champion = standings.find(({ clubId }) => clubId === edition.final?.championId);
+  return {
+    id,
+    name,
+    seasons,
+    edition: {
+      season: edition.season,
+      standings,
+      matchdays: Math.max(...matchdays),
+      matchday: Math.max(1, ...played),
+      champion: champion?.club ?? null,
+    },
+  };
+}
+
+/** The matches of one matchday, in order of kickoff. */
+export function matchdayView(
+  { editions, world }: Career,
+  competitionId: string,
+  season: number,
+  matchday: number,
+): MatchView[] {
+  const edition = editions.find(
+    (edition) => edition.competitionId === competitionId && edition.season === season,
+  );
+  if (!edition) return [];
+  return edition.matches
+    .filter((match) => match.matchday === matchday)
+    .map((match) => matchView(world, edition, match));
+}
+
+function editionResult(career: Career, editionId: Message["editionId"]): EditionResult | null {
+  const edition = career.editions.find(({ id }) => id === editionId);
+  const competition = career.competitions.find(({ id }) => id === edition?.competitionId);
+  if (!edition?.final || !competition) return null;
+  const { championId, standings } = edition.final;
+  return {
+    id: competition.id,
+    name: competition.name,
+    season: edition.season,
+    champion: clubCard(career.world, career.world.clubs[championId] as Club),
+    championPoints: standings.find(({ clubId }) => clubId === championId)?.points ?? 0,
+    clubs: standings.length,
+    nextFrom: stageOf(edition.regulation).calendar.from,
+    standing: clubStanding(standings, managerClubId(career)),
+  };
+}
+
 /** Newest first. */
-export function messageList({ messages }: Career): MessageItem[] {
-  return messages
-    .map(({ personIds, ...message }) => ({ ...message, count: personIds.length }))
+export function messageList(career: Career): MessageItem[] {
+  return career.messages
+    .map(({ personIds, editionId, ...message }) => ({
+      ...message,
+      count: personIds.length,
+      result: editionResult(career, editionId),
+    }))
     .reverse();
 }
 
-export function messageView({ messages, world }: Career, id: number): MessageView | null {
-  const found = messages.find((message) => message.id === id);
+export function messageView(career: Career, id: number): MessageView | null {
+  const found = career.messages.find((message) => message.id === id);
   if (!found) return null;
-  const { personIds, ...message } = found;
-  return { ...message, players: playerRows(world, personIds) };
+  const { personIds, editionId, ...message } = found;
+  const players = playerRows(career.world, personIds);
+  return { ...message, players, result: editionResult(career, editionId) };
 }
 
 /** What happened and what is scheduled, in order. */
@@ -106,15 +302,20 @@ export function calendarView(career: Career): CalendarItem[] {
     type,
     count: personIds.length,
   }));
-  const future = career.queue.map(({ at, type }) => ({
+  const matches = managerMatches(career).map((match) => ({
+    at: match.kickoff,
+    type: "match",
+    count: 0,
+    match,
+  }));
+  const future = career.queue.filter(isStop).map(({ at, type }) => ({
     at,
     type,
     count:
       type === "contractsEnding" ? endingContracts(career, yearOf({ at }, timeZone)).length : 0,
   }));
-  return [{ at: careerStart, type: "careerStart", count: 0 }, ...past, ...future].sort(
-    (a, b) => a.at - b.at,
-  );
+  const start = { at: careerStart, type: "careerStart", count: 0 };
+  return [start, ...past, ...matches, ...future].sort((a, b) => a.at - b.at);
 }
 
 export type ClubListItem = ClubCard & {

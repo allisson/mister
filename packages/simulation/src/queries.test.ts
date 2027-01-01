@@ -1,5 +1,5 @@
 import { careerIdSchema, careerSchema, checkWorld, hiddenAttributes } from "@mister/core";
-import { demoDatabase, generateWorld } from "@mister/generator";
+import { demoCompetition, demoDatabase, generateWorld } from "@mister/generator";
 import { describe, expect, it } from "vitest";
 import { careerView, clubList, clubView, playerView, startCareer } from ".";
 
@@ -13,7 +13,10 @@ const choice = {
   seed: "k7m2",
 };
 const start = (change: object = {}) =>
-  startCareer({ ...choice, ...change }, { id, database, packs: [], world });
+  startCareer(
+    { ...choice, ...change },
+    { id, database, packs: [], competitions: [demoCompetition], world },
+  );
 
 describe("starting a career", () => {
   it("puts the manager in charge of the club, in a valid world", () => {

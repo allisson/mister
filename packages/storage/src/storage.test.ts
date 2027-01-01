@@ -9,8 +9,8 @@ import {
   instantSchema,
 } from "@mister/core";
 import { type Asset, digest, type Pack, readPack } from "@mister/data-packs";
-import { demoDatabase, generateWorld } from "@mister/generator";
-import { processCommand } from "@mister/simulation";
+import { demoCompetition, demoDatabase, generateWorld } from "@mister/generator";
+import { processCommand, withEditions } from "@mister/simulation";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testManifest, testPng, zipFile } from "../../data-packs/src/testing";
@@ -291,25 +291,31 @@ describe("recovery", () => {
 });
 
 describe("migration", () => {
-  // Version 1 had no queue or messages.
-  const old = ({ queue, messages, ...career }: Career) =>
-    JSON.stringify({ ...career, schemaVersion: 1 });
+  // Version 1 had no queue or messages, and version 2 no competitions or editions.
+  const old = ({ queue, messages, competitions, editions, ...career }: Career) =>
+    JSON.stringify({ ...career, schemaVersion: 1, engineVersion: 1 });
+  const second = ({ competitions, editions, ...career }: Career) =>
+    JSON.stringify({ ...career, schemaVersion: 2, engineVersion: 1 });
 
   it("promotes a migrated copy and keeps the original", async () => {
     const clock = instantSchema.parse(Date.parse("2027-01-01T09:00-03:00"));
     const careerId = await newCareer({ clock });
     const career = { ...createTestCareer(), id: careerId, clock };
+    const notice = { type: "leagueNotHeld", personIds: [], read: false };
     await database.contents.put({ id: careerId, json: old(career) });
     const session = await open(careerId);
     const at = (date: string) => Date.parse(`${date}T09:00-03:00`);
     const migrated = {
       ...career,
-      nextEntityNumber: 4,
+      nextEntityNumber: 5,
       queue: [
         { id: 1, at: at("2027-12-01"), type: "contractsEnding" },
         { id: 2, at: at("2027-12-31"), type: "contractsRenewed" },
         { id: 3, at: at("2028-01-01"), type: "newYear" },
       ],
+      // This world has no clubs.
+      messages: [{ id: 4, at: clock, ...notice }],
+      competitions: [demoCompetition],
     };
     expect(session.career).toEqual(migrated);
     expect(session.rollback).toBeUndefined();
@@ -317,6 +323,24 @@ describe("migration", () => {
     expect((await open(careerId)).career).toEqual(migrated);
     const original = (await storage.saves(careerId)).find(({ kind }) => kind === "outdated");
     expect((await database.contents.get(original?.id ?? ""))?.json).toBe(old(career));
+  });
+
+  it.each([
+    ["2027-03-12", 1],
+    ["2027-03-15", 0],
+  ])("a career on %s joins %i edition of its year", async (date, count) => {
+    const clock = instantSchema.parse(Date.parse(`${date}T09:00-03:00`));
+    const world = base.world;
+    const careerId = await newCareer({ clock, world });
+    const career = { ...createTestCareer(), id: careerId, clock, world };
+    await database.contents.put({ id: careerId, json: second(career) });
+    const session = await open(careerId);
+    expect(session.career).toMatchObject({ schemaVersion: 3, engineVersion: 2, messages: [] });
+    expect(session.career.editions).toHaveLength(count);
+    expect(session.career.queue.map(({ type }) => type)).toEqual(count ? ["matches"] : []);
+    expect(session.career.editions.every(({ matches }) => !matches[0]?.score)).toBe(true);
+    const original = (await storage.saves(careerId)).find(({ kind }) => kind === "outdated");
+    expect((await database.contents.get(original?.id ?? ""))?.json).toBe(second(career));
   });
 
   it("goes back to the original and exports it, migrating a copy again", async () => {
@@ -339,14 +363,17 @@ describe("migration", () => {
     const careerId = await newCareer();
     await database.contents.toCollection().modify({ json: old(createTestCareer()) });
     const before = await dump();
-    const broken = new MisterStorage(name, { current: 2, migrations: { 1: (career) => career } });
+    const broken = new MisterStorage(name, {
+      current: 3,
+      migrations: { 1: (career) => career, 2: (career) => career },
+    });
     expect(await reasonOf(broken.openCareer(careerId))).toBe("damaged");
     expect(await dump()).toBe(before);
   });
 
   it.each([
-    ["schemaVersion", 3],
-    ["engineVersion", 2],
+    ["schemaVersion", 4],
+    ["engineVersion", 3],
   ])("refuses a newer %s, without rollback", async (field, version) => {
     const careerId = await newCareer();
     const json = JSON.stringify({ ...createTestCareer(), id: careerId, [field]: version });
@@ -503,13 +530,22 @@ describe("archives", () => {
     [
       "a career from a newer version",
       "newerVersion",
-      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 3 })),
+      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 4 })),
       true,
     ],
     [
       "a broken reference",
       "invalidArchive",
       edit("career.json", (c: Career) => ({ ...c, world: { ...c.world, cities: {} } })),
+      true,
+    ],
+    [
+      "an edition with a club that does not exist",
+      "invalidArchive",
+      edit("career.json", (c: Career) => {
+        const { editions } = withEditions({ ...c, competitions: [demoCompetition] });
+        return { ...c, editions: editions.map((edition) => ({ ...edition, lots: ["NOWHERE"] })) };
+      }),
       true,
     ],
     [

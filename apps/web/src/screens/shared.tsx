@@ -83,27 +83,34 @@ export function PlayerFace({
   );
 }
 
-/** Two lines of text that open another screen. */
+/** A few lines of text that open another screen. */
 export function RowLink({
   to,
   icon,
+  above,
   title,
   detail,
+  end,
   onClick,
 }: {
   to: string;
   icon?: ReactNode;
+  above?: string;
   title: string;
   detail: string;
+  /** Before the arrow. */
+  end?: ReactNode;
   onClick?: () => void;
 }) {
   return (
     <Link to={to} onClick={onClick} className="flex min-h-11 items-center gap-3 py-2.5">
       {icon}
       <span className="min-w-0 flex-1">
+        {above && <span className="block text-sm text-muted">{above}</span>}
         <span className="block font-bold wrap-anywhere">{title}</span>
         <span className="block text-sm text-muted">{detail}</span>
       </span>
+      {end && <span className="shrink-0 text-xl">{end}</span>}
       <Icon name="next" className="size-4.5 text-muted" />
     </Link>
   );

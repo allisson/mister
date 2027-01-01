@@ -1,0 +1,428 @@
+import type { ClubCard } from "@mister/core";
+import type { ClubStanding, CompetitionView, LeagueSummary, MatchView } from "@mister/simulation";
+import {
+  buttonClass,
+  IconButton,
+  List,
+  Panel,
+  SelectField,
+  textOn,
+  useTranslation,
+} from "@mister/ui";
+import { Link, useParams, useSearchParams } from "react-router";
+import { matchDate, matchDay, number, shortName, timeOfDay } from "../format";
+import { useAnswer, useCareer } from "../game/GameProvider";
+import { ClubCrest, Loading, NotFound, RowLink, Screen, Section } from "./shared";
+
+/** How a match ended for the club of the manager. Undefined while it has no score. */
+export function useOutcome() {
+  const { club } = useCareer();
+  const { t } = useTranslation();
+  return ({ home, score }: MatchView) => {
+    if (!score) return undefined;
+    const difference = home.id === club?.id ? score.home - score.away : score.away - score.home;
+    return t(`match.${difference > 0 ? "win" : difference < 0 ? "loss" : "draw"}`);
+  };
+}
+
+/** The other club of a match of the manager. */
+export function useOpponent() {
+  const { club } = useCareer();
+  return ({ home, away }: MatchView) => {
+    const isHome = home.id === club?.id;
+    return { isHome, opponent: isHome ? away : home };
+  };
+}
+
+export const competitionPath = (id: string) => `/competicoes/${id}`;
+export const matchdayPath = ({ competitionId, season, matchday }: MatchView) =>
+  `${competitionPath(competitionId)}?temporada=${season}&rodada=${matchday}`;
+
+export function Score({ score }: { score: NonNullable<MatchView["score"]> }) {
+  return (
+    <span className="font-bold whitespace-nowrap tabular-nums">
+      {score.home} × {score.away}
+    </span>
+  );
+}
+
+function Side({ club, isHome }: { club: ClubCard; isHome: boolean }) {
+  const { club: own } = useCareer();
+  return (
+    <span
+      className={`flex min-w-0 flex-1 items-center gap-2 ${isHome ? "flex-row-reverse text-right" : ""}`}
+    >
+      <ClubCrest club={club} className="h-6.5" />
+      <span className={`min-w-0 wrap-anywhere ${club.id === own?.id ? "font-bold" : ""}`}>
+        {shortName(club.name)}
+      </span>
+    </span>
+  );
+}
+
+/** Both clubs with the score, or the kickoff, between them. */
+export function MatchLine({ match }: { match: MatchView }) {
+  const { timeZone } = useCareer();
+  return (
+    <span className="flex items-center gap-1.5 leading-tight">
+      <Side club={match.home} isHome />
+      <span className="w-14.5 shrink-0 text-center text-lg">
+        {match.score ? (
+          <Score score={match.score} />
+        ) : (
+          <span className="text-base font-semibold text-muted tabular-nums">
+            {timeOfDay(match.kickoff, timeZone)}
+          </span>
+        )}
+      </span>
+      <Side club={match.away} isHome={false} />
+    </span>
+  );
+}
+
+/** On Home: the position of the club, and its next and last matches. */
+export function League({ league }: { league: LeagueSummary }) {
+  const { t } = useTranslation();
+  const { timeZone } = useCareer();
+  const outcomeOf = useOutcome();
+  const opponentOf = useOpponent();
+  const { id, name, season, state, standing, next, last } = league;
+  const matches = [
+    { match: next, label: "league.next" },
+    { match: last, label: "league.last" },
+  ] as const;
+  return (
+    <Section
+      title={name}
+      action={
+        <Link to={competitionPath(id)} className={`-my-2 ${buttonClass("text", "sm")}`}>
+          {t("league.see")}
+        </Link>
+      }
+    >
+      {state === "held" && standing ? (
+        <List>
+          {standing.played > 0 && (
+            <li>
+              <RowLink
+                to={competitionPath(id)}
+                icon={
+                  <span className="min-w-9 text-2xl font-extrabold tabular-nums">
+                    {t("league.position", { position: standing.position })}
+                  </span>
+                }
+                title={t("league.standings")}
+                detail={pointsText(t, standing)}
+              />
+            </li>
+          )}
+          {matches.map(({ match, label }) => {
+            if (!match) return null;
+            const { isHome, opponent } = opponentOf(match);
+            const date = matchDate(match.kickoff, timeZone);
+            return (
+              <li key={label}>
+                <RowLink
+                  to={matchdayPath(match)}
+                  icon={<ClubCrest club={opponent} className="h-9" />}
+                  above={`${t(label)} · ${t("league.matchday", { matchday: match.matchday })}`}
+                  title={t(isHome ? "match.homeTo" : "match.awayTo", {
+                    club: shortName(opponent.name),
+                  })}
+                  detail={
+                    match.score
+                      ? `${outcomeOf(match)} · ${date}`
+                      : `${date}, ${timeOfDay(match.kickoff, timeZone)}`
+                  }
+                  end={match.score && <Score score={match.score} />}
+                />
+              </li>
+            );
+          })}
+        </List>
+      ) : (
+        <Panel className="px-4 py-3.5">
+          <p>
+            {state === "held"
+              ? t("league.otherClubs")
+              : t(`league.${state}`, { name, season, next: season + 1 })}
+          </p>
+        </Panel>
+      )}
+    </Section>
+  );
+}
+
+function pointsText(t: ReturnType<typeof useTranslation>["t"], { points, played }: ClubStanding) {
+  return t("league.pointsIn", {
+    points: t("league.points", { count: points }),
+    matches: t("league.matches", { count: played }),
+  });
+}
+
+/** Who won an edition, in the colors of the club. */
+export function ChampionBand({
+  club,
+  season,
+  points,
+}: {
+  club: ClubCard;
+  season: number;
+  points: number;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className="flex items-center gap-3.5 rounded-xl px-4 py-3.5"
+      style={{ background: club.primaryColor, color: textOn(club.primaryColor) }}
+    >
+      <ClubCrest club={club} className="h-12" />
+      <div className="min-w-0">
+        <p className="text-sm">{t("league.champion", { season })}</p>
+        <p className="text-lg leading-tight font-bold wrap-anywhere">{club.name}</p>
+        <p className="text-sm">{t("league.points", { count: points })}</p>
+      </div>
+    </div>
+  );
+}
+
+type Edition = NonNullable<CompetitionView["edition"]>;
+type Row = Edition["standings"][number];
+
+// What does not fit on a narrow phone leaves, so that the table never scrolls sideways.
+const columns: { key: ColumnKey; value: (row: Row) => number; className: string }[] = [
+  { key: "points", value: (row) => row.points, className: "w-7.5 sm:w-11 font-bold" },
+  { key: "played", value: (row) => row.played, className: "w-7 sm:w-11" },
+  { key: "wins", value: (row) => row.wins, className: "w-7 sm:w-11" },
+  { key: "draws", value: (row) => row.draws, className: "w-7 max-[374px]:hidden sm:w-11" },
+  { key: "losses", value: (row) => row.losses, className: "w-7 max-[374px]:hidden sm:w-11" },
+  { key: "goalsFor", value: (row) => row.goalsFor, className: "w-11 max-sm:hidden" },
+  { key: "goalsAgainst", value: (row) => row.goalsAgainst, className: "w-11 max-sm:hidden" },
+  {
+    key: "goalDifference",
+    value: (row) => row.goalsFor - row.goalsAgainst,
+    className: "w-9.5 sm:w-11",
+  },
+];
+type ColumnKey =
+  | "points"
+  | "played"
+  | "wins"
+  | "draws"
+  | "losses"
+  | "goalsFor"
+  | "goalsAgainst"
+  | "goalDifference";
+
+function Standings({ rows }: { rows: Row[] }) {
+  const { t } = useTranslation();
+  const { club: own } = useCareer();
+  const signed = (value: number) => (value > 0 ? `+${value}` : number(value).replace("-", "−"));
+  return (
+    <div className="overflow-hidden rounded-xl border border-soft bg-surface">
+      <table className="w-full table-fixed border-collapse">
+        <caption className="sr-only">{t("league.standings")}</caption>
+        <thead className="text-sm text-muted">
+          <tr className="h-10">
+            <th scope="col" className="pl-9 text-left font-semibold">
+              {t("league.club")}
+            </th>
+            {columns.map(({ key, className }) => (
+              <th
+                key={key}
+                scope="col"
+                className={`pr-1.5 text-right font-semibold ${className.replace("font-bold", "")}`}
+              >
+                <abbr title={t(`league.column.${key}`)} className="no-underline">
+                  {t(`league.columnShort.${key}`)}
+                </abbr>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => {
+            const isOwn = row.clubId === own?.id;
+            return (
+              <tr key={row.clubId} className={`border-t border-soft ${isOwn ? "bg-info" : ""}`}>
+                <th scope="row" className="pl-2 text-left font-normal">
+                  <span className="flex items-center gap-2">
+                    <span className="w-5 shrink-0 text-right text-sm font-semibold text-muted tabular-nums">
+                      {index + 1}
+                    </span>
+                    <ClubCrest club={row.club} className="h-6" />
+                    <Link
+                      to={`/clubes/${row.clubId}`}
+                      className={`flex min-h-11 min-w-0 items-center text-[0.9375rem] leading-tight sm:text-base ${isOwn ? "font-bold" : ""}`}
+                    >
+                      <span className="min-w-0 wrap-anywhere">{shortName(row.club.name)}</span>
+                    </Link>
+                  </span>
+                </th>
+                {columns.map(({ key, value, className }) => (
+                  <td key={key} className={`pr-1.5 text-right tabular-nums ${className}`}>
+                    {key === "goalDifference" ? signed(value(row)) : value(row)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Matchday({
+  competitionId,
+  season,
+  matchday,
+  matchdays,
+  onChange,
+}: {
+  competitionId: string;
+  season: number;
+  matchday: number;
+  matchdays: number;
+  onChange: (matchday: number) => void;
+}) {
+  const { t } = useTranslation();
+  const { club, timeZone } = useCareer();
+  const matches = useAnswer(
+    (game) => game.matchday(competitionId, season, matchday),
+    `${competitionId} ${season} ${matchday}`,
+  );
+  const days = Map.groupBy(matches ?? [], ({ kickoff }) => matchDay(kickoff, timeZone));
+  return (
+    <div className="flex flex-col gap-3.5">
+      <div className="flex gap-2">
+        <IconButton
+          icon="back"
+          label={t("league.previousMatchday")}
+          disabled={matchday <= 1}
+          onClick={() => onChange(matchday - 1)}
+        />
+        <SelectField
+          label={t("league.matchdayLabel")}
+          className="flex-1 text-center"
+          value={matchday}
+          onChange={({ target }) => onChange(Number(target.value))}
+        >
+          {Array.from({ length: matchdays }, (_, index) => index + 1).map((value) => (
+            <option key={value} value={value}>
+              {t("league.matchday", { matchday: value })}
+            </option>
+          ))}
+        </SelectField>
+        <IconButton
+          icon="next"
+          label={t("league.nextMatchday")}
+          disabled={matchday >= matchdays}
+          onClick={() => onChange(matchday + 1)}
+        />
+      </div>
+      {[...days].map(([day, matches]) => (
+        <section key={day} className="flex flex-col gap-1.5">
+          <h3 className="text-lg font-bold">{day}</h3>
+          <List>
+            {matches.map((match) => {
+              const isOwn = match.home.id === club?.id || match.away.id === club?.id;
+              return (
+                <li key={match.home.id} className={`-mx-4 px-2 py-3 ${isOwn ? "bg-info" : ""}`}>
+                  <MatchLine match={match} />
+                </li>
+              );
+            })}
+          </List>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** The season, the matchday and the part shown live in the address, so going back keeps them. */
+export function Competition() {
+  const { t } = useTranslation();
+  const { id = "" } = useParams();
+  const [params, setParams] = useSearchParams();
+  const chosen = Number(params.get("temporada")) || undefined;
+  const view = useAnswer((game) => game.competition(id, chosen), `${id} ${chosen}`);
+  if (view === undefined) return <Loading />;
+  if (!view) return <NotFound />;
+
+  const { name, seasons, edition } = view;
+  const back = { to: "/", label: t("nav.home") };
+  if (!edition) {
+    return (
+      <Screen title={name} back={back}>
+        <p className="text-muted">{t("league.noEdition")}</p>
+      </Screen>
+    );
+  }
+
+  const { season, standings, matchdays, champion } = edition;
+  const asked = Number(params.get("rodada"));
+  const isMatchday = params.has("rodada");
+  const matchday = asked >= 1 && asked <= matchdays ? asked : edition.matchday;
+  const address = (change: Record<string, string | number>) => ({
+    search: new URLSearchParams(
+      Object.entries({ temporada: season, ...change }).map(([key, value]) => [key, String(value)]),
+    ).toString(),
+  });
+  const tabs = [
+    { label: t("league.standings"), to: address({}), isCurrent: !isMatchday },
+    { label: t("league.matchdays"), to: address({ rodada: matchday }), isCurrent: isMatchday },
+  ];
+  const points = standings.find(({ clubId }) => clubId === champion?.id)?.points ?? 0;
+  return (
+    <Screen
+      title={name}
+      back={back}
+      heading={
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="min-w-0 text-2xl font-bold wrap-anywhere">{name}</h1>
+          <SelectField
+            label={t("league.season")}
+            value={season}
+            onChange={({ target }) => setParams({ temporada: target.value }, { replace: true })}
+          >
+            {seasons.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </SelectField>
+        </div>
+      }
+    >
+      {champion && <ChampionBand club={champion} season={season} points={points} />}
+      <nav aria-label={name} className="flex gap-1.5 xl:hidden">
+        {tabs.map(({ label, to, isCurrent }) => (
+          <Link
+            key={label}
+            to={to}
+            replace
+            aria-current={isCurrent ? "page" : undefined}
+            className={`flex min-h-11 flex-1 items-center justify-center rounded-lg border font-semibold ${isCurrent ? "border-accent bg-accent text-on-accent" : "border-line bg-surface"}`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <div className="gap-8 xl:flex xl:items-start">
+        <div className={`xl:block xl:w-140 xl:shrink-0 ${isMatchday ? "hidden" : ""}`}>
+          <h2 className="mb-2 hidden text-lg font-bold xl:block">{t("league.standings")}</h2>
+          <Standings rows={standings} />
+        </div>
+        <div className={`min-w-0 xl:block xl:flex-1 ${isMatchday ? "" : "hidden"}`}>
+          <h2 className="mb-2 hidden text-lg font-bold xl:block">{t("league.matchdays")}</h2>
+          <Matchday
+            competitionId={id}
+            season={season}
+            matchday={matchday}
+            matchdays={matchdays}
+            onChange={(rodada) => setParams(address({ rodada }).search, { replace: true })}
+          />
+        </div>
+      </div>
+    </Screen>
+  );
+}
