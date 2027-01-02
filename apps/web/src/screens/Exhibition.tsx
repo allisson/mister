@@ -1,0 +1,218 @@
+import type { Side } from "@mister/match-engine";
+import { Footage, Playback, type ViewingMode } from "@mister/match-viewer";
+import type { Reel } from "@mister/match-viewer/film";
+import type { Exhibition as Teams } from "@mister/simulation";
+import { Button, Panel, SelectField, useTranslation } from "@mister/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { shortName } from "../format";
+import { useAnswer, useCareer, useGame } from "../game/GameProvider";
+import { goalsOf, minuteText, playersOf } from "./match/commentary";
+import { MatchScreen, possessionAt } from "./match/MatchScreen";
+import { ModePicker, type ViewerSettings } from "./match/Options";
+import { PanelBody, PanelTabs, type Tab } from "./match/Panel";
+import { ClubCrest, Loading, Screen } from "./shared";
+
+const collator = new Intl.Collator("pt-BR");
+
+/** A match that leaves nothing behind. It only exists while this screen is open. */
+export function Exhibition() {
+  const { t } = useTranslation();
+  const { club: own } = useCareer();
+  const { game, attempt, stopAdvance, dismiss } = useGame();
+  const clubs = useAnswer((game) => game.clubs());
+  const [chosen, setChosen] = useState<string>();
+  const [venue, setVenue] = useState<Side>("home");
+  const [mode, setMode] = useState<ViewingMode>("extended");
+  const [settings, setSettings] = useState<ViewerSettings>({
+    hasNames: true,
+    hasReplays: true,
+    quality: "auto",
+  });
+  const [isPreparing, setPreparing] = useState(false);
+  const [match, setMatch] = useState<{ teams: Teams; playback: Playback; isOver: boolean }>();
+  const isOpen = useRef(true);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+  const end = useCallback(() => setMatch((match) => match && { ...match, isOver: true }), []);
+
+  const title = t("exhibition.title");
+  const back = { to: "/mais", label: t("nav.more") };
+  const opponents = (clubs ?? [])
+    .filter(({ id, playable }) => playable && id !== own?.id)
+    .sort((a, b) => collator.compare(a.name, b.name));
+  const opponentId = chosen ?? opponents[0]?.id;
+
+  async function start() {
+    if (!opponentId) return;
+    dismiss();
+    stopAdvance();
+    setPreparing(true);
+    const seed = crypto.randomUUID();
+    const filmed = await attempt(async () => {
+      const teams = await game.startExhibition({ opponentId, venue, seed });
+      const reels: Reel[] = [];
+      const events: Footage["events"][number][] = [];
+      // One minute at a time, so that the Worker can answer others in between.
+      while (isOpen.current) {
+        const film = await game.filmExhibition();
+        reels.push(...film.reels);
+        events.push(...film.events);
+        if (film.isFinished) break;
+      }
+      return isOpen.current ? { teams, footage: new Footage(events, reels) } : undefined;
+    });
+    setPreparing(false);
+    if (!filmed) return;
+    const playback = new Playback(filmed.footage, mode);
+    setMatch({ teams: filmed.teams, playback, isOver: playback.isOver });
+  }
+
+  if (match?.isOver) {
+    return (
+      <Result
+        teams={match.teams}
+        playback={match.playback}
+        onNew={() => setMatch(undefined)}
+        onGoals={() => {
+          const playback = new Playback(match.playback.footage, "goals");
+          setMatch({ ...match, playback, isOver: false });
+        }}
+      />
+    );
+  }
+  if (match) {
+    return (
+      <>
+        <title>{`${title} · ${t("app.name")}`}</title>
+        <MatchScreen
+          teams={match.teams}
+          playback={match.playback}
+          settings={settings}
+          onSettings={setSettings}
+          onEnd={end}
+          onLeave={() => setMatch(undefined)}
+        />
+      </>
+    );
+  }
+  return (
+    <Screen title={title} back={back}>
+      <p className="max-w-xl text-muted">{t("exhibition.about")}</p>
+      {!clubs && <Loading />}
+      {clubs && !opponentId && <p>{t("exhibition.noOpponent")}</p>}
+      {opponentId && (
+        <div className="flex max-w-xl flex-col gap-4.5">
+          <div className="flex flex-col gap-1.5">
+            <span className="font-semibold" aria-hidden="true">
+              {t("exhibition.opponent")}
+            </span>
+            <SelectField
+              label={t("exhibition.opponent")}
+              className="min-h-12"
+              value={opponentId}
+              onChange={({ target }) => setChosen(target.value)}
+            >
+              {opponents.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <fieldset>
+            <legend className="mb-1.5 font-semibold">{t("exhibition.venue")}</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(["home", "away"] as const).map((side) => (
+                <label
+                  key={side}
+                  className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface has-checked:border-accent has-checked:font-semibold"
+                >
+                  <input
+                    type="radio"
+                    name="venue"
+                    className="size-4 accent-accent"
+                    checked={venue === side}
+                    onChange={() => setVenue(side)}
+                  />
+                  {t(`exhibition.${side}`)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div>
+            <ModePicker mode={mode} onMode={setMode} />
+            <p className="pt-2 text-sm text-muted">{t("exhibition.changeLater")}</p>
+          </div>
+          <Button onClick={start} disabled={isPreparing}>
+            {t(isPreparing ? "exhibition.preparing" : "exhibition.start")}
+          </Button>
+        </div>
+      )}
+    </Screen>
+  );
+}
+
+function Result({
+  teams,
+  playback,
+  onNew,
+  onGoals,
+}: {
+  teams: Teams;
+  playback: Playback;
+  onNew: () => void;
+  onGoals: () => void;
+}) {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<Tab>("commentary");
+  const { events } = playback.footage;
+  const players = playersOf(teams);
+  const side = (side: Side) => {
+    const { club } = teams[side];
+    return (
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
+        <ClubCrest club={club} className="h-12" />
+        <b className="wrap-anywhere">{shortName(club.name)}</b>
+        <ul className="text-sm text-muted">
+          {goalsOf(events, side).map((goal) => (
+            <li key={goal.sequence}>
+              {players.get(goal.playerId)?.name} {minuteText(goal)}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  };
+  const [home, away] = [goalsOf(events, "home").length, goalsOf(events, "away").length];
+  return (
+    <Screen title={t("exhibition.over")} back={{ to: "/mais", label: t("nav.more") }}>
+      <div className="flex max-w-xl flex-col gap-4">
+        <Panel className="flex items-start gap-2 px-2 py-4 text-center">
+          {side("home")}
+          <p className="text-4xl font-bold whitespace-nowrap tabular-nums">
+            {home} – {away}
+          </p>
+          {side("away")}
+        </Panel>
+        <div className="flex gap-2.5 *:flex-1">
+          <Button onClick={onNew}>{t("exhibition.new")}</Button>
+          {home + away > 0 && (
+            <Button look="line" onClick={onGoals}>
+              {t("exhibition.watchGoals")}
+            </Button>
+          )}
+        </div>
+        <Panel className="overflow-hidden">
+          <div className="flex border-b border-soft">
+            <PanelTabs tab={tab} onTab={setTab} />
+          </div>
+          <PanelBody tab={tab} content={{ teams, events, possession: possessionAt(playback) }} />
+        </Panel>
+      </div>
+    </Screen>
+  );
+}

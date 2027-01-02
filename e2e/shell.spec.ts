@@ -9,6 +9,7 @@ const screens = [
   { path: "/mais", title: "Mais" },
   { path: "/carreiras", title: "Carreiras" },
   { path: "/carreiras/nova", title: "Nova carreira" },
+  { path: "/exibicao", title: "Partida de exibição" },
   { path: "/pacotes", title: "Pacotes de dados" },
   { path: "/configuracoes", title: "Configurações" },
   { path: "/nao-existe", title: "Página não encontrada" },

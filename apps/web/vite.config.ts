@@ -5,6 +5,8 @@ import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   worker: { format: "es" },
+  // The licenses of the libraries must go with them.
+  build: { license: { fileName: "licenses.md" } },
   plugins: [
     react(),
     tailwindcss(),

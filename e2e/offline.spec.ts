@@ -38,6 +38,11 @@ test("after setup, everything works without a network", async ({ page, context }
   await expect(
     reopened.getByRole("heading", { level: 1, name: "Goleiro do Pacote" }),
   ).toBeVisible();
+
+  await reopened.goto("/exibicao");
+  await reopened.getByRole("button", { name: "Começar partida" }).click();
+  await expect(reopened.getByText("Carregando o 3D…")).toBeHidden();
+  await expect(reopened.getByRole("button", { name: "Pausar" })).toBeVisible();
 });
 
 test("a new version waits for the user or for the game to close", async ({

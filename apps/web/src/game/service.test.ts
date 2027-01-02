@@ -262,3 +262,30 @@ describe("packs", () => {
     expect(badge && (await game.image(badge))?.type).toBe("image/png");
   });
 });
+
+describe("an exhibition match", () => {
+  it("is played to the end and leaves the career as it was", async () => {
+    const id = await game.createCareer(choice);
+    await game.openCareer(id);
+    const before = await (await game.exportCareer(id)).bytes();
+    const asked = { opponentId: "BRA-CLUB-0002", venue: "away", seed: "exhibition" } as const;
+    const teams = await game.startExhibition(asked);
+    expect([teams.home.club.id, teams.away.club.id]).toEqual(["BRA-CLUB-0002", choice.clubId]);
+    const numbers = [...teams.home.lineup, ...teams.home.bench].map(({ number }) => number);
+    expect(numbers).toEqual(numbers.map((_, index) => index + 1));
+
+    const play = async () => {
+      const films = [await game.filmExhibition()];
+      while (!films.at(-1)?.isFinished) films.push(await game.filmExhibition());
+      return films.flatMap(({ events }) => events);
+    };
+    const events = await play();
+    expect(events.at(-1)).toMatchObject({ type: "finished" });
+    await game.startExhibition(asked);
+    expect(await play()).toEqual(events);
+
+    expect(await reasonOf(game.filmExhibition())).toBe("notFound");
+    expect((await game.currentCareer()).revision).toBe(0);
+    expect(await (await game.exportCareer(id)).bytes()).toHaveLength(before.length);
+  });
+});

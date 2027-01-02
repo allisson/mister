@@ -140,6 +140,26 @@ _Avoid_: Reserves (a team of the club)
 One fact of a match, with its moment, its players and its place on the pitch. The score follows from them.
 _Avoid_: Play, incident
 
+**Exhibition Match** (pt-BR: Partida de exibição):
+A match that the manager watches outside the calendar, against any club. It changes nothing in the career and is not kept.
+_Avoid_: Friendly (a match of the calendar without a competition), demo, test match
+
+**Viewing Mode** (pt-BR: Modo de exibição):
+How much of a match the manager sees: the full match, extended highlights, key highlights, goals, commentary or the instant result. It never changes what happens.
+_Avoid_: Simulation mode, speed
+
+**Highlight** (pt-BR: Melhor momento):
+A stretch of a match around one or more match events, with what led to them.
+_Avoid_: Clip, match event
+
+**Replay** (pt-BR: Replay):
+A stretch of a match shown again. The match waits while it runs.
+_Avoid_: Highlight, rewind
+
+**Commentary** (pt-BR: Narração):
+The match events told in words, in order.
+_Avoid_: Log, feed
+
 **Stoppage** (pt-BR: Paralisação):
 A period of a match in which the ball is out of play.
 _Avoid_: Stop (of the calendar), pause
