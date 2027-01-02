@@ -105,10 +105,10 @@ const formations: Record<string, Partial<Record<Position, number>>> = {
 };
 
 describe("generateWorld", () => {
-  it("has 20 clubs, each with its own stadium and one senior team", () => {
-    expect(clubs).toHaveLength(20);
-    expect(new Set(clubs.map((club) => club.name)).size).toBe(20);
-    expect(new Set(clubs.map((club) => club.stadiumId)).size).toBe(20);
+  it("has 196 clubs, each with its own stadium and one senior team", () => {
+    expect(clubs).toHaveLength(196);
+    expect(new Set(clubs.map((club) => club.name)).size).toBe(196);
+    expect(new Set(clubs.map((club) => club.stadiumId)).size).toBe(196);
     expect(teams.map((team) => [team.clubId, team.category])).toEqual(
       clubs.map((club) => [club.id, "senior"]),
     );
@@ -134,8 +134,8 @@ describe("generateWorld", () => {
   });
 
   it("gives every player a name of their own and a contract with the club", () => {
-    expect(players).toHaveLength(520);
-    expect(new Set(Object.values(world.people).map((person) => person.name)).size).toBe(520);
+    expect(players).toHaveLength(5096);
+    expect(new Set(Object.values(world.people).map((person) => person.name)).size).toBe(5096);
     const contracts = Object.values(world.contracts).map((c) => `${c.personId} ${c.clubId}`);
     const expected = teams.flatMap((team) => team.squad.map((id) => `${id} ${team.clubId}`));
     expect(contracts.sort()).toEqual(expected.sort());
@@ -145,7 +145,7 @@ describe("generateWorld", () => {
     const ages = players.map(age);
     expect(Math.min(...ages)).toBeGreaterThanOrEqual(17);
     expect(Math.max(...ages)).toBeLessThanOrEqual(38);
-    expect(ages.filter((value) => value >= 22 && value <= 30).length).toBeGreaterThan(260);
+    expect(ages.filter((value) => value >= 22 && value <= 30).length).toBeGreaterThan(2548);
   });
 
   it("keeps potential at or above ability, with more room for the young", () => {
@@ -163,7 +163,9 @@ describe("generateWorld", () => {
   });
 
   it("makes clubs with a higher reputation stronger, by about 3 points from top to bottom", () => {
-    const levels = [...clubs]
+    // The first division, which has the 20 strongest or nearly so.
+    const levels = clubs
+      .slice(0, 20)
       .sort((a, b) => b.reputation - a.reputation)
       .map((club) => {
         const team = teams.find(({ clubId }) => clubId === club.id) as Team;
@@ -180,6 +182,15 @@ describe("generateWorld", () => {
     expect(medium).toBeGreaterThan(weak + 50);
     expect(favorites - weak).toBeGreaterThan(250);
     expect(favorites - weak).toBeLessThan(350);
+  });
+
+  it("makes each division weaker than the one above it", () => {
+    const level = (from: number, to: number) =>
+      average(teams.slice(from, to).map((team) => average(squadOf(team).map(ability))));
+    const levels = [level(0, 20), level(20, 40), level(40, 64), level(64, 160), level(160, 196)];
+    for (const [index, value] of levels.slice(1).entries()) {
+      expect(value).toBeLessThan((levels[index] as number) - 30);
+    }
   });
 
   it("gives outfield players little goalkeeping skill", () => {
@@ -223,8 +234,8 @@ describe("reproduction", () => {
   it("still gives the world of the published version", () => {
     const fingerprint = createRandomState(JSON.stringify(world), "fingerprint");
     expect([demoDatabase.version, fingerprint]).toEqual([
-      "1.0.0",
-      [1027702408, 567898394, 1251214977, 1803998728],
+      "1.1.0",
+      [1556422275, 2270913948, 1718947743, 2441265673],
     ]);
   });
 });

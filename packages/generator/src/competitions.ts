@@ -1,8 +1,10 @@
 import { type Competition, competitionSchema } from "@mister/core";
-import { clubs } from "./clubs";
 import { id } from "./world";
 
-/** The league of the demo database, with fictional dates. docs/spec.md explains each rule. */
+/**
+ * The only league of the careers from before the national divisions, which go on with it. It has
+ * fictional dates and the first 20 clubs.
+ */
 export const demoCompetition: Competition = competitionSchema.parse({
   id: "DEMO-LIGA",
   name: "Liga Nacional",
@@ -17,8 +19,13 @@ export const demoCompetition: Competition = competitionSchema.parse({
         {
           id: "liga",
           type: "roundRobin",
-          clubs: clubs.length,
-          berths: [{ from: "list", clubIds: clubs.map((_, index) => id("CLUB", index + 1)) }],
+          clubs: 20,
+          berths: [
+            {
+              from: "list",
+              clubIds: Array.from({ length: 20 }, (_, index) => id("CLUB", index + 1)),
+            },
+          ],
           legs: 2,
           points: { win: 3, draw: 1, loss: 0 },
           tieBreakers: ["wins", "goalDifference", "goalsScored", "headToHead", "drawLots"],

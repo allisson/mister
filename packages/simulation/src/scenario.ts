@@ -76,7 +76,7 @@ const emptyWorld: World = {
 
 export function createTestCareer(seed = "seed"): Career {
   return careerSchema.parse({
-    schemaVersion: 5,
+    schemaVersion: 6,
     engineVersion: 3,
     id: "00000000-0000-4000-8000-000000000001",
     seed,

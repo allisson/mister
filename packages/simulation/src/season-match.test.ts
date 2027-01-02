@@ -286,7 +286,7 @@ it("follows the other matches of the same time, minute by minute", () => {
   expect(round.matches.length + round.others).toBe(10);
   const table = provisionalTable(round, final);
   expect(table.reduce((sum, { played }) => sum + played, 0)).toBe(
-    2 * (round.results.length + final.length),
+    2 * ((round.table?.results.length ?? 0) + final.length),
   );
   const goals = [
     { side: "home", period: "firstHalf", minute: 47, name: "A" },

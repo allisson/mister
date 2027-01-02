@@ -1,7 +1,7 @@
 import { careerIdSchema, careerSchema, checkWorld, hiddenAttributes } from "@mister/core";
-import { demoCompetition, demoDatabase, generateWorld } from "@mister/generator";
+import { demoCompetition, demoDatabase, generateWorld, pyramid } from "@mister/generator";
 import { describe, expect, it } from "vitest";
-import { careerView, clubList, clubView, playerView, startCareer } from ".";
+import { careerView, clubList, clubView, firstDivisions, playerView, startCareer } from ".";
 
 const world = generateWorld(demoDatabase.seed);
 const id = careerIdSchema.parse("00000000-0000-4000-8000-000000000001");
@@ -45,14 +45,23 @@ describe("starting a career", () => {
 describe("queries", () => {
   const career = start();
   it("lists every club and its squad", () => {
-    const clubs = clubList(world);
-    expect(clubs).toHaveLength(20);
+    const { clubs, divisions } = clubList(world, firstDivisions(pyramid));
+    expect(clubs).toHaveLength(196);
     expect(clubs.every(({ playable }) => playable)).toBe(true);
+    const sizes = divisions.map(
+      ({ id, name }) => `${name} ${clubs.filter(({ divisionId }) => divisionId === id).length}`,
+    );
+    expect(sizes).toEqual(["Série A 20", "Série B 20", "Série C 24", "Série D 96", "Regional 36"]);
+    const ofParaiba = clubs.filter(({ region }) => region.name === "Paraíba");
+    expect(ofParaiba.filter(({ city }) => city === "Campina Grande")).toHaveLength(2);
+    expect(ofParaiba.filter(({ city }) => city === "João Pessoa")).toHaveLength(2);
+    expect(new Set(clubs.map(({ region }) => region.name)).size).toBe(27);
     for (const club of clubs) expect(clubView(career, club.id)?.squad).toHaveLength(26);
   });
 
   it("shows ratings from 1 to 20 and nothing hidden", () => {
-    for (const playerId of Object.keys(world.players)) {
+    // One in ten, because each view looks for the player among all of them.
+    for (const playerId of Object.keys(world.players).filter((_, index) => index % 10 === 0)) {
       const player = playerView(career, playerId);
       const values = player?.attributes.flatMap(({ values }) => values.map(([, value]) => value));
       expect(values?.every((value) => value >= 1 && value <= 20)).toBe(true);

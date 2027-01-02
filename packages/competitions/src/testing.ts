@@ -2,8 +2,8 @@ import {
   type EntityId,
   entityIdSchemas,
   type Regulation,
+  type RoundRobinStage,
   regulationSchema,
-  type Stage,
 } from "@mister/core";
 
 /** CLUB-01, CLUB-02 and so on. */
@@ -14,7 +14,7 @@ export function testClubs(count: number): EntityId<"club">[] {
 }
 
 /** The demo league of docs/spec.md, with as many clubs as the test needs. */
-export function testStage(count = 20, changes: Partial<Stage> = {}): Stage {
+export function testStage(count = 20, changes: Partial<RoundRobinStage> = {}): RoundRobinStage {
   return {
     id: "liga",
     type: "roundRobin",

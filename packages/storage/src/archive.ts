@@ -145,17 +145,27 @@ export async function readArchive(
   return { initial, career, commands, assets: [...assets.values()] };
 }
 
-/** Whether the editions only name clubs of the world, and every rule has a known time zone. */
+/** Whether the editions only name clubs of the world and their own stages, in known time zones. */
 function hasValidRules({ world, competitions, editions }: Career): boolean {
   const regulations = [...competitions, ...editions].flatMap((holder) =>
     "regulation" in holder ? [holder.regulation] : holder.regulations,
   );
-  const clubIds = editions.flatMap(({ lots, matches, final }) => [
+  const clubIds = editions.flatMap(({ lots, stages, matches, final }) => [
     ...lots,
+    ...stages.flatMap(({ groups, order }) => [...groups, ...(order ?? [])].flat()),
     ...matches.flatMap(({ homeId, awayId }) => [homeId, awayId]),
-    ...(final ? [final.championId, ...final.standings.map(({ clubId }) => clubId)] : []),
+    ...(final?.championId ? [final.championId] : []),
   ]);
+  const hasKnownStages = editions.every(({ regulation, stages, matches }) => {
+    const known = new Set(regulation.stages.map(({ id }) => id));
+    const started = new Set(stages.map(({ id }) => id));
+    return (
+      stages.every(({ id }) => known.has(id)) &&
+      matches.every(({ stageId }) => started.has(stageId))
+    );
+  });
   return (
+    hasKnownStages &&
     regulations.every(({ timeZone }) => isKnownTimeZone(timeZone)) &&
     clubIds.every((id) => Object.hasOwn(world.clubs, id))
   );

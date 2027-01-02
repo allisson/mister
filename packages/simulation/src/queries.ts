@@ -5,6 +5,7 @@ import {
   type CareerTitle,
   type Club,
   type ClubCard,
+  type Competition,
   type Contract,
   careerTitle,
   clubCard,
@@ -16,15 +17,18 @@ import {
   type Person,
   type Player,
   type Position,
+  type Region,
+  type Score,
   type SeasonPlayer,
+  type Stage,
   type StandingsRow,
   type World,
 } from "@mister/core";
-import { stageOf, standingsOf } from "./editions";
 import { endingContracts, gameEvents, yearOf } from "./events";
 import { careerStart } from "./new-career";
 import { familiarity } from "./plan";
 import { managerClubId, nextManagerMatch, pendingMatch, suspendedIn } from "./season-match";
+import { groupIndex, groupStandings, lastStageOf, rulesOf } from "./stages";
 import { seniorTeam } from "./teams";
 
 // What the interface may see. Ability, potential and hidden attributes never leave here, and
@@ -61,11 +65,21 @@ export interface MatchView {
   competitionId: string;
   season: number;
   matchday: number;
+  /** Where the match is in the competition. */
+  stage: {
+    id: string;
+    type: Stage["type"];
+    isFirst: boolean;
+    /** Counted from the start of the stage, so in a tie it is the leg. */
+    matchday: number;
+  };
   kickoff: Instant;
   home: ClubCard;
   away: ClubCard;
   /** Null until the match ends. */
-  score: { home: number; away: number } | null;
+  score: Score | null;
+  /** Only when it went to kicks. */
+  shootout: Score | null;
   /** Only the matches of the manager have one, and not in the oldest seasons. */
   hasReport: boolean;
 }
@@ -73,32 +87,72 @@ export interface MatchView {
 /** How the club of the manager is doing. */
 export type ClubStanding = { position: number } & Pick<StandingsRow, "points" | "played">;
 
+/** How far a club got in an edition. */
+export interface ClubRun {
+  /** The last stage that it got to. */
+  stageId: string;
+  stageType: Stage["type"];
+  /** The group of its last table, when there are several. */
+  group: GroupName | null;
+  /** In that table. */
+  standing: ClubStanding | null;
+  /** "over" is for a club without another match that stays in the division. */
+  status: "open" | "promoted" | "relegated" | "over";
+  /** The division where it plays next. */
+  to: string | null;
+}
+/** A letter from 0, and a name when the regulation has one. */
+export interface GroupName {
+  index: number;
+  name: string | null;
+}
+
 /** The competition of the open season, as Home shows it. */
 export interface LeagueSummary {
   id: string;
   name: string;
+  /** For places without room for the name. */
+  shortName: string;
   season: number;
   /** Without an edition: it could not be held, or the career arrived after its first match. */
   state: "held" | "notHeld" | "nextSeason";
   /** Null when the club is not in it, like the matches. */
   standing: ClubStanding | null;
+  run: ClubRun | null;
   next: MatchView | null;
   last: MatchView | null;
+}
+
+/** A stage of an edition, started or not. */
+export interface StageSummary {
+  id: string;
+  type: Stage["type"];
+  isStarted: boolean;
+  /** Empty when everybody is in the same table. */
+  groups: GroupName[];
+  /** Where the club of the manager is. */
+  ownGroup: number | null;
+  /** The first and the last matchday, as the matches count them. Null before it starts. */
+  matchdays: { first: number; last: number } | null;
+  /** The last matchday with a score, or the first. */
+  matchday: number;
 }
 
 export interface CompetitionView {
   id: string;
   name: string;
+  shortName: string;
   /** Seasons with an edition, newest first. */
   seasons: number[];
   /** Null before the first edition. */
   edition: {
     season: number;
-    standings: (StandingsRow & { club: ClubCard })[];
-    matchdays: number;
-    /** The last one with a score, or the first. */
-    matchday: number;
+    stages: StageSummary[];
+    /** The stage that matters now: the last one with the club of the manager, or the last of all. */
+    stageId: string;
     champion: ClubCard | null;
+    /** Null when a final decided it. */
+    championPoints: number | null;
   } | null;
 }
 
@@ -107,12 +161,14 @@ export interface EditionResult {
   id: string;
   name: string;
   season: number;
-  champion: ClubCard;
-  championPoints: number;
+  champion: ClubCard | null;
+  /** Null when a final decided it. */
+  championPoints: number | null;
   clubs: number;
   /** Month and day from which the next edition may start, such as 03-08. */
   nextFrom: string;
   standing: ClubStanding | null;
+  run: ClubRun | null;
 }
 
 type MessageHeader = Omit<Message, "personIds" | "editionId"> & { result: EditionResult | null };
@@ -178,15 +234,23 @@ export const cardOf = (world: World, id: Club["id"]) => clubCard(world, world.cl
 
 export function matchView(world: World, edition: Edition, match: EditionMatch): MatchView {
   const { competitionId, season } = edition;
-  const { matchday, kickoff, homeId, awayId, score, report } = match;
+  const { matchday, kickoff, homeId, awayId, score, shootout, report, stageId } = match;
+  const index = edition.stages.findIndex(({ id }) => id === stageId);
   return {
     competitionId,
     season,
     matchday,
+    stage: {
+      id: stageId,
+      type: rulesOf(edition, stageId).type,
+      isFirst: index === 0,
+      matchday: matchday - (edition.stages[index]?.firstMatchday ?? 1) + 1,
+    },
     kickoff,
     home: cardOf(world, homeId),
     away: cardOf(world, awayId),
     score: score ?? null,
+    shootout: shootout ?? null,
     hasReport: report !== undefined,
   };
 }
@@ -207,32 +271,123 @@ export function clubStanding(standings: StandingsRow[], clubId: string | null | 
   return row ? { position: index + 1, points: row.points, played: row.played } : null;
 }
 
+export const editionOf = ({ editions }: Career, competitionId: string, season: number) =>
+  editions.find((edition) => edition.competitionId === competitionId && edition.season === season);
+
+/** As short as it gets. */
+export function competitionName({ competitions }: Pick<Career, "competitions">, id?: string) {
+  const found = competitions.find((competition) => competition.id === id);
+  return found?.shortName ?? found?.name ?? "";
+}
+
+/** The groups of a stage by name. Empty when there is only one. */
+export function groupNames(stage: Stage, count: number): GroupName[] {
+  if (stage.type === "knockout" || count < 2) return [];
+  const names = stage.groups?.by === "region" ? stage.groups.names : undefined;
+  return Array.from({ length: count }, (_, index) => ({ index, name: names?.[index] ?? null }));
+}
+
+/** Null when the club is not in the edition. */
+export function clubRun(
+  career: Pick<Career, "competitions">,
+  edition: Edition,
+  clubId: string | undefined,
+): ClubRun | null {
+  const last = lastStageOf(edition, clubId);
+  if (!last) return null;
+  const isTable = ({ id }: { id: string }) => rulesOf(edition, id).type === "roundRobin";
+  const table = edition.stages.findLast(
+    (stage) => isTable(stage) && groupIndex(stage, clubId) >= 0,
+  );
+  const index = table ? groupIndex(table, clubId) : -1;
+  const output = edition.regulation.outputs.find(
+    ({ stageId, first, last, award }) =>
+      award !== "champion" &&
+      edition.stages
+        .find(({ id }) => id === stageId)
+        ?.order?.some((group) => group.slice(first - 1, last).some((id) => id === clubId)),
+  );
+  return {
+    stageId: last.id,
+    stageType: rulesOf(edition, last.id).type,
+    group: table
+      ? (groupNames(rulesOf(edition, table.id), table.groups.length)[index] ?? null)
+      : null,
+    standing: table ? clubStanding(groupStandings(edition, table, index), clubId) : null,
+    status:
+      output?.award === "promotion"
+        ? "promoted"
+        : output
+          ? "relegated"
+          : last.order
+            ? "over"
+            : "open",
+    to: output ? competitionName(career, output.to) : null,
+  };
+}
+
+/** The division of the manager in a season: the one that was held with the club, or the first. */
+function ownCompetition(career: Career, season: number) {
+  const clubId = managerClubId(career);
+  const own = career.editions.find(
+    (edition) => edition.season === season && clubId && edition.lots.includes(clubId),
+  );
+  return career.competitions.find(({ id }) => id === own?.competitionId) ?? career.competitions[0];
+}
+
 export function leagueSummary(career: Career): LeagueSummary | null {
-  const [competition] = career.competitions;
-  if (!competition) return null;
-  const { id, name } = competition;
   const { timeZone } = careerTitle(career);
   const year = yearOf({ at: career.clock }, timeZone);
   const season = Number(year);
-  const edition = career.editions.find(
-    (edition) => edition.competitionId === id && edition.season === season,
-  );
+  const competition = ownCompetition(career, season);
+  if (!competition) return null;
+  const { id, name, shortName = name } = competition;
+  const edition = editionOf(career, id, season);
   if (!edition) {
     const isNotHeld = career.messages.some(
       (message) => message.type === "leagueNotHeld" && yearOf(message, timeZone) === year,
     );
     const state = isNotHeld ? "notHeld" : "nextSeason";
-    return { id, name, season, state, standing: null, next: null, last: null };
+    return {
+      id,
+      name,
+      shortName,
+      season,
+      state,
+      standing: null,
+      run: null,
+      next: null,
+      last: null,
+    };
   }
   const matches = managerMatches({ ...career, editions: [edition] });
+  const run = clubRun(career, edition, managerClubId(career));
   return {
     id,
     name,
+    shortName,
     season,
     state: "held",
-    standing: clubStanding(standingsOf(edition), managerClubId(career)),
+    standing: run?.standing ?? null,
+    run,
     next: matches.find(({ score }) => !score) ?? null,
     last: matches.findLast(({ score }) => score) ?? null,
+  };
+}
+
+/** The champion, with its points when they are what decided it. */
+export function championOf(
+  { world }: Pick<Career, "world">,
+  edition: Edition,
+): { champion: ClubCard; points: number | null } | null {
+  const { final, regulation, stages } = edition;
+  if (!final?.championId) return null;
+  const output = regulation.outputs.find(({ award }) => award === "champion");
+  const stage = stages.find(({ id }) => id === output?.stageId);
+  const rows = stage ? groupStandings(edition, stage, 0) : [];
+  return {
+    champion: cardOf(world, final.championId),
+    points: rows.find(({ clubId }) => clubId === final.championId)?.points ?? null,
   };
 }
 
@@ -244,62 +399,81 @@ export function competitionView(
 ): CompetitionView | null {
   const competition = career.competitions.find(({ id }) => id === competitionId);
   if (!competition) return null;
-  const { id, name } = competition;
+  const { id, name, shortName = name } = competition;
   const editions = career.editions.filter((edition) => edition.competitionId === id).reverse();
   const seasons = editions.map(({ season }) => season);
   const edition = editions.find((edition) => edition.season === season) ?? editions[0];
-  if (!edition) return { id, name, seasons, edition: null };
-  const standings = standingsOf(edition).map((row) => ({
-    ...row,
-    club: clubCard(career.world, career.world.clubs[row.clubId] as Club),
-  }));
-  const matchdays = edition.matches.map(({ matchday }) => matchday);
-  const played = edition.matches.flatMap(({ matchday, score }) => (score ? [matchday] : []));
-  const champion = standings.find(({ clubId }) => clubId === edition.final?.championId);
+  if (!edition) return { id, name, shortName, seasons, edition: null };
+  const clubId = managerClubId(career);
+  const stages = edition.regulation.stages.map((rules): StageSummary => {
+    const stage = edition.stages.find(({ id }) => id === rules.id);
+    const matches = edition.matches.filter(({ stageId }) => stageId === rules.id);
+    const days = matches.map(({ matchday }) => matchday);
+    const played = matches.flatMap(({ matchday, score }) => (score ? [matchday] : []));
+    const own = stage ? groupIndex(stage, clubId) : -1;
+    const first = stage?.firstMatchday ?? 1;
+    return {
+      id: rules.id,
+      type: rules.type,
+      isStarted: stage !== undefined,
+      groups: groupNames(rules, stage?.groups.length ?? 0),
+      ownGroup: own < 0 ? null : own,
+      matchdays: stage ? { first, last: Math.max(...days) } : null,
+      matchday: Math.max(first, ...played),
+    };
+  });
+  const last = lastStageOf(edition, clubId) ?? edition.stages.at(-1);
+  const won = championOf(career, edition);
   return {
     id,
     name,
+    shortName,
     seasons,
     edition: {
       season: edition.season,
-      standings,
-      matchdays: Math.max(...matchdays),
-      matchday: Math.max(1, ...played),
-      champion: champion?.club ?? null,
+      stages,
+      stageId: last?.id ?? "",
+      champion: won?.champion ?? null,
+      championPoints: won?.points ?? null,
     },
   };
 }
 
-/** The matches of one matchday, in order of kickoff. */
+/** The matches of one matchday, in order of kickoff. With a group, only the ones in it. */
 export function matchdayView(
-  { editions, world }: Career,
+  career: Career,
   competitionId: string,
   season: number,
   matchday: number,
+  group?: number,
 ): MatchView[] {
-  const edition = editions.find(
-    (edition) => edition.competitionId === competitionId && edition.season === season,
-  );
+  const edition = editionOf(career, competitionId, season);
   if (!edition) return [];
+  const isAsked = ({ stageId, homeId }: EditionMatch) => {
+    const stage = edition.stages.find(({ id }) => id === stageId);
+    return group === undefined || (stage && groupIndex(stage, homeId) === group);
+  };
   return edition.matches
-    .filter((match) => match.matchday === matchday)
-    .map((match) => matchView(world, edition, match));
+    .filter((match) => match.matchday === matchday && isAsked(match))
+    .map((match) => matchView(career.world, edition, match));
 }
 
 function editionResult(career: Career, editionId: Message["editionId"]): EditionResult | null {
   const edition = career.editions.find(({ id }) => id === editionId);
   const competition = career.competitions.find(({ id }) => id === edition?.competitionId);
   if (!edition?.final || !competition) return null;
-  const { championId, standings } = edition.final;
+  const won = championOf(career, edition);
+  const run = clubRun(career, edition, managerClubId(career));
   return {
     id: competition.id,
     name: competition.name,
     season: edition.season,
-    champion: clubCard(career.world, career.world.clubs[championId] as Club),
-    championPoints: standings.find(({ clubId }) => clubId === championId)?.points ?? 0,
-    clubs: standings.length,
-    nextFrom: stageOf(edition.regulation).calendar.from,
-    standing: clubStanding(standings, managerClubId(career)),
+    champion: won?.champion ?? null,
+    championPoints: won?.points ?? null,
+    clubs: edition.lots.length,
+    nextFrom: edition.regulation.stages[0]?.calendar.from ?? "",
+    standing: run?.standing ?? null,
+    run,
   };
 }
 
@@ -352,15 +526,54 @@ export type ClubListItem = ClubCard & {
   capacity: number;
   /** Whether a career can start here. */
   playable: boolean;
+  region: { id: string; name: string };
+  /** The ID of the competition that it plays this season. Null when it is in none. */
+  divisionId: string | null;
 };
+/** A division and who is in it. */
+export type Division = { id: string; name: string; clubIds: readonly string[] };
+export type DivisionName = Pick<Division, "id" | "name">;
+export interface ClubList {
+  /** From the first to the last. */
+  divisions: DivisionName[];
+  /** In no particular order. */
+  clubs: ClubListItem[];
+}
 
-/** Every club, in no particular order. */
-export function clubList(world: World): ClubListItem[] {
-  return Object.values(world.clubs).map((club) => ({
-    ...clubCard(world, club),
-    capacity: world.stadiums[club.stadiumId]?.capacity ?? 0,
-    playable: seniorTeam(world, club.id) !== undefined,
+/** The divisions as they start, for a career that does not exist yet. */
+export const firstDivisions = (competitions: readonly Competition[]): Division[] =>
+  competitions.map(({ id, name, shortName, regulations }) => ({
+    id,
+    name: shortName ?? name,
+    clubIds: (regulations[0]?.stages[0]?.berths ?? []).flatMap((berth) =>
+      berth.from === "list" ? berth.clubIds : [],
+    ),
   }));
+
+/** The divisions of the newest season. */
+export const openDivisions = ({ competitions, editions }: Career): Division[] =>
+  competitions.flatMap(({ id, name, shortName = name }) => {
+    const edition = editions.findLast(({ competitionId }) => competitionId === id);
+    return edition ? [{ id, name: shortName, clubIds: edition.lots }] : [];
+  });
+
+export function clubList(world: World, divisions: readonly Division[]): ClubList {
+  const divisionOf = new Map(
+    divisions.flatMap(({ id, clubIds }) => clubIds.map((clubId) => [clubId, id] as const)),
+  );
+  return {
+    divisions: divisions.map(({ id, name }) => ({ id, name })),
+    clubs: Object.values(world.clubs).map((club) => {
+      const region = world.regions[world.cities[club.cityId]?.regionId as Region["id"]];
+      return {
+        ...clubCard(world, club),
+        capacity: world.stadiums[club.stadiumId]?.capacity ?? 0,
+        playable: seniorTeam(world, club.id) !== undefined,
+        region: { id: region?.id ?? "", name: region?.name ?? "" },
+        divisionId: divisionOf.get(club.id) ?? null,
+      };
+    }),
+  };
 }
 
 /** Who misses the next match of the manager's league. */

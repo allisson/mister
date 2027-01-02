@@ -205,7 +205,7 @@ describe("a year without competitions", () => {
       true,
     ]);
     const ends = Object.values(career.world.contracts).map(({ end }) => end);
-    expect(ends).toHaveLength(520);
+    expect(ends).toHaveLength(5096);
     expect(ends.every((end) => end >= "2029-12-31")).toBe(true);
     expect(career.queue).toHaveLength(3);
   });

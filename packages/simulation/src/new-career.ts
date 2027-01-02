@@ -50,7 +50,7 @@ export function startCareer(
   const managerId = careerEntityId("person", 1);
   const person = { id: managerId, name: manager, birthDate, nationalities: [region.countryId] };
   const career: Career = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     engineVersion,
     id,
     seed,

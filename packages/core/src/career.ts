@@ -16,7 +16,7 @@ export const engineVersion = 3;
 
 /** Plain data only, so a career can be cloned, stored and compared as JSON. */
 export const careerSchema = z.strictObject({
-  schemaVersion: z.literal(5),
+  schemaVersion: z.literal(6),
   engineVersion: z.int().positive(),
   id: careerIdSchema,
   // Normalized so that the same accented text gives the same world on every keyboard.

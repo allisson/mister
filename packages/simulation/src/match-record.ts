@@ -27,7 +27,7 @@ const otherSide = (side: Side): Side => (side === "home" ? "away" : "home");
 /** A match that ended, before it goes to the edition. */
 export interface PlayedMatch {
   record: Required<Pick<EditionMatch, "score" | "incidents">> &
-    Pick<EditionMatch, "forfeit" | "report">;
+    Pick<EditionMatch, "forfeit" | "report" | "shootout">;
   /** Everyone who was on the pitch. */
   played: Record<Side, PersonId[]>;
   fitness: Map<PersonId, number>;
@@ -172,6 +172,7 @@ export function recordWhole(
   return {
     record: {
       score: isAbandoned ? forfeitScore(state.score, loser, forfeitGoals) : { ...state.score },
+      ...(state.shootout && { shootout: { ...state.shootout.goals } }),
       incidents: stored(incidents),
       ...(isAbandoned && { forfeit: loser }),
       report: {
@@ -193,7 +194,7 @@ export function recordWhole(
 /** The record of a match between other clubs. Only goals and cards stay in it. */
 export function recordReduced(
   input: MatchInput,
-  { score, reason, events }: ReducedMatch,
+  { score, shootout, reason, events }: ReducedMatch,
   forfeitGoals: number,
 ): PlayedMatch {
   const incidents = events.flatMap((event): Incident[] => {
@@ -219,6 +220,7 @@ export function recordReduced(
   return {
     record: {
       score: isAbandoned ? forfeitScore(score, loser, forfeitGoals) : score,
+      ...(shootout && { shootout }),
       incidents: stored(incidents.filter(({ type }) => type === "goal" || type === "card")),
       ...(isAbandoned && { forfeit: loser }),
     },

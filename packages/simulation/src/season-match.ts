@@ -23,6 +23,7 @@ import {
 import { playWhole } from "./live-match";
 import { type PlayedMatch, recordReduced, recordWhole, unplayed } from "./match-record";
 import { lineupProblems, squadOf, suggestLineup, tacticInUse, teamFrom } from "./plan";
+import { tieOf } from "./stages";
 import { seniorTeam } from "./teams";
 
 export const managerClubId = ({ world, teamId }: Pick<Career, "world" | "teamId">) =>
@@ -127,12 +128,17 @@ function prepare(
   };
   const [home, away] = [teamOf(match.homeId), teamOf(match.awayId)];
   if (!home || !away) return { forfeit: home ? "away" : away ? "home" : "both" };
+  const tie = tieOf(edition, match);
   return {
     id: `${edition.id}:${match.matchday}:${match.homeId}`,
     seed: career.seed,
     pitch: standardPitch,
     homeAdvantage: 1,
-    rules: standardRules,
+    rules:
+      tie?.leg === 2 && tie.level === "shootout"
+        ? { ...standardRules, shootout: true }
+        : standardRules,
+    ...(tie?.first && { carried: tie.first }),
     home,
     away,
   };

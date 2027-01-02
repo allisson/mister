@@ -1,4 +1,5 @@
 export * from "./commands";
+export * from "./competition-queries";
 export { fitnessAfter } from "./condition";
 export { withEditions, withKickoff } from "./editions";
 export * from "./events";

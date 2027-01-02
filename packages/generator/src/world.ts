@@ -15,7 +15,7 @@ import { createPlayer, drawAge, squadPlan } from "./players";
  * The database that ships with the game. Every career starts from this same world, so that packs
  * can refer to its IDs. Raise the version whenever generateWorld gives a different world.
  */
-export const demoDatabase = { id: "mister-br-2027", version: "1.0.0", seed: "mister-br-2027" };
+export const demoDatabase = { id: "mister-br-2027", version: "1.1.0", seed: "mister-br-2027" };
 
 const startYear = 2027;
 const countryId = "BRA";
@@ -86,7 +86,7 @@ export function generateWorld(seed: string): World {
     const teamId = id("TEAM", number);
     const random = createRandomState(seed, `generator:${clubId}`);
     // Spreads clubs wider than their squads: 10 for the weakest and 16 or more for the strongest.
-    const reputation = club.strength * 2 - 1200;
+    const reputation = Math.max(100, club.strength * 2 - 1200);
 
     const squad: string[] = [];
     let wages = 0;
@@ -121,7 +121,7 @@ export function generateWorld(seed: string): World {
       }
     }
 
-    const facility = () => reputation + nextInteger(random, -150, 150);
+    const facility = () => Math.max(100, reputation + nextInteger(random, -150, 150));
     world.cities[cityId] = {
       id: cityId,
       regionId: regionId(club.region),
