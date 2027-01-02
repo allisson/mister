@@ -9,6 +9,7 @@
     "squad": "Elenco",
     "tactics": "Tática",
     "calendar": "Calendário",
+    "market": "Mercado",
     "more": "Mais"
   },
   "action": {
@@ -94,19 +95,13 @@
       "contractsEnding_one": "{{count}} jogador do elenco",
       "contractsEnding_other": "{{count}} jogadores do elenco",
       "contractsRenewed_zero": "Nenhum jogador do elenco",
-      "contractsRenewed_one": "{{count}} jogador, por mais um ano",
-      "contractsRenewed_other": "{{count}} jogadores, por mais um ano",
+      "contractsRenewed_one": "{{count}} jogador renovado pelo auxiliar",
+      "contractsRenewed_other": "{{count}} jogadores renovados pelo auxiliar",
       "leagueEnded": "Campeão: {{club}}",
       "suspended_one": "Fica fora do próximo jogo da liga",
       "suspended_other": "Ficam fora do próximo jogo da liga"
     },
     "body": {
-      "contractsEnding_zero": "Nenhum contrato do elenco termina neste ano.",
-      "contractsEnding_one": "Este contrato termina até 31 de dezembro. Nesse dia, o clube o renova por mais um ano, com o mesmo salário.",
-      "contractsEnding_other": "Estes contratos terminam até 31 de dezembro. Nesse dia, o clube renova todos por mais um ano, com o mesmo salário.",
-      "contractsRenewed_zero": "Nenhum contrato do elenco terminou neste ano.",
-      "contractsRenewed_one": "O clube renovou este contrato por mais um ano, com o mesmo salário.",
-      "contractsRenewed_other": "O clube renovou estes contratos por mais um ano, com o mesmo salário.",
       "newYear": "Um novo ano começou no calendário.",
       "leagueEndedOwn": "O clube terminou em {{position}}º lugar, com {{points}}.",
       "leagueEnded": "A próxima edição começa em {{from}}, com os mesmos {{clubs}} clubes.",
@@ -126,7 +121,6 @@
       "leagueNotHeld": "Temporada sem liga",
       "suspended": "Suspensão"
     },
-    "renewal": "Renovação por mais um ano",
     "showPast": "Mostrar meses anteriores"
   },
   "holiday": {

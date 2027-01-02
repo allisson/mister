@@ -3,6 +3,7 @@ import {
   Facts,
   Icon,
   List,
+  useMarketText,
   usePyramidText,
   useSeasonText,
   useTranslation,
@@ -14,6 +15,8 @@ import { usePwa } from "../pwa";
 import { ImportCareer } from "./Careers";
 import { League } from "./Competition";
 import { NewMessages } from "./Messages";
+import { MarketNews } from "./market/Deals";
+import { contractsPath } from "./market/paths";
 import { competitionsPath, matchDayPath } from "./season/paths";
 import { ClubBand, PlayerFace, RowLink, Screen, Section, useToday } from "./shared";
 
@@ -75,6 +78,7 @@ export function Home() {
   const { t } = useTranslation();
   const ts = useSeasonText();
   const tp = usePyramidText();
+  const tm = useMarketText();
   const { manager, club, match } = useCareer();
   const { today, age } = useToday();
   const view = useAnswer((game) => game.club(club?.id ?? ""), club?.id);
@@ -120,6 +124,7 @@ export function Home() {
       {view && league !== undefined && (
         <div className="grid gap-5 md:grid-cols-2 md:gap-8">
           <div className="flex min-w-0 flex-col gap-5">
+            <MarketNews />
             {league && <League league={league} />}
             {league && league.divisions > 1 && (
               <Section title={tp("competitions.others")}>
@@ -162,7 +167,14 @@ export function Home() {
             </Section>
           </div>
           {ending.length > 0 && (
-            <Section title={t("home.ending", { year })}>
+            <Section
+              title={t("home.ending", { year })}
+              action={
+                <Link to={contractsPath} className={`-my-2 ${buttonClass("text", "sm")}`}>
+                  {tm("contracts.see")}
+                </Link>
+              }
+            >
               <List>
                 {ending.map((player) => (
                   <li key={player.id}>

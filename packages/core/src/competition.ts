@@ -56,6 +56,8 @@ export type EditionMatch = z.infer<typeof editionMatchSchema>;
 /** What a player did in an edition, and what the cards cost. */
 export const seasonPlayerSchema = z.strictObject({
   clubId: ids.club,
+  /** Where the player played before, in the same edition. */
+  formerClubId: ids.club.optional(),
   played: count,
   goals: count,
   assists: count,

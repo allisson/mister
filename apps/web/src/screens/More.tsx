@@ -3,6 +3,7 @@ import {
   Facts,
   List,
   ThemePicker,
+  useMarketText,
   usePyramidText,
   useSeasonText,
   useTranslation,
@@ -12,6 +13,7 @@ import { version } from "../../package.json";
 import { fileSize } from "../format";
 import { useAnswer, useGame } from "../game/GameProvider";
 import { install, usePwa } from "../pwa";
+import { contractsPath, marketPath } from "./market/paths";
 import { competitionsPath, historyPath } from "./season/paths";
 import { RowLink, Screen, Section } from "./shared";
 
@@ -20,6 +22,7 @@ export function More() {
   const ts = useSeasonText();
   const { career } = useGame();
   const tp = usePyramidText();
+  const tm = useMarketText();
   return (
     <Screen title={t("nav.more")}>
       {career && (
@@ -28,6 +31,20 @@ export function More() {
             <li>
               <RowLink to="/exibicao" title={t("exhibition.title")} detail={t("more.exhibition")} />
             </li>
+          )}
+          {career.club && (
+            <>
+              <li>
+                <RowLink to={marketPath} title={tm("title")} detail={tm("detail")} />
+              </li>
+              <li>
+                <RowLink
+                  to={contractsPath}
+                  title={tm("contracts.title")}
+                  detail={tm("contracts.detail")}
+                />
+              </li>
+            </>
           )}
           <li>
             <RowLink

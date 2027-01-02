@@ -1,5 +1,5 @@
 import type { CalendarItem, MatchView } from "@mister/simulation";
-import { Button, Dialog, Icon, List, TextField, useTranslation } from "@mister/ui";
+import { Button, Dialog, Icon, List, TextField, useMarketText, useTranslation } from "@mister/ui";
 import { useState } from "react";
 import { Link } from "react-router";
 import {
@@ -28,6 +28,7 @@ type Event =
 
 export function Calendar() {
   const { t } = useTranslation();
+  const tm = useMarketText();
   const { timeZone, readOnly, match } = useCareer();
   const { progress } = useGame();
   const { today } = useToday();
@@ -39,9 +40,12 @@ export function Calendar() {
   const months = Map.groupBy(items, ({ at }) => localDate(at, timeZone).slice(0, 7));
   const hidden = isPastShown ? [] : [...months.keys()].filter((month) => month < today.slice(0, 7));
   const detail = ({ type, count }: CalendarItem) =>
-    type === "contractsEnding"
-      ? t("message.summary.contractsEnding", { count })
-      : type === "contractsRenewed" && t("calendar.renewal");
+    type === "contractsEnding" && t("message.summary.contractsEnding", { count });
+  const marketEvents = ["windowOpens", "windowCloses", "contractsEnded"] as const;
+  const nameOf = (type: string) => {
+    const event = marketEvents.find((known) => known === type);
+    return event ? tm(`event.${event}`) : t(`calendar.event.${type as Event}`);
+  };
   return (
     <Screen
       title={t("nav.calendar")}
@@ -75,7 +79,7 @@ export function Calendar() {
                       <div className="flex items-center gap-3 py-3">
                         <Day at={item.at} />
                         <div className="min-w-0 flex-1">
-                          <p className="font-bold">{t(`calendar.event.${item.type as Event}`)}</p>
+                          <p className="font-bold">{nameOf(item.type)}</p>
                           {detail(item) && <p className="text-sm text-muted">{detail(item)}</p>}
                         </div>
                         {localDate(item.at, timeZone) === today && (

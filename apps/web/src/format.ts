@@ -95,6 +95,25 @@ export function money({ amount, currency }: { amount: number; currency: string }
   return new Intl.NumberFormat(locale, format).format(amount / 100);
 }
 
+/** R$ 250 mil, or R$ 1,2 mi. Up to one decimal place. */
+export function shortMoney({ amount, currency }: { amount: number; currency: string }): string {
+  const value = Math.abs(amount) / 100;
+  const [divided, unit] =
+    value >= 999_950
+      ? [value / 1e6, "\u00a0mi"]
+      : value >= 1000
+        ? [value / 1000, "\u00a0mil"]
+        : [value, ""];
+  const format = {
+    style: "currency",
+    currency,
+    maximumFractionDigits: divided < 100 ? 1 : 0,
+    minimumFractionDigits: 0,
+  };
+  const text = new Intl.NumberFormat(locale, format as Intl.NumberFormatOptions).format(divided);
+  return `${amount < 0 ? "−\u00a0" : ""}${text}${unit}`;
+}
+
 export function number(value: number): string {
   return new Intl.NumberFormat(locale).format(value);
 }

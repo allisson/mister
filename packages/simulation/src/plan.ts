@@ -106,19 +106,21 @@ export type LineupProblem =
   | { reason: "missing"; count: number }
   | { reason: "benchFull"; count: number; limit: number }
   | { reason: "notInSquad"; id: PersonId }
-  | { reason: "suspended"; id: PersonId };
+  | { reason: "suspended"; id: PersonId }
+  | { reason: "unregistered"; id: PersonId };
 
 export function lineupProblems(
   { starters, bench }: Lineup,
   squad: ReadonlySet<string>,
   suspended: ReadonlySet<string> = new Set(),
+  unregistered: ReadonlySet<string> = new Set(),
 ): LineupProblem[] {
   const [keeper, ...others] = starters;
   const chosen = starters.filter((id) => id !== null);
   const problems: LineupProblem[] = [];
   // A squad with too few players goes on with the ones it has.
   const hasSpare = [...squad].some(
-    (id) => !suspended.has(id) && !chosen.some((other) => other === id),
+    (id) => !suspended.has(id) && !unregistered.has(id) && !chosen.some((other) => other === id),
   );
   if (!keeper && (hasSpare || chosen.length > 0)) problems.push({ reason: "noKeeper" });
   if (others.includes(null) && hasSpare) problems.push({ reason: "missing", count: chosen.length });
@@ -128,6 +130,7 @@ export function lineupProblems(
   for (const id of [...chosen, ...bench]) {
     if (!squad.has(id)) problems.push({ reason: "notInSquad", id });
     else if (suspended.has(id)) problems.push({ reason: "suspended", id });
+    else if (unregistered.has(id)) problems.push({ reason: "unregistered", id });
   }
   return problems;
 }
@@ -149,6 +152,28 @@ export function teamFrom(plan: Plan, squad: readonly Player[]): MatchTeam {
     ...(lineup.captainId && { captainId: lineup.captainId }),
     takers: lineup.takers,
   };
+}
+
+/** The plan without whoever left the squad. The same one when everybody is still there. */
+export function withoutStrangers({
+  world,
+  teamId,
+  plan,
+}: Pick<Career, "world" | "teamId" | "plan">): Plan {
+  const squad = new Set<string>(teamId ? world.teams[teamId]?.squad : []);
+  const { starters, bench, captainId, takers } = plan.lineup;
+  const isHere = (id: PersonId | null): id is PersonId => id !== null && squad.has(id);
+  const named = [...starters, ...bench, captainId, ...Object.values(takers).flat()];
+  if (named.every((id) => id === null || isHere(id))) return plan;
+  const lineup: Lineup = {
+    starters: starters.map((id) => (isHere(id) ? id : null)),
+    bench: bench.filter(isHere),
+    captainId: isHere(captainId) ? captainId : null,
+    takers: Object.fromEntries(
+      setPieces.map((piece) => [piece, takers[piece].filter(isHere)]),
+    ) as Takers,
+  };
+  return { ...plan, lineup };
 }
 
 /** Takes the whole plan, because every change on the screen can touch several parts of it. */
@@ -189,6 +214,8 @@ export interface PlanPlayer {
   /** From 0 to 100. */
   fitness: number;
   isSuspended: boolean;
+  /** Came too recently, or already played for two clubs this season. */
+  isUnregistered: boolean;
   /** From 1 to 20. */
   leadership: number;
 }
@@ -201,8 +228,12 @@ export interface PlanView {
 
 const roleNames = Object.keys(roles) as Role[];
 
-/** `suspended` are the ones who miss the next match. */
-export function planView(career: Career, suspended: ReadonlySet<string> = new Set()): PlanView {
+/** `suspended` and `unregistered` are the ones who miss the next match. */
+export function planView(
+  career: Career,
+  suspended: ReadonlySet<string> = new Set(),
+  unregistered: ReadonlySet<string> = new Set(),
+): PlanView {
   const players = squadOf(career);
   const squad = players.map((player): PlanPlayer => {
     const positions = (Object.entries(player.positions) as [Position, number][])
@@ -214,6 +245,7 @@ export function planView(career: Career, suspended: ReadonlySet<string> = new Se
       positions,
       fitness: Math.round(player.fitness / 100),
       isSuspended: suspended.has(player.personId),
+      isUnregistered: unregistered.has(player.personId),
       leadership: Math.round(player.attributes.leadership / 100),
       proficiency: Object.fromEntries(
         roleNames.flatMap((role) => {
@@ -224,5 +256,6 @@ export function planView(career: Career, suspended: ReadonlySet<string> = new Se
     };
   });
   const ids = new Set<string>(squad.map(({ id }) => id));
-  return { plan: career.plan, squad, problems: lineupProblems(career.plan.lineup, ids, suspended) };
+  const problems = lineupProblems(career.plan.lineup, ids, suspended, unregistered);
+  return { plan: career.plan, squad, problems };
 }

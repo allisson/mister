@@ -27,7 +27,7 @@ import {
   startCareer,
   withEditions,
 } from ".";
-import { testCommand } from "./scenario";
+import { isMarketStop, testCommand } from "./scenario";
 
 const world = generateWorld(demoDatabase.seed);
 const clubId = "BRA-CLUB-0001";
@@ -54,12 +54,13 @@ function send(career: Career, type: string, payload: unknown, twice = false) {
   return { career: twice ? processCommand(next, gameHandlers, command).career : next, response };
 }
 
-/** Presses Continue until it stops. */
+/** Presses Continue until it stops for something else than the market. */
 function untilStop(career: Career, holidayUntil: string | null = null, twice = false): Career {
   for (;;) {
     const { career: next, response } = send(career, "AdvanceDay", { holidayUntil }, twice);
     career = next;
-    if (advancedDay(response)?.stopped) return career;
+    if (!advancedDay(response)?.stopped) continue;
+    if (holidayUntil || !isMarketStop(career)) return career;
   }
 }
 
@@ -223,7 +224,9 @@ describe("a season of the demo league", () => {
     // Only the yearly dates are left.
     expect(end.queue.map(({ type }) => type).sort()).toEqual([
       "contractsEnding",
+      "contractsHalfway",
       "contractsRenewed",
+      "market",
       "newYear",
     ]);
   });
@@ -268,7 +271,15 @@ describe("a season of the demo league", () => {
     expect(matches.filter(({ match }) => match?.score)).toHaveLength(1);
     expect(items.map(({ at }) => at)).toEqual(items.map(({ at }) => at).sort((a, b) => a - b));
     expect(new Set(items.map(({ type }) => type))).toEqual(
-      new Set(["careerStart", "match", "contractsEnding", "contractsRenewed", "newYear"]),
+      new Set([
+        "careerStart",
+        "match",
+        "contractsEnding",
+        "contractsRenewed",
+        "newYear",
+        "windowOpens",
+        "windowCloses",
+      ]),
     );
   });
 });
@@ -303,7 +314,9 @@ describe("after a season", () => {
 describe("when a career gets its league", () => {
   const without = (clock: string): Career => {
     const career = start();
-    const queue = career.queue.filter(({ type }) => !["matches", "kickoff"].includes(type));
+    const queue = career.queue.filter(
+      ({ type }) => !["matches", "kickoff", "contractsHalfway", "market"].includes(type),
+    );
     return { ...career, queue, editions: [], clock: at(clock) };
   };
 

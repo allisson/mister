@@ -1,17 +1,31 @@
 import type { PlayerView } from "@mister/simulation";
-import { Facts, Icon, useSeasonText, useTranslation } from "@mister/ui";
-import { useParams } from "react-router";
+import { buttonClass, Facts, Icon, useMarketText, useSeasonText, useTranslation } from "@mister/ui";
+import { Link, useParams } from "react-router";
 import { calendarDate, money, shortName } from "../format";
 import { useAnswer, useCareer } from "../game/GameProvider";
+import { MarketActions, MarketFacts } from "./market/Profile";
+import { contractsPath, marketPath } from "./market/paths";
 import { SquadTable } from "./SquadTable";
 import { Loading, NotFound, PlayerFace, Screen, Section, useToday } from "./shared";
 
 export function Squad() {
   const { t } = useTranslation();
+  const tm = useMarketText();
   const { club } = useCareer();
   const view = useAnswer((game) => game.club(club?.id ?? ""), club?.id);
   return (
-    <Screen title={t("squad.title")}>
+    <Screen
+      title={t("squad.title")}
+      heading={
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">{t("squad.title")}</h1>
+          <Link to={contractsPath} className={buttonClass("line", "sm")}>
+            <Icon name="document" className="size-4.5" />
+            {tm("contracts.title")}
+          </Link>
+        </div>
+      }
+    >
       {view ? <SquadTable squad={view.squad} /> : <Loading />}
     </Screen>
   );
@@ -20,10 +34,12 @@ export function Squad() {
 export function Player() {
   const { t } = useTranslation();
   const ts = useSeasonText();
+  const tm = useMarketText();
   const { id = "" } = useParams();
   const { club: ownClub } = useCareer();
   const { age } = useToday();
   const player = useAnswer((game) => game.player(id), id);
+  const market = useAnswer((game) => game.marketPlayer(id), id);
   if (player === undefined) return <Loading />;
   if (player === null) return <NotFound />;
 
@@ -33,9 +49,11 @@ export function Player() {
     <Screen
       title={player.name}
       back={
-        isOwn || !club
+        isOwn
           ? { to: "/elenco", label: t("squad.title") }
-          : { to: `/clubes/${club.id}`, label: club.name }
+          : !club
+            ? { to: marketPath, label: tm("title") }
+            : { to: `/clubes/${club.id}`, label: club.name }
       }
       heading={
         <div className="flex items-center gap-4">
@@ -65,8 +83,10 @@ export function Player() {
           </div>
         </div>
       )}
+      {market && <MarketActions market={market} />}
       <div className="grid items-start gap-4.5 md:grid-cols-2 xl:grid-cols-[17.5rem_repeat(3,minmax(0,1fr))]">
         <div className="flex flex-col gap-4.5">
+          {market && <MarketFacts market={market} />}
           <Facts
             items={[
               [
@@ -93,8 +113,12 @@ export function Player() {
                   ]
                 : []),
               [t("player.morale"), t(`morale.${player.morale}`)],
-              [t("player.contract"), contract ? calendarDate(contract.end) : "—"],
-              [t("player.wage"), contract ? money(contract.monthlyWage) : "—"],
+              ...(market
+                ? []
+                : [
+                    [t("player.contract"), contract ? calendarDate(contract.end) : "—"] as const,
+                    [t("player.wage"), contract ? money(contract.monthlyWage) : "—"] as const,
+                  ]),
             ]}
           />
           <Section title={t("player.positions")}>

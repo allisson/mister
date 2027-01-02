@@ -171,43 +171,37 @@ describe("a year without competitions", () => {
       if (reload && (stopped || days % 50 === 0)) {
         career = careerSchema.parse(JSON.parse(JSON.stringify(career)));
       }
-      if (stopped) return { career, days };
+      // Another club can write on any day.
+      if (stopped && !career.messages.at(-1)?.deal) return { career, days };
     }
   }
   const endings = (career: Career) =>
     clubView(career, "BRA-CLUB-0001")?.squad.map(({ contract }) => contract?.end.slice(0, 4));
 
-  it("stops on the three yearly dates, renews contracts once and goes on to the next year", () => {
-    let career = start();
-    expect(date(careerView(career).nextStop ?? 0)).toBe("2027-12-01 09:00");
+  it("stops on the four yearly dates, renews contracts once and goes on to the next year", () => {
+    let career = send(start(), "DelegateRenewals", { on: true }).career;
+    expect(date(careerView(career).nextStop ?? 0)).toBe("2027-07-01 09:00");
     const before = endings(career)?.filter((year) => year === "2027").length;
     expect(before).toBe(4);
 
     const stops: string[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       career = untilStop(career).career;
       stops.push(`${date(career.clock)} ${messageList(career)[0]?.type}`);
     }
     expect(stops).toEqual([
+      "2027-07-01 09:00 contractsEnding",
       "2027-12-01 09:00 contractsEnding",
       "2027-12-31 09:00 contractsRenewed",
       "2028-01-01 09:00 newYear",
+      "2028-07-01 09:00 contractsEnding",
       "2028-12-01 09:00 contractsEnding",
       "2028-12-31 09:00 contractsRenewed",
       "2029-01-01 09:00 newYear",
     ]);
-    expect(messageList(career).map(({ count }) => count > 0)).toEqual([
-      false,
-      true,
-      true,
-      false,
-      true,
-      true,
-    ]);
     const ends = Object.values(career.world.contracts).map(({ end }) => end);
-    expect(ends).toHaveLength(5096);
     expect(ends.every((end) => end >= "2029-12-31")).toBe(true);
-    expect(career.queue).toHaveLength(3);
+    expect(career.queue).toHaveLength(5);
   });
 
   it("is the same when it is saved and reloaded, with every day sent twice", () => {
@@ -226,7 +220,7 @@ describe("a year without competitions", () => {
     );
     if (!manaus) throw new Error("No club in Manaus");
     const first = start(manaus.id);
-    expect(date(careerView(first).nextStop ?? 0, "America/Manaus")).toBe("2027-12-01 09:00");
+    expect(date(careerView(first).nextStop ?? 0, "America/Manaus")).toBe("2027-07-01 09:00");
     const { career } = send(first, "AdvanceDay", { holidayUntil: null });
     expect(date(career.clock, "America/Manaus")).toBe("2027-01-02 09:00");
   });
@@ -235,16 +229,25 @@ describe("a year without competitions", () => {
     const career = untilStop(start()).career;
     expect(calendarView(career).map(({ at, type, count }) => [date(at), type, count])).toEqual([
       ["2027-01-01 09:00", "careerStart", 0],
+      ["2027-01-04 09:00", "windowOpens", 0],
+      ["2027-03-02 09:00", "windowCloses", 0],
+      ["2027-07-01 09:00", "contractsEnding", 4],
+      ["2027-07-19 09:00", "windowOpens", 0],
+      ["2027-09-10 09:00", "windowCloses", 0],
       ["2027-12-01 09:00", "contractsEnding", 4],
       ["2027-12-31 09:00", "contractsRenewed", 0],
       ["2028-01-01 09:00", "newYear", 0],
-      ["2028-12-01 09:00", "contractsEnding", expect.any(Number)],
+      ["2028-01-04 09:00", "windowOpens", 0],
+      ["2028-03-02 09:00", "windowCloses", 0],
+      ["2028-07-01 09:00", "contractsEnding", expect.any(Number)],
+      ["2028-07-19 09:00", "windowOpens", 0],
+      ["2028-09-10 09:00", "windowCloses", 0],
     ]);
     const [message] = messageList(career);
     expect(message).toMatchObject({ type: "contractsEnding", count: 4, read: false });
     expect(messageView(career, message?.id ?? 0)?.players).toHaveLength(4);
     const { career: read } = send(career, "ReadMessages", { ids: [message?.id] });
-    expect(messageList(read)).toEqual([{ ...message, read: true }]);
+    expect(messageList(read)[0]).toEqual({ ...message, read: true });
     const unknown = send(career, "ReadMessages", { ids: [message?.id, 999] });
     expect(unknown.response).toMatchObject({ error: { reason: "messageNotFound" } });
     expect(unknown.career).toBe(career);

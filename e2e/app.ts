@@ -28,10 +28,15 @@ export async function waitUntilOffline(page: Page) {
   await expect(page.getByText("Pronto para uso offline")).toBeVisible();
 }
 
-/** Presses Continue until the next match of the club. */
+/** Presses Continue until the next match of the club. The market can stop the calendar before. */
 export async function goToMatch(page: Page) {
-  await page.getByRole("banner").getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByRole("heading", { name: "Dia de jogo" })).toBeVisible({ timeout: 60_000 });
+  const go = page.getByRole("banner").getByRole("button", { name: "Continuar" });
+  const day = page.getByRole("heading", { name: "Dia de jogo" });
+  await go.click();
+  await expect(async () => {
+    if (await go.isVisible()) await go.click({ timeout: 1000 });
+    await expect(day).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 60_000 });
   const fix = page.getByRole("button", { name: "Auxiliar resolve" });
   const play = page.getByRole("button", { name: "Jogar" });
   await expect(play).toBeVisible();

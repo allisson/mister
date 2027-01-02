@@ -3,6 +3,7 @@ import {
   type CommandResponse,
   calendarDateSchema,
   careerSchema,
+  engineVersion,
   entityIdSchemas,
   instantSchema,
   nextFraction,
@@ -10,6 +11,7 @@ import {
   type World,
 } from "@mister/core";
 import { z } from "zod";
+import { firstMarket } from "./contracts";
 import { firstTactic } from "./new-career";
 import { firstPlan } from "./plan";
 import { type CommandHandlers, defineCommand, processCommand } from "./processor";
@@ -76,8 +78,8 @@ const emptyWorld: World = {
 
 export function createTestCareer(seed = "seed"): Career {
   return careerSchema.parse({
-    schemaVersion: 6,
-    engineVersion: 4,
+    schemaVersion: 7,
+    engineVersion,
     id: "00000000-0000-4000-8000-000000000001",
     seed,
     database: { id: "test", version: "1.0.0" },
@@ -86,6 +88,7 @@ export function createTestCareer(seed = "seed"): Career {
     teamId: null,
     plan: firstPlan({ world: emptyWorld, teamId: null }, firstTactic),
     match: null,
+    market: firstMarket(emptyWorld),
     clock: 1_798_761_600_000, // 2027-01-01T00:00:00Z
     revision: 0,
     nextEntityNumber: 1,
@@ -109,6 +112,15 @@ export function testCommand(career: Career, number: number, type: string, payloa
     type,
     payload,
   };
+}
+
+/** Whether the calendar stopped only for the market, or for the contracts in the middle of the year. */
+export function isMarketStop({ clock, messages }: Career): boolean {
+  const last = messages.at(-1);
+  if (last?.at !== clock) return false;
+  return (
+    Boolean(last.deal) || (last.type === "contractsEnding" && new Date(clock).getMonth() === 6)
+  );
 }
 
 /** Plays a fixed sequence and returns the final career and every response as JSON. */

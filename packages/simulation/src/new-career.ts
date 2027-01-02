@@ -11,6 +11,7 @@ import {
   personSchema,
 } from "@mister/core";
 import { z } from "zod";
+import { firstMarket } from "./contracts";
 import { withEditions } from "./editions";
 import { firstPlan } from "./plan";
 import { seniorTeam } from "./teams";
@@ -50,7 +51,7 @@ export function startCareer(
   const managerId = careerEntityId("person", 1);
   const person = { id: managerId, name: manager, birthDate, nationalities: [region.countryId] };
   const career: Career = {
-    schemaVersion: 6,
+    schemaVersion: 7,
     engineVersion,
     id,
     seed,
@@ -60,6 +61,7 @@ export function startCareer(
     teamId: team.id,
     plan: firstPlan({ world, teamId: team.id }, firstTactic),
     match: null,
+    market: firstMarket(world),
     clock: careerStart,
     revision: 0,
     nextEntityNumber: 2,
@@ -72,7 +74,8 @@ export function startCareer(
     editions: [],
     world: { ...world, people: { ...world.people, [managerId]: person } },
   };
-  const queue = firstEvents(career.clock, careerTitle(career).timeZone, career.nextEntityNumber);
+  const { timeZone } = careerTitle(career);
+  const queue = firstEvents(career.clock, timeZone, career.nextEntityNumber);
   const nextEntityNumber = career.nextEntityNumber + queue.length;
   return withEditions({ ...career, queue, nextEntityNumber });
 }

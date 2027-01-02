@@ -302,6 +302,9 @@ describe("a match of the season", () => {
     };
     while (!(await game.currentCareer()).match) await send("AdvanceDay", { holidayUntil: null });
     expect(await game.watchMatch()).toBeNull();
+    const autosaves = async () =>
+      (await game.saves()).filter(({ kind }) => kind === "auto").map(({ id }) => id);
+    const atKickoff = await autosaves();
     await send("StartMatch");
 
     const film = async () => {
@@ -347,8 +350,9 @@ describe("a match of the season", () => {
       seen.filter((event) => event.type === "goal" && event.side === side).length;
     expect(league?.last?.score).toEqual({ home: goals("home"), away: goals("away") });
     expect(await game.currentCareer()).toMatchObject({ match: null });
-    // One at the kickoff and another right after the match.
-    expect((await game.saves()).filter(({ kind }) => kind === "auto")).toHaveLength(2);
+    // The day of the match has one, and another comes right after the match.
+    expect(atKickoff).not.toHaveLength(0);
+    expect((await autosaves()).filter((id) => !atKickoff.includes(id))).toHaveLength(1);
     // What arrives late changes nothing.
     await game.keepMoment(left, { home: 9, away: 9 });
     expect(await game.preMatch()).toBeNull();

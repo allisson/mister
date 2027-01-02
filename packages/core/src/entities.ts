@@ -191,6 +191,10 @@ export const playerSchema = z.strictObject({
 });
 export type Player = z.infer<typeof playerSchema>;
 
+/** What a club promises a player about the place in the squad, from the least to the most. */
+export const squadRoleSchema = z.enum(["reserve", "prospect", "rotation", "starter"]);
+export type SquadRole = z.infer<typeof squadRoleSchema>;
+
 export const contractSchema = z
   .strictObject({
     id: ids.contract,
@@ -199,6 +203,10 @@ export const contractSchema = z
     start: calendarDateSchema,
     end: calendarDateSchema,
     monthlyWage: moneySchema,
+    /** Absent in the contracts that the career started with, like the clause. */
+    role: squadRoleSchema.optional(),
+    /** Whoever pays it does not need the club to agree. */
+    releaseClause: moneySchema.optional(),
   })
   .refine(({ start, end }) => start <= end, { path: ["end"], error: "Ends before it starts" });
 export type Contract = z.infer<typeof contractSchema>;

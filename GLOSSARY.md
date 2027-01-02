@@ -116,6 +116,46 @@ _Avoid_: Registration
 A player's permission to play for a team in an edition, separate from employment.
 _Avoid_: Contract
 
+**Free player** (pt-BR: Jogador livre):
+A player without a contract, whom any club can sign.
+_Avoid_: Free agent, unattached
+
+**Deal** (pt-BR: Negociação):
+The conversation about one player, from the first offer until it is completed or ends without agreement.
+_Avoid_: Transfer (only the move itself), negotiation
+
+**Offer** (pt-BR: Proposta):
+The amount one club proposes to another for a player.
+_Avoid_: Bid, terms
+
+**Terms** (pt-BR: Termos):
+What a club proposes to the player: wage, length, signing fee, role and release clause.
+_Avoid_: Offer
+
+**Release clause** (pt-BR: Multa rescisória):
+The amount that takes a player out of a contract without the agreement of the club.
+_Avoid_: Fine, buyout
+
+**Signing fee** (pt-BR: Luvas):
+Money paid to the player on signing.
+_Avoid_: Bonus
+
+**Transfer window** (pt-BR: Janela de transferências):
+A period in which players who change clubs can be registered.
+_Avoid_: Market (the whole activity)
+
+**Transfer budget** (pt-BR: Verba de transferências):
+The part of the cash that can be spent on fees and signing fees.
+_Avoid_: Cash
+
+**Wage ceiling** (pt-BR: Teto da folha):
+The most the wages of a club can add up to in a month.
+_Avoid_: Salary cap
+
+**Watched player** (pt-BR: Observado):
+A player the manager follows, with news about contract and club.
+_Avoid_: Shortlist, favorite
+
 **Competition** (pt-BR: Competição):
 A tournament that is played repeatedly, such as a league or a cup.
 _Avoid_: Edition, championship

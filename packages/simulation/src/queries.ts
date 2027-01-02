@@ -7,13 +7,17 @@ import {
   type ClubCard,
   type Competition,
   type Contract,
+  calendarDateSchema,
   careerTitle,
   clubCard,
+  dayNumber,
   type Edition,
   type EditionMatch,
   engineVersion,
   type Instant,
   type Message,
+  type Money,
+  morning,
   type Person,
   type Player,
   type Position,
@@ -24,7 +28,9 @@ import {
   type StandingsRow,
   type World,
 } from "@mister/core";
+import { contractsByPerson } from "./contracts";
 import { endingContracts, gameEvents, yearOf } from "./events";
+import { windowDays } from "./market-queries";
 import { careerStart } from "./new-career";
 import { familiarity } from "./plan";
 import { managerClubId, nextManagerMatch, pendingMatch, suspendedIn } from "./season-match";
@@ -180,7 +186,18 @@ export interface EditionResult {
   run: ClubRun | null;
 }
 
-type MessageHeader = Omit<Message, "personIds" | "editionId"> & { result: EditionResult | null };
+/** What a message about a negotiation says. */
+export interface DealNews {
+  id: number;
+  name: string;
+  club: string | null;
+  amount: Money | null;
+}
+
+type MessageHeader = Omit<Message, "personIds" | "editionId" | "deal"> & {
+  result: EditionResult | null;
+  deal: DealNews | null;
+};
 export type MessageItem = MessageHeader & { count: number };
 export type MessageView = MessageHeader & { players: PlayerRow[] };
 
@@ -482,13 +499,25 @@ function editionResult(career: Career, editionId: Message["editionId"]): Edition
   };
 }
 
+function dealNews({ world }: Career, { deal, personIds }: Message): DealNews | null {
+  if (!deal) return null;
+  const [personId] = personIds;
+  return {
+    id: deal.id,
+    name: (personId && world.people[personId]?.name) ?? "",
+    club: (deal.clubId && world.clubs[deal.clubId]?.name) ?? null,
+    amount: deal.amount ?? null,
+  };
+}
+
 /** Newest first. */
 export function messageList(career: Career): MessageItem[] {
   return career.messages
-    .map(({ personIds, editionId, ...message }) => ({
+    .map(({ personIds, editionId, deal, ...message }) => ({
       ...message,
       count: personIds.length,
       result: editionResult(career, editionId),
+      deal: dealNews(career, { ...message, personIds, ...(deal && { deal }) }),
     }))
     .reverse();
 }
@@ -496,19 +525,23 @@ export function messageList(career: Career): MessageItem[] {
 export function messageView(career: Career, id: number): MessageView | null {
   const found = career.messages.find((message) => message.id === id);
   if (!found) return null;
-  const { personIds, editionId, ...message } = found;
+  const { personIds, editionId, deal: _, ...message } = found;
   const players = playerRows(career.world, personIds, suspendedNow(career));
-  return { ...message, players, result: editionResult(career, editionId) };
+  return {
+    ...message,
+    players,
+    result: editionResult(career, editionId),
+    deal: dealNews(career, found),
+  };
 }
 
 /** What happened and what is scheduled, in order. */
 export function calendarView(career: Career): CalendarItem[] {
   const { timeZone } = careerTitle(career);
-  const past = career.messages.map(({ at, type, personIds }) => ({
-    at,
-    type,
-    count: personIds.length,
-  }));
+  // Negotiations have their own screen.
+  const past = career.messages
+    .filter(({ deal }) => !deal)
+    .map(({ at, type, personIds }) => ({ at, type, count: personIds.length }));
   const matches = managerMatches(career).map((match) => ({
     at: match.kickoff,
     type: "match",
@@ -517,14 +550,26 @@ export function calendarView(career: Career): CalendarItem[] {
   }));
   // The next match is already in the list.
   const isShown = (event: { type: string }) => isStop(event) && event.type !== "kickoff";
-  const future = career.queue.filter(isShown).map(({ at, type }) => ({
-    at,
-    type,
-    count:
-      type === "contractsEnding" ? endingContracts(career, yearOf({ at }, timeZone)).length : 0,
-  }));
+  const isNews = ({ type }: { type: string }) => type === "marketNews";
+  const future = career.queue
+    .filter((event) => isShown(event) && !isNews(event))
+    .map(({ at, type }) => {
+      // Both dates say the same.
+      if (type !== "contractsEnding" && type !== "contractsHalfway") return { at, type, count: 0 };
+      const count = endingContracts(career, yearOf({ at }, timeZone)).length;
+      return { at, type: "contractsEnding", count };
+    });
+  const year = Number(yearOf({ at: career.clock }, timeZone));
+  const windows = [year, year + 1]
+    .flatMap(windowDays)
+    .map(({ type, date }) => ({
+      at: morning(dayNumber(calendarDateSchema.parse(date)), timeZone),
+      type,
+      count: 0,
+    }))
+    .filter(({ at }) => at > careerStart);
   const start = { at: careerStart, type: "careerStart", count: 0 };
-  return [start, ...past, ...matches, ...future].sort((a, b) => a.at - b.at);
+  return [start, ...past, ...matches, ...windows, ...future].sort((a, b) => a.at - b.at);
 }
 
 export type ClubListItem = ClubCard & {
@@ -675,10 +720,6 @@ export function playerView(career: Career, playerId: string): PlayerView | null 
         }
       : null,
   };
-}
-
-function contractsByPerson(world: World): Map<string, Contract> {
-  return new Map(Object.values(world.contracts).map((contract) => [contract.personId, contract]));
 }
 
 function playerRow(

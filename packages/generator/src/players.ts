@@ -10,22 +10,6 @@ import {
   visibleAttributes,
 } from "@mister/core";
 
-/** Main positions of a 26-player squad, in depth order within each position. */
-export const squadPlan: Record<Position, number> = {
-  goalkeeper: 3,
-  rightBack: 2,
-  centerBack: 4,
-  leftBack: 2,
-  defensiveMidfield: 3,
-  centralMidfield: 3,
-  attackingMidfield: 2,
-  rightMidfield: 1,
-  leftMidfield: 1,
-  rightWing: 1,
-  leftWing: 1,
-  striker: 3,
-};
-
 const relatedPositions: Record<Position, readonly Position[]> = {
   goalkeeper: [],
   rightBack: ["rightMidfield", "centerBack"],

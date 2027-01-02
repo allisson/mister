@@ -1,15 +1,16 @@
 import {
   type Career,
-  calendarDateSchema,
   careerTitle,
   dateOfDay,
   localDay,
+  type Message,
   nextYearly,
   type ScheduledEvent,
   type World,
   type YearlyEvent,
 } from "@mister/core";
 import { closeEditions, playMatches, startEditions } from "./editions";
+import { endContracts, runMarket } from "./market";
 import type { CommandContext } from "./processor";
 
 export interface EventDefinition {
@@ -37,45 +38,63 @@ export function yearOf({ at }: { at: ScheduledEvent["at"] }, timeZone: string): 
   return dateOfDay(localDay(at, timeZone)).slice(0, 4);
 }
 
+type Notices = Pick<Message, "type" | "personIds">[];
+
 /** Happens every year and always leaves a message. */
-function yearly(type: YearlyEvent, priority: number, run: EventDefinition["run"]) {
+function yearly(
+  type: YearlyEvent,
+  priority: number,
+  run: (
+    career: Career,
+    event: ScheduledEvent,
+    context: CommandContext,
+  ) => {
+    world?: World;
+    notices: Notices;
+  },
+) {
   const definition: EventDefinition = {
     priority,
     stop: "notice",
     run(career, event, context) {
-      const { timeZone } = careerTitle(career);
-      const personIds = type === "newYear" ? [] : endingContracts(career, yearOf(event, timeZone));
-      context.messages.push({
-        id: context.newNumber(),
-        at: event.at,
-        type,
-        personIds,
-        read: false,
-      });
-      const at = nextYearly(type, event.at, timeZone);
+      const { world, notices } = run(career, event, context);
+      for (const notice of notices) {
+        context.messages.push({ id: context.newNumber(), at: event.at, ...notice, read: false });
+      }
+      const at = nextYearly(type, event.at, careerTitle(career).timeZone);
       context.queue.push({ id: context.newNumber(), at, type });
-      return run(career, event, context);
+      return world;
     },
   };
   return [type, definition] as const;
 }
 
+const warnContracts = (career: Career, event: ScheduledEvent) => {
+  const year = yearOf(event, careerTitle(career).timeZone);
+  const personIds = endingContracts(career, year);
+  return { notices: [{ type: "contractsEnding", personIds }] };
+};
+
 export const gameEvents: EventDefinitions = new Map([
-  yearly("contractsEnding", 90, () => undefined),
-  // shortcut: clubs renew every contract for a year, until the market of phase 14 decides it.
-  yearly("contractsRenewed", 10, ({ world, ...career }, event) => {
-    const year = yearOf(event, careerTitle({ world, ...career }).timeZone);
-    const end = calendarDateSchema.parse(`${Number(year) + 1}-12-31`);
-    const contracts = Object.entries(world.contracts).map(([id, contract]) => [
-      id,
-      contract.end.slice(0, 4) <= year ? { ...contract, end } : contract,
-    ]);
-    return { ...world, contracts: Object.fromEntries(contracts) };
+  yearly("contractsHalfway", 90, warnContracts),
+  yearly("contractsEnding", 90, warnContracts),
+  // The name comes from when every contract was renewed by itself, and older careers have it queued.
+  yearly("contractsRenewed", 10, (career, _, context) => {
+    const { world, renewed, lost } = endContracts(career, context);
+    const notices: Notices = [];
+    if (lost.length > 0) notices.push({ type: "contractsEnded", personIds: lost });
+    if (renewed.length > 0 || lost.length === 0) {
+      notices.push({ type: "contractsRenewed", personIds: renewed });
+    }
+    return { world, notices };
   }),
   yearly("newYear", 90, (career, _, context) => {
     startEditions(career, context);
-    return undefined;
+    return { notices: [{ type: "newYear", personIds: [] }] };
   }),
+  /** Every morning: answers, deadlines and what the other clubs do. */
+  ["market", { priority: 20, run: (career, _, context) => runMarket(career, context) }],
+  ["marketNews", { priority: 92, stop: "notice", run: () => undefined }],
   /** Every match that ends at this moment, in every edition. */
   [
     "matches",

@@ -57,6 +57,7 @@ const squad: PlanView["squad"] = [...teams.home.lineup, ...teams.home.bench].map
     proficiency: {},
     fitness: 100,
     isSuspended: false,
+    isUnregistered: false,
     leadership: 10,
   }),
 );

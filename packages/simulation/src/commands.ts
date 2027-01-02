@@ -17,7 +17,8 @@ import { z } from "zod";
 import { recover } from "./condition";
 import { matchEnd } from "./editions";
 import { type EventDefinition, type EventDefinitions, gameEvents } from "./events";
-import { setPlan } from "./plan";
+import { marketHandlers } from "./market-commands";
+import { setPlan, withoutStrangers } from "./plan";
 import { type CommandContext, type CommandHandlers, defineCommand } from "./processor";
 import { matchProblems, pendingMatch, playOwn, type SeasonMatch } from "./season-match";
 
@@ -89,6 +90,7 @@ export function advanceDay(definitions: EventDefinitions) {
         return { error: { reason: "invalidDate", field: "payload.holidayUntil" } };
       }
       const end = morning(today + 1, timeZone);
+      context.isAway = until !== null;
       const ran = runEvents(
         career,
         definitions,
@@ -100,7 +102,7 @@ export function advanceDay(definitions: EventDefinitions) {
       const { clock } = ran;
       const world = clock === end ? recover(ran.world) : ran.world;
       context.emit({ at: clock, type: "DayAdvanced", payload: { stopped } });
-      return { world, clock, changes: [] };
+      return { world, clock, plan: withoutStrangers({ ...career, world }), changes: [] };
     },
   });
 }
@@ -172,6 +174,7 @@ export const gameHandlers: CommandHandlers = new Map([
   ["SetPlan", setPlan],
   ["StartMatch", startMatch],
   ["PlayMatch", playMatch],
+  ...marketHandlers,
   [
     "ReadMessages",
     defineCommand({

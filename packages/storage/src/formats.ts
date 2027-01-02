@@ -8,9 +8,10 @@ import {
   engineVersion,
   firstEvents,
   messageLimit,
+  type ScheduledEvent,
 } from "@mister/core";
 import { demoCompetition } from "@mister/generator";
-import { firstPlan, firstTactic, withEditions, withKickoff } from "@mister/simulation";
+import { firstMarket, firstPlan, firstTactic, withEditions, withKickoff } from "@mister/simulation";
 import { z } from "zod";
 import { StorageError } from "./errors";
 
@@ -27,7 +28,7 @@ export interface CareerFormats {
 }
 
 export const careerFormats: CareerFormats = {
-  current: 6,
+  current: 7,
   migrations: {
     // Version 2 added the queue and the messages.
     1(data) {
@@ -81,6 +82,23 @@ export const careerFormats: CareerFormats = {
         };
       });
       return { ...data, engineVersion, editions };
+    },
+    // Version 7 added the market. The assistant goes on renewing contracts, as it always did here.
+    6(data) {
+      const career = data as unknown as Career;
+      const { clock, queue, nextEntityNumber, world } = career;
+      const isMissing = ({ type }: ScheduledEvent) => !queue.some((event) => event.type === type);
+      // Some are already there when an earlier step created the queue.
+      const added = firstEvents(clock, careerTitle(career).timeZone, nextEntityNumber)
+        .filter(isMissing)
+        .map((event, index) => ({ ...event, id: nextEntityNumber + index }));
+      return {
+        ...data,
+        engineVersion,
+        market: firstMarket(world, true),
+        queue: [...queue, ...added],
+        nextEntityNumber: nextEntityNumber + added.length,
+      };
     },
   },
 };
