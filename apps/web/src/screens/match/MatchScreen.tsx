@@ -602,9 +602,12 @@ function Overlay({
     "absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-white";
   const space = isLying ? "pt-15 pb-16" : "";
   if (isBreak) {
+    // On a small screen the clock already says it, and the viewing mode takes the space above.
     return (
-      <div className={`${cover} ${space} bg-navy/80`}>
-        <h2 className="text-xl font-bold">{t("viewer.break")}</h2>
+      <div className={`${cover} ${isLying ? space : "pt-14 pb-2"} bg-navy/80`}>
+        <h2 className={`text-xl font-bold ${isLying ? "" : "max-lg:sr-only"}`}>
+          {t("viewer.break")}
+        </h2>
         <p className={`font-extrabold tabular-nums ${isLying ? "text-3xl" : "text-4xl"}`}>
           {goalsOf(past, "home").length} – {goalsOf(past, "away").length}
         </p>

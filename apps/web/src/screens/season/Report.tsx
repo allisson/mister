@@ -253,11 +253,9 @@ function Summary({ report }: { report: ReportView }) {
           </List>
           {next && rival && (
             <p className="text-sm text-muted">
-              {ts("report.next", {
+              {ts(next.home.id === club?.id ? "report.nextHome" : "report.nextAway", {
                 count: next.days,
-                match: t(next.home.id === club?.id ? "match.homeTo" : "match.awayTo", {
-                  club: shortName(rival.name),
-                }).toLocaleLowerCase("pt-BR"),
+                club: shortName(rival.name),
               })}{" "}
               {late.length > 0
                 ? ts("report.notReady", { names: names.format(late) })

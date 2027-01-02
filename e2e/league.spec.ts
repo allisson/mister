@@ -152,6 +152,7 @@ test("a match left halfway goes on from there, and ends as the instant result sa
   await expect(again.getByText("Intervalo", { exact: true })).toBeVisible({ timeout: 20_000 });
   await again.getByRole("button", { name: "Continuar" }).click();
   const watched = await reportedScore(page);
+  await expect(page.getByText(/^Próximo jogo em .+ contra \p{Lu}/u)).toBeVisible();
   for (const tab of [/^(Estatísticas|Números)$/, "Times", "Rodada", "Resumo"]) {
     await page.getByRole("tab", { name: tab }).click();
     for (const width of [320, 390, 844, 1280]) {
