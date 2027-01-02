@@ -11,6 +11,7 @@ import {
 } from "@mister/core";
 import { z } from "zod";
 import { type EventDefinitions, gameEvents } from "./events";
+import { setPlan } from "./plan";
 import { type CommandHandlers, defineCommand } from "./processor";
 
 /** A holiday ends at most this many days ahead. */
@@ -85,6 +86,7 @@ export function advancedDay(response: CommandResponse) {
 /** The commands of the game. */
 export const gameHandlers: CommandHandlers = new Map([
   ["AdvanceDay", advanceDay(gameEvents)],
+  ["SetPlan", setPlan],
   [
     "ReadMessages",
     defineCommand({

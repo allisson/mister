@@ -1,11 +1,13 @@
-import { type Career, type ClubCard, clubCard, type EntityId } from "@mister/core";
+import { type Career, type ClubCard, clubCard, type EntityId, type Player } from "@mister/core";
 import {
   chooseTeam,
   type MatchInput,
+  type MatchTeam,
   type Side,
   standardPitch,
   standardRules,
 } from "@mister/match-engine";
+import { teamFrom } from "./plan";
 import { seniorTeam } from "./teams";
 
 export interface ExhibitionChoice {
@@ -31,20 +33,25 @@ export interface ExhibitionTeam {
 
 export interface Exhibition {
   pitch: MatchInput["pitch"];
+  /** The one in charge of the manager. */
+  side: Side;
   home: ExhibitionTeam;
   away: ExhibitionTeam;
 }
 
-/** A match of the manager's club outside the calendar, with the squads as they are today. */
+/**
+ * A match of the manager's club outside the calendar, with the squads and the plan as they are
+ * today. The other club plays its best eleven in the usual way.
+ */
 export function exhibition(
-  { world, teamId }: Career,
+  { world, teamId, plan }: Career,
   { opponentId, venue, seed }: ExhibitionChoice,
 ): { input: MatchInput; teams: Exhibition } {
-  const teamOf = (clubId: string) => {
+  const teamOf = (clubId: string, choose: (squad: Player[]) => MatchTeam) => {
     const club = Object.values(world.clubs).find(({ id }) => id === clubId);
     const squad = seniorTeam(world, clubId)?.squad;
     if (!club || !squad) throw new Error(`No team for ${clubId}`);
-    const team = chooseTeam(squad.flatMap((id) => world.players[id] ?? []));
+    const team = choose(squad.flatMap((id) => world.players[id] ?? []));
     const starters = team.lineup.length;
     const player = (id: EntityId<"person">, index: number) => ({
       id,
@@ -62,8 +69,9 @@ export function exhibition(
       },
     };
   };
-  const own = teamOf((teamId && world.teams[teamId]?.clubId) ?? "");
-  const opponent = teamOf(opponentId);
+  const ownId = (teamId && world.teams[teamId]?.clubId) ?? "";
+  const own = teamOf(ownId, (squad) => teamFrom(plan, squad));
+  const opponent = teamOf(opponentId, (squad) => chooseTeam(squad));
   const [home, away] = venue === "home" ? [own, opponent] : [opponent, own];
   const pitch = standardPitch;
   return {
@@ -76,6 +84,6 @@ export function exhibition(
       home: home.team,
       away: away.team,
     },
-    teams: { pitch, home: home.view, away: away.view },
+    teams: { pitch, side: venue, home: home.view, away: away.view },
   };
 }

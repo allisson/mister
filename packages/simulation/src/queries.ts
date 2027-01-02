@@ -21,6 +21,7 @@ import {
 import { matchEnd, stageOf, standingsOf } from "./editions";
 import { endingContracts, gameEvents, yearOf } from "./events";
 import { careerStart } from "./new-career";
+import { familiarity } from "./plan";
 import { seniorTeam } from "./teams";
 
 // What the interface may see. Ability, potential and hidden attributes never leave here, and
@@ -411,7 +412,7 @@ function playerRow(person: Person, player: Player, contract: Contract | undefine
       .sort(([, a], [, b]) => b - a)
       .map(([position, rating]) => ({
         position,
-        level: rating >= 1700 ? "natural" : rating >= 1300 ? "adapted" : "makeshift",
+        level: familiarity(rating),
       })),
     fitness: Math.round(player.fitness / 100),
     morale:

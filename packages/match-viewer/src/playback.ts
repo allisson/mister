@@ -1,10 +1,11 @@
-import type { MatchEvent, Period } from "@mister/match-engine";
+import type { MatchEvent, Period, Side } from "@mister/match-engine";
 import type { Footage } from "./footage";
 import { aftermath, type Highlight, highlightsOf, type ViewingMode } from "./highlights";
 
 export const speeds = [1, 2, 4, 8, 16] as const;
 export type Speed = (typeof speeds)[number];
 export type Goal = Extract<MatchEvent, { type: "goal" }>;
+export type Injury = Extract<MatchEvent, { type: "injury" }>;
 
 /** Seconds the clock takes to run from one highlight to the next. */
 const skipLength = 2.4;
@@ -29,6 +30,10 @@ export class Playback {
   speed: Speed = 1;
   hasReplays = true;
   isPlaying = true;
+  /** The side whose injuries stop the match, because nobody else decides who comes on. */
+  decidesFor: Side | undefined;
+  /** The injury that waits for a decision. */
+  injury: Injury | undefined;
   /** Between two periods. The match waits for the manager. */
   isBreak = false;
   isOver = false;
@@ -45,14 +50,27 @@ export class Playback {
   private highlights: Highlight[] = [];
 
   constructor(
-    readonly footage: Footage,
+    private film: Footage,
     private viewingMode: ViewingMode,
+    decidesFor?: Side,
   ) {
-    const [first] = footage.periods;
+    this.decidesFor = decidesFor;
+    const [first] = film.periods;
     if (!first) throw new Error("No footage");
     this.period = first;
     this.chooseHighlights();
     if (viewingMode === "instant") this.finish();
+  }
+
+  get footage(): Footage {
+    return this.film;
+  }
+
+  /** Goes on from the same moment with what happens after a change. */
+  goOn(film: Footage) {
+    this.film = film;
+    this.injury = undefined;
+    this.chooseHighlights();
   }
 
   get mode(): ViewingMode {
@@ -104,16 +122,18 @@ export class Playback {
   /** Moves on by some seconds of the real world. */
   step(seconds: number) {
     if (!this.isPlaying || this.isBreak || this.isOver) return;
+    this.injury = undefined;
     const { replay, current } = this;
-    const end = this.footage.endOf(this.period);
+    const injury = this.nextInjury;
+    const end = injury?.time ?? this.footage.endOf(this.period);
     if (replay) {
       replay.time += seconds * 1000 * replay.rate;
       if (replay.time >= replay.to) this.endReplay();
     } else if (this.isText) {
       this.time = Math.min(end, this.time + seconds * textPace * this.speed);
-      if (this.time >= end) this.endPeriod();
+      if (this.time >= end) this.reachEnd(injury);
     } else if (current) {
-      const next = Math.min(current.to, this.time + seconds * 1000 * this.speed);
+      const next = Math.min(current.to, end, this.time + seconds * 1000 * this.speed);
       const goal = this.hasReplays
         ? this.goals.find(
             (goal) => this.time < this.replayTime(goal) && this.replayTime(goal) <= next,
@@ -124,9 +144,9 @@ export class Playback {
       if (goal) {
         const from = Math.max(0, goal.time - 3200);
         this.startReplay({ time: from, to: goal.time + 1800, rate: 0.5, goal });
-      }
+      } else if (injury && next >= end) this.reachEnd(injury);
     } else {
-      this.skipAhead(seconds, end);
+      this.skipAhead(seconds, end, injury);
     }
   }
 
@@ -141,12 +161,8 @@ export class Playback {
 
   startNextPeriod() {
     const { periods } = this.footage;
-    this.period = periods[periods.indexOf(this.period) + 1] ?? this.period;
-    this.time = 0;
-    this.isBreak = false;
+    this.startPeriod(periods[periods.indexOf(this.period) + 1] ?? this.period);
     this.isPlaying = true;
-    this.seen = undefined;
-    this.chooseHighlights();
   }
 
   /** Shows the last seconds again. Without any to show, nothing happens. */
@@ -176,7 +192,19 @@ export class Playback {
     this.changePicture();
   }
 
+  /** Goes to the end, or to the next injury that needs a decision. */
   finish() {
+    const { periods } = this.footage;
+    this.replay = undefined;
+    for (const period of periods.slice(periods.indexOf(this.period))) {
+      if (period !== this.period) this.startPeriod(period);
+      const injury = this.nextInjury;
+      if (injury) {
+        this.isBreak = false;
+        this.reachEnd(injury);
+        return;
+      }
+    }
     this.period = this.footage.periods.at(-1) ?? this.period;
     this.time = this.footage.endOf(this.period);
     this.replay = undefined;
@@ -187,6 +215,35 @@ export class Playback {
 
   private get current(): Highlight | undefined {
     return this.highlights.find(({ from, to }) => from <= this.time && this.time < to);
+  }
+
+  private get nextInjury(): Injury | undefined {
+    return this.footage.events.find(
+      (event): event is Injury =>
+        event.type === "injury" &&
+        event.side === this.decidesFor &&
+        event.period === this.period &&
+        event.time > this.time,
+    );
+  }
+
+  private startPeriod(period: Period) {
+    this.period = period;
+    this.time = 0;
+    this.isBreak = false;
+    this.seen = undefined;
+    this.chooseHighlights();
+  }
+
+  private reachEnd(injury: Injury | undefined) {
+    if (!injury) {
+      this.endPeriod();
+      return;
+    }
+    this.time = injury.time;
+    this.injury = injury;
+    this.isPlaying = false;
+    this.skip = undefined;
   }
 
   private get goals(): Goal[] {
@@ -206,8 +263,8 @@ export class Playback {
     this.cuts++;
   }
 
-  private skipAhead(seconds: number, end: number) {
-    const next = this.highlights.find(({ from }) => from > this.time);
+  private skipAhead(seconds: number, end: number, injury: Injury | undefined) {
+    const next = this.highlights.find(({ from }) => from > this.time && from <= end);
     const to = next?.from ?? end;
     this.skip ??= { from: this.time, elapsed: 0 };
     this.skip.elapsed += seconds * Math.max(1, this.speed / 2);
@@ -219,7 +276,7 @@ export class Playback {
     if (next) {
       this.seen = this.time;
       this.cuts++;
-    } else this.endPeriod();
+    } else this.reachEnd(injury);
   }
 
   private endPeriod() {

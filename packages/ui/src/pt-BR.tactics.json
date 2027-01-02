@@ -1,0 +1,466 @@
+{
+  "title": "Tática",
+  "inUse": "Tática em uso",
+  "manage": "Gerenciar táticas",
+  "manageShort": "Gerenciar",
+  "parts": "Partes da tática",
+  "tab": {
+    "lineup": "Escalação",
+    "instructions": "Instruções",
+    "setPieces": "Bolas paradas"
+  },
+  "formation": "Formação",
+  "adjusted": "{{formation}} ajustada",
+  "assistant": "Auxiliar escala",
+  "assistantTitle": "O auxiliar montou o time",
+  "assistantBody": "Escolheu quem joga melhor em cada posição. O banco tem um goleiro e os melhores que sobraram.",
+  "assistantMisplaced_one": "{{count}} titular ficou fora de posição, porque falta gente para essa vaga.",
+  "assistantMisplaced_other": "{{count}} titulares ficaram fora de posição, porque falta gente para essas vagas.",
+  "cannotPlay": "Esta escalação não pode jogar",
+  "problem": {
+    "noKeeper": "Falta um goleiro.",
+    "missing": "Faltam jogadores: {{count}} de 11 titulares.",
+    "benchFull": "O banco tem {{count}} jogadores. O limite é {{limit}}.",
+    "notInSquad": "{{name}} não está mais no elenco."
+  },
+  "hint": "Toque em dois jogadores para trocar. Arraste para mudar o lugar de uma vaga. No teclado, as setas movem a vaga.",
+  "hintLive": "Toque em dois jogadores para trocar. Arraste para mudar o lugar de uma vaga. Quem entra sai da aba Substituições.",
+  "pitch": "Campo",
+  "vacancy": "Vaga",
+  "vacant": "Vaga aberta",
+  "captainMark": "C",
+  "captain": "Capitão",
+  "captainSuffix": "capitão",
+  "pickSwap": "Toque em outro jogador para trocar.",
+  "pickFill": "Toque em quem vai ocupar a vaga.",
+  "pickOut": "Toque em quem sai do time.",
+  "asPosition": "{{position}}: {{level}}",
+  "never": "nunca jogou",
+  "open": "Função e instruções",
+  "bench": "Banco · {{count}} de {{limit}}",
+  "out": "Fora da partida · {{count}}",
+  "benchEmpty": "Ninguém no banco.",
+  "toBench": "Levar {{name}} ao banco",
+  "offBench": "Tirar {{name}} do banco",
+  "undo": "Desfazer",
+  "closeNotice": "Fechar aviso",
+  "said": {
+    "put": "{{name}} entrou em {{position}}.",
+    "misplaced": "{{name}} entrou em {{position}}, fora de posição.",
+    "bench": "Banco alterado.",
+    "formation": "{{formation}}: todos em posições que conhecem.",
+    "formationMisplaced_one": "{{formation}}: {{count}} jogador fora de posição, com “!”.",
+    "formationMisplaced_other": "{{formation}}: {{count}} jogadores fora de posição, com “!”.",
+    "moved": "Vaga movida: {{position}}.",
+    "assistant": "Escalação do auxiliar aplicada.",
+    "used": "“{{name}}” em uso.",
+    "created": "“{{name}}” criada e em uso.",
+    "imported": "“{{name}}” importada.",
+    "removed": "Tática excluída.",
+    "renamed": "Nome alterado."
+  },
+  "more": "Mais 8 instruções",
+  "less": "Mostrar menos",
+  "team": {
+    "mentality": {
+      "label": "Mentalidade",
+      "-2": {
+        "name": "Muito defensiva",
+        "detail": "Quase todos ficam atrás da bola."
+      },
+      "-1": {
+        "name": "Defensiva",
+        "detail": "Menos gente no ataque e menos riscos."
+      },
+      "0": {
+        "name": "Equilibrada",
+        "detail": "Ataca e defende com o mesmo cuidado."
+      },
+      "1": {
+        "name": "Ofensiva",
+        "detail": "Mais gente no ataque e mais espaço atrás."
+      },
+      "2": {
+        "name": "Muito ofensiva",
+        "detail": "Arrisca tudo. Use quando precisar do gol."
+      }
+    },
+    "tempo": {
+      "label": "Ritmo",
+      "-1": {
+        "name": "Lento",
+        "detail": "Segura a bola e espera o espaço. Cansa menos."
+      },
+      "0": {
+        "name": "Normal",
+        "detail": "Decide no tempo de cada jogada."
+      },
+      "1": {
+        "name": "Rápido",
+        "detail": "Solta a bola logo. Cansa mais."
+      }
+    },
+    "width": {
+      "label": "Largura",
+      "-1": {
+        "name": "Estreita",
+        "detail": "Jogadores próximos e jogo pelo meio."
+      },
+      "0": {
+        "name": "Normal",
+        "detail": "Ocupa o campo como a formação pede."
+      },
+      "1": {
+        "name": "Aberta",
+        "detail": "Estica o adversário. Abre espaço no meio."
+      }
+    },
+    "line": {
+      "label": "Linha defensiva",
+      "-1": {
+        "name": "Recuada",
+        "detail": "Protege a área e chama o adversário."
+      },
+      "0": {
+        "name": "Normal",
+        "detail": "Acompanha a bola."
+      },
+      "1": {
+        "name": "Adiantada",
+        "detail": "Encurta o campo. Exige zagueiros rápidos."
+      }
+    },
+    "pressing": {
+      "label": "Pressão",
+      "-1": {
+        "name": "Baixa",
+        "detail": "Espera no próprio campo e poupa energia."
+      },
+      "0": {
+        "name": "Normal",
+        "detail": "Pressiona quem chega perto."
+      },
+      "1": {
+        "name": "Alta",
+        "detail": "Persegue a saída de bola. Cansa bem mais."
+      }
+    },
+    "marking": {
+      "label": "Marcação",
+      "-1": {
+        "name": "Por zona",
+        "detail": "Cada um cuida do seu espaço."
+      },
+      "0": {
+        "name": "Mista",
+        "detail": "Zona no meio e individual perto do gol."
+      },
+      "1": {
+        "name": "Individual",
+        "detail": "Cada um segue o seu adversário."
+      }
+    },
+    "passing": {
+      "label": "Passe",
+      "-1": {
+        "name": "Curto",
+        "detail": "Toca perto."
+      },
+      "0": {
+        "name": "Misto",
+        "detail": "Alterna conforme a jogada."
+      },
+      "1": {
+        "name": "Longo",
+        "detail": "Procura o lançamento."
+      }
+    },
+    "side": {
+      "label": "Direção do ataque",
+      "-1": {
+        "name": "Esquerda",
+        "detail": "Procura o lado esquerdo."
+      },
+      "0": {
+        "name": "Equilibrada",
+        "detail": "Usa o campo todo."
+      },
+      "1": {
+        "name": "Direita",
+        "detail": "Procura o lado direito."
+      }
+    },
+    "transition": {
+      "label": "Ao recuperar a bola",
+      "-1": {
+        "name": "Segurar",
+        "detail": "Recompõe antes de atacar."
+      },
+      "0": {
+        "name": "Normal",
+        "detail": "Decide pela jogada."
+      },
+      "1": {
+        "name": "Contra-atacar",
+        "detail": "Ataca logo, antes de o adversário voltar."
+      }
+    },
+    "offsideTrap": {
+      "label": "Linha de impedimento",
+      "-1": {
+        "name": "Não usar",
+        "detail": "A defesa acompanha quem corre."
+      },
+      "0": {
+        "name": "Às vezes",
+        "detail": "Sobe junto quando dá."
+      },
+      "1": {
+        "name": "Sempre",
+        "detail": "Sobe junto sempre. Um erro deixa o rival livre."
+      }
+    },
+    "time": {
+      "label": "Uso do tempo",
+      "-1": {
+        "name": "Acelerar",
+        "detail": "Repõe a bola rápido."
+      },
+      "0": {
+        "name": "Normal",
+        "detail": "Repõe no tempo normal."
+      },
+      "1": {
+        "name": "Gastar",
+        "detail": "Demora nas reposições."
+      }
+    },
+    "freedom": {
+      "label": "Liberdade",
+      "-1": {
+        "name": "Pouca",
+        "detail": "Cada um guarda a sua posição."
+      },
+      "0": {
+        "name": "Normal",
+        "detail": "Sai da posição quando vê espaço."
+      },
+      "1": {
+        "name": "Muita",
+        "detail": "Procura a bola e corre mais para o ataque."
+      }
+    },
+    "buildup": {
+      "label": "Saída de bola",
+      "-1": {
+        "name": "Direta",
+        "detail": "O goleiro lança para frente."
+      },
+      "0": {
+        "name": "Mista",
+        "detail": "O goleiro escolhe."
+      },
+      "1": {
+        "name": "Pelo chão",
+        "detail": "Começa com os zagueiros."
+      }
+    }
+  },
+  "delegate": "Auxiliar faz substituições",
+  "delegateDetail": "Troca lesionados e cansados quando você não pede nada. Sem ele, uma lesão pausa a partida.",
+  "role": {
+    "standard": {
+      "name": "Padrão",
+      "detail": "Joga como a posição pede, sem nada especial."
+    },
+    "sweeperKeeper": {
+      "name": "Goleiro-líbero",
+      "detail": "Joga mais adiantado e começa as jogadas."
+    },
+    "ballPlayingDefender": {
+      "name": "Zagueiro construtor",
+      "detail": "Sai jogando com passes à frente em vez de só tocar perto."
+    },
+    "attackingFullBack": {
+      "name": "Lateral ofensivo",
+      "detail": "Sobe pelo lado e cruza. Deixa espaço nas costas."
+    },
+    "holdingMidfielder": {
+      "name": "Volante de contenção",
+      "detail": "Fica à frente da defesa e não sobe."
+    },
+    "deepPlaymaker": {
+      "name": "Armador recuado",
+      "detail": "Busca a bola atrás e distribui o jogo."
+    },
+    "attackingPlaymaker": {
+      "name": "Armador avançado",
+      "detail": "Procura o último passe perto da área."
+    },
+    "boxToBox": {
+      "name": "Meia área a área",
+      "detail": "Defende na própria área e chega na outra."
+    },
+    "winger": {
+      "name": "Ponta aberto",
+      "detail": "Fica aberto, vai para cima e cruza."
+    },
+    "insideForward": {
+      "name": "Ponta invertido",
+      "detail": "Corta para dentro e finaliza."
+    },
+    "targetForward": {
+      "name": "Centroavante de referência",
+      "detail": "Fica entre os zagueiros e espera a bola."
+    },
+    "falseNine": {
+      "name": "Falso nove",
+      "detail": "Recua para tabelar e abre espaço para quem vem de trás."
+    }
+  },
+  "roleLabel": "Função",
+  "position": "Posição",
+  "proficiencyLabel": "Domínio da função",
+  "proficiency": {
+    "high": "Domina",
+    "fair": "Cumpre",
+    "low": "Fraco",
+    "none": "Não se aplica"
+  },
+  "roleOption": "{{role}} ({{level}})",
+  "conflict": "Conflito com a equipe",
+  "conflictText": {
+    "risk": "Pede passes arriscados, e a equipe joga com passe curto. Vale a do jogador.",
+    "runs": "Pede corridas ao ataque, e a equipe está defensiva. Vale a do jogador.",
+    "cross": "Pede cruzamentos, e a equipe joga estreita. Vale a do jogador."
+  },
+  "individual": "Instruções individuais",
+  "trait": {
+    "runs": "Corridas nas costas da defesa",
+    "cover": "Cobertura",
+    "dribble": "Drible",
+    "risk": "Passes arriscados",
+    "shoot": "Finalização",
+    "cross": "Cruzamento"
+  },
+  "level": {
+    "-1": "Menos",
+    "0": "Normal",
+    "1": "Mais"
+  },
+  "fromRole": "Vem da função.",
+  "changed": "Você mudou. A função pede: {{level}}.",
+  "reset": "Voltar à função",
+  "done": "Pronto",
+  "takers": "Cobradores",
+  "takersDetail": "Cobra o primeiro da lista que estiver em campo. Sem ninguém na lista, cobra o melhor.",
+  "setPiece": {
+    "penalty": "Pênaltis",
+    "freeKick": "Faltas perto do gol",
+    "leftCorner": "Escanteios da esquerda",
+    "rightCorner": "Escanteios da direita"
+  },
+  "order": "{{count}}º",
+  "raise": "Subir {{name}}",
+  "drop": "Tirar {{name}}",
+  "addTaker": "Adicionar cobrador",
+  "addTakerTo": "Adicionar cobrador: {{piece}}",
+  "captainDetail": "A liderança dele pesa nos pênaltis e nos minutos finais de jogos apertados.",
+  "spots": "Posição nos escanteios e faltas",
+  "attack": "No ataque",
+  "defense": "Na defesa",
+  "attackOf": "No ataque: {{name}}",
+  "defenseOf": "Na defesa: {{name}}",
+  "attacking": {
+    "standard": "Padrão",
+    "box": "Na área",
+    "nearPost": "Primeiro pau",
+    "farPost": "Segundo pau",
+    "edge": "Rebote",
+    "back": "Recuado"
+  },
+  "defending": {
+    "standard": "Padrão",
+    "mark": "Marcar um rival",
+    "nearPost": "Primeiro pau",
+    "wall": "Barreira",
+    "counter": "Contra-ataque"
+  },
+  "list": "Táticas",
+  "listCount": "{{count}} de {{limit}}. A escolhida vale na próxima partida.",
+  "inUseMark": "em uso",
+  "use": "Usar",
+  "useNamed": "Usar {{name}}",
+  "new": "Nova",
+  "newName": "Nova tática",
+  "duplicate": "Duplicar a atual",
+  "copyName": "{{name}} (cópia)",
+  "rename": "Renomear",
+  "name": "Nome",
+  "remove": "Excluir a atual",
+  "full": "Você já tem {{limit}} táticas. Exclua uma para criar ou importar outra.",
+  "removeTitle": "Excluir “{{name}}”?",
+  "removeBody": "A escalação continua. Passa a valer a tática “{{next}}”.",
+  "removeConfirm": "Excluir",
+  "file": "Arquivo",
+  "fileDetail": "Leva só a tática, sem jogadores. Serve em qualquer carreira.",
+  "export": "Exportar a atual",
+  "import": "Importar arquivo",
+  "importTitle": "Importar tática",
+  "importBody": "Entra na lista ao lado das suas. A tática em uso não muda.",
+  "importConfirm": "Importar",
+  "specialRoles": "Funções especiais",
+  "mentalityLabel": "Mentalidade",
+  "refused": "Arquivo não importado",
+  "otherFile": "Escolher outro arquivo",
+  "fileProblem": {
+    "notATactic": "Este arquivo não é uma tática do Mister. Nada foi alterado.",
+    "newerVersion": "Esta tática foi feita por uma versão mais nova do jogo. Atualize o Mister e tente de novo.",
+    "invalid": "A tática deste arquivo está incompleta ou foi alterada. Nada foi alterado na carreira.",
+    "tooManyPlaces": "A formação tem mais de 11 vagas. Nada foi alterado.",
+    "tooLarge": "O arquivo é grande demais para uma tática. Nada foi alterado."
+  },
+  "live": {
+    "change": "Mudar o time",
+    "paused": "Partida pausada em {{clock}}",
+    "pausedBreak": "Intervalo",
+    "what": "O que mudar",
+    "subs": "Substituições",
+    "tactic": "Tática",
+    "left": "Trocas",
+    "windows": "Paradas",
+    "remaining": "{{left}} de {{limit}} restantes",
+    "breakFree": "No intervalo, a troca não gasta parada.",
+    "off": "Quem sai",
+    "on": "Quem entra no lugar de {{name}}",
+    "back": "Voltar",
+    "waits": "Aguarda a próxima parada",
+    "pair": "{{on}} no lugar de {{off}}",
+    "cancel": "Cancelar",
+    "cancelPair": "Cancelar a entrada de {{name}}",
+    "leaving": "Vai sair",
+    "entering": "Já vai entrar",
+    "injured": "Lesão",
+    "booked": "Amarelo",
+    "energy": "{{count}}% de energia",
+    "goneSubstituted": "Já foi substituído e não pode voltar",
+    "goneSentOff": "Foi expulso e não pode voltar",
+    "noneLeft": "Você já usou todas as trocas.",
+    "noWindowLeft": "Você já usou todas as paradas. Ainda dá para trocar no intervalo.",
+    "injuryTitle": "{{name}} se lesionou",
+    "injuryBody": "Escolha quem entra. Sem troca, o time fica com um a menos.",
+    "onlyThisMatch": "O que mudar aqui vale só nesta partida.",
+    "openFormation": "Abrir formação e funções",
+    "formationTitle": "Formação e funções",
+    "apply": "Aplicar e continuar",
+    "applyBreak": "Aplicar",
+    "applying": "Aplicando…",
+    "resume": "Continuar partida",
+    "resumeBreak": "Fechar",
+    "waiting_one": "{{count}} troca aguarda parada",
+    "waiting_other": "{{count}} trocas aguardam parada",
+    "refused": "Não deu para aplicar: a situação da partida mudou. Confira as trocas."
+  },
+  "liveMisplaced_one": "{{count}} jogador fora de posição, com “!”.",
+  "liveMisplaced_other": "{{count}} jogadores fora de posição, com “!”."
+}

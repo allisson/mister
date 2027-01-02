@@ -1,11 +1,11 @@
-import type { Player } from "@mister/core";
+import { neutralInstructions, type Player, type TeamInstructions } from "@mister/core";
 import { demoDatabase, generateWorld } from "@mister/generator";
 import {
   chooseTeam,
-  formations,
   type MatchInput,
   type MatchTeam,
   type Place,
+  placesOf,
   type Side,
   standardPitch,
   standardRules,
@@ -22,6 +22,8 @@ export interface LabMatch {
   homeAdvantage: number;
   /** Changes the formation of the subject. */
   shape?: (places: readonly Place[]) => readonly Place[];
+  /** What the subject is told to do. The rest stays neutral. */
+  orders?: Partial<TeamInstructions>;
 }
 
 const clubs = 20;
@@ -76,15 +78,24 @@ const outfield =
       place.position === "goalkeeper" ? place : { ...place, ...change(place) },
     );
 
-/** What the subject changes in each tactical scenario. Roles and instructions come with phase 11. */
+/** What the subject changes in each tactical scenario. */
 const shapes = {
   "442": (places: readonly Place[]) => places,
-  "433": () => formations["4-3-3"],
-  "532": () => formations["5-3-2"],
+  "433": () => placesOf("4-3-3"),
+  "532": () => placesOf("5-3-2"),
   wide: outfield(({ y }) => ({ y: 0.5 + (y - 0.5) * 1.25 })),
   narrow: outfield(({ y }) => ({ y: 0.5 + (y - 0.5) * 0.7 })),
   high: outfield(({ x }) => ({ x: x + 0.1 })),
   deep: outfield(({ x }) => ({ x: x - 0.1 })),
+};
+
+const orders: Readonly<Record<string, Partial<TeamInstructions>>> = {
+  narrow: { width: -1 },
+  wide: { width: 1 },
+  waiting: { pressing: -1 },
+  pressing: { pressing: 1 },
+  defensive: { mentality: -2 },
+  attacking: { mentality: 2 },
 };
 
 export const scenarios: Readonly<Record<string, readonly LabMatch[]>> = Object.fromEntries(
@@ -103,6 +114,12 @@ export const scenarios: Readonly<Record<string, readonly LabMatch[]>> = Object.f
         pairs(spread(30)).map((match) => ({ ...match, homeAdvantage: 1, shape })),
       ]),
     ),
+    ...Object.fromEntries(
+      Object.entries(orders).map(([name, orders]) => [
+        `orders-${name}`,
+        pairs(spread(30)).map((match) => ({ ...match, homeAdvantage: 1, orders })),
+      ]),
+    ),
   }).map(([scenario, matches]) => [
     scenario,
     matches.map((match, index) => ({ scenario, index, ...match })),
@@ -111,15 +128,26 @@ export const scenarios: Readonly<Record<string, readonly LabMatch[]>> = Object.f
 
 /**
  * Matches with the same number share their seed in every tactical scenario, so that only the
- * formation tells them apart. The two venues of a pair share it too.
+ * formation or the instructions tell them apart. The two venues of a pair share it too.
  */
-export function inputOf({ scenario, index, home, away, subject, homeAdvantage, shape }: LabMatch) {
-  const [kind] = scenario.split("-");
+export function inputOf({
+  scenario,
+  index,
+  home,
+  away,
+  subject,
+  homeAdvantage,
+  shape,
+  orders,
+}: LabMatch) {
+  const [first] = scenario.split("-");
+  const kind = first === "orders" ? "shape" : first;
   const team = (club: number, side: Side): MatchTeam => {
     const squad = squads[club - 1] as Player[];
-    return shape && side === subject
-      ? chooseTeam(squad, true, shape(formations["4-4-2"]))
-      : (teams[club - 1] as MatchTeam);
+    const usual = teams[club - 1] as MatchTeam;
+    if (side !== subject) return usual;
+    if (orders) return { ...usual, instructions: { ...neutralInstructions, ...orders } };
+    return shape ? chooseTeam(squad, true, shape(placesOf("4-4-2"))) : usual;
   };
   const input: MatchInput = {
     id: "LAB",

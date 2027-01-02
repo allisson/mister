@@ -66,6 +66,9 @@ export function useAdvance(
     [game],
   );
 
+  /** Waits for the commands on their way, for a question that depends on them. */
+  const stored = useCallback(() => last.current, []);
+
   /** `holidayUntil` is a calendar date. Without it the game stops at the next notice. */
   const startAdvance = useCallback(
     async (holidayUntil: string | null = null) => {
@@ -112,5 +115,5 @@ export function useAdvance(
     [game, career, attempt, refresh, dismiss, send],
   );
 
-  return { progress, stopped, startAdvance, stopAdvance, send };
+  return { progress, stopped, startAdvance, stopAdvance, send, stored };
 }

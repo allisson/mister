@@ -14,6 +14,7 @@ import { processCommand, withEditions } from "@mister/simulation";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testManifest, testPng, zipFile } from "../../data-packs/src/testing";
+import { chooseTeam } from "../../match-engine/src";
 import { createTestCareer, testCommand, testHandlers } from "../../simulation/src/scenario";
 import { type CareerSession, MisterStorage, type StorageError } from ".";
 import { MisterDatabase } from "./database";
@@ -291,10 +292,10 @@ describe("recovery", () => {
 });
 
 describe("migration", () => {
-  // Version 1 had no queue or messages, and version 2 no competitions or editions.
-  const old = ({ queue, messages, competitions, editions, ...career }: Career) =>
+  // Version 1 had no queue or messages, version 2 no competitions or editions, and 3 no plan.
+  const old = ({ queue, messages, competitions, editions, plan, ...career }: Career) =>
     JSON.stringify({ ...career, schemaVersion: 1, engineVersion: 1 });
-  const second = ({ competitions, editions, ...career }: Career) =>
+  const second = ({ competitions, editions, plan, ...career }: Career) =>
     JSON.stringify({ ...career, schemaVersion: 2, engineVersion: 1 });
 
   it("promotes a migrated copy and keeps the original", async () => {
@@ -335,12 +336,30 @@ describe("migration", () => {
     const career = { ...createTestCareer(), id: careerId, clock, world };
     await database.contents.put({ id: careerId, json: second(career) });
     const session = await open(careerId);
-    expect(session.career).toMatchObject({ schemaVersion: 3, engineVersion: 2, messages: [] });
+    expect(session.career).toMatchObject({ schemaVersion: 4, engineVersion: 2, messages: [] });
     expect(session.career.editions).toHaveLength(count);
     expect(session.career.queue.map(({ type }) => type)).toEqual(count ? ["matches"] : []);
     expect(session.career.editions.every(({ matches }) => !matches[0]?.score)).toBe(true);
     const original = (await storage.saves(careerId)).find(({ kind }) => kind === "outdated");
     expect((await database.contents.get(original?.id ?? ""))?.json).toBe(second(career));
+  });
+
+  it("gives a career without tactics the team that was being picked for it", async () => {
+    const { world } = base;
+    const team = Object.values(world.teams)[0];
+    if (!team) throw new Error("No team");
+    const careerId = await newCareer({ world });
+    const { plan: _, ...career } = { ...createTestCareer(), id: careerId, world, teamId: team.id };
+    const json = JSON.stringify({ ...career, schemaVersion: 3 });
+    await database.contents.put({ id: careerId, json });
+    const { plan } = (await open(careerId)).career;
+    const picked = chooseTeam(team.squad.flatMap((id) => world.players[id] ?? []));
+    expect(plan.tactics.map(({ formation }) => formation)).toEqual(["4-4-2"]);
+    expect(new Set(plan.lineup.starters)).toEqual(
+      new Set(picked.lineup.map(({ playerId }) => playerId)),
+    );
+    expect(plan.lineup.bench).toEqual(picked.bench);
+    expect(plan.assistantSubstitutes).toBe(true);
   });
 
   it("goes back to the original and exports it, migrating a copy again", async () => {
@@ -364,15 +383,15 @@ describe("migration", () => {
     await database.contents.toCollection().modify({ json: old(createTestCareer()) });
     const before = await dump();
     const broken = new MisterStorage(name, {
-      current: 3,
-      migrations: { 1: (career) => career, 2: (career) => career },
+      current: 4,
+      migrations: { 1: (career) => career, 2: (career) => career, 3: (career) => career },
     });
     expect(await reasonOf(broken.openCareer(careerId))).toBe("damaged");
     expect(await dump()).toBe(before);
   });
 
   it.each([
-    ["schemaVersion", 4],
+    ["schemaVersion", 5],
     ["engineVersion", 3],
   ])("refuses a newer %s, without rollback", async (field, version) => {
     const careerId = await newCareer();
@@ -530,7 +549,7 @@ describe("archives", () => {
     [
       "a career from a newer version",
       "newerVersion",
-      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 4 })),
+      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 5 })),
       true,
     ],
     [

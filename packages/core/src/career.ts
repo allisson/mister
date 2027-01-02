@@ -3,6 +3,7 @@ import { competitionSchema, editionSchema } from "./competition";
 import { instantSchema, isKnownTimeZone } from "./dates";
 import { type Club, type World, worldSchema } from "./entities";
 import { careerIdSchema, entityIdSchemas } from "./ids";
+import { planSchema } from "./plan";
 import { receiptSchema } from "./protocol";
 import { randomStateSchema } from "./random";
 import { messageSchema, scheduledEventSchema } from "./schedule";
@@ -14,7 +15,7 @@ export const engineVersion = 2;
 
 /** Plain data only, so a career can be cloned, stored and compared as JSON. */
 export const careerSchema = z.strictObject({
-  schemaVersion: z.literal(3),
+  schemaVersion: z.literal(4),
   engineVersion: z.int().positive(),
   id: careerIdSchema,
   // Normalized so that the same accented text gives the same world on every keyboard.
@@ -24,6 +25,8 @@ export const careerSchema = z.strictObject({
   managerId: entityIdSchemas.person,
   /** The team the manager is in charge of. Null while unemployed. */
   teamId: entityIdSchemas.team.nullable(),
+  /** How that team plays. */
+  plan: planSchema,
   clock: instantSchema,
   revision: z.int().nonnegative(),
   nextEntityNumber: z.int().positive(),

@@ -284,7 +284,7 @@ describe("an exhibition match", () => {
     await game.startExhibition(asked);
     expect(await play()).toEqual(events);
 
-    expect(await reasonOf(game.filmExhibition())).toBe("notFound");
+    expect(await game.filmExhibition()).toEqual({ events: [], reels: [], isFinished: true });
     expect((await game.currentCareer()).revision).toBe(0);
     expect(await (await game.exportCareer(id)).bytes()).toHaveLength(before.length);
   });

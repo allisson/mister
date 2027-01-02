@@ -1,12 +1,24 @@
+import type { Tactic } from "@mister/core";
 import type { Period } from "@mister/match-engine";
 import { type Playback, type Speed, speeds, type ViewingMode } from "@mister/match-viewer";
 import type { CameraName } from "@mister/match-viewer/scene";
-import type { Exhibition } from "@mister/simulation";
-import { Button, Dialog, Icon, IconButton, SelectField, textOn, useTranslation } from "@mister/ui";
+import type { Exhibition, LiveChange, LiveTeam, Moment } from "@mister/simulation";
+import {
+  Button,
+  Dialog,
+  Icon,
+  IconButton,
+  SelectField,
+  textOn,
+  useTacticsText,
+  useTranslation,
+} from "@mister/ui";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { shortName } from "../../format";
 import { ClubCrest } from "../shared";
+import type { Players } from "../tactics/moves";
+import { ChangesDialog } from "./ChangesDialog";
 import { clockText, goalsOf, minuteText, playersOf } from "./commentary";
 import { Options, type ViewerSettings } from "./Options";
 import { Commentary, PanelBody, PanelTabs, type Tab } from "./Panel";
@@ -14,6 +26,15 @@ import { type DrawFrame, Pitch } from "./Pitch";
 
 const desktop = "(width >= 64rem)";
 const lying = "(orientation: landscape)";
+
+/** What the manager can do during a match. */
+export interface Manage {
+  players: Players;
+  tactics: readonly Tactic[];
+  look: (moment: Moment) => Promise<LiveTeam | undefined>;
+  /** Plays again from the moment on. Returns whether the change was possible. */
+  apply: (moment: Moment, change: LiveChange) => Promise<boolean>;
+}
 
 /** The field over the panel, the field on the whole screen, or both side by side. */
 type Layout = "upright" | "lying" | "desktop";
@@ -43,6 +64,7 @@ const momentOf = (playback: Playback) =>
     playback.isSkipping,
     !!playback.replay,
     playback.goal?.sequence,
+    playback.injury?.sequence,
   ].join();
 
 /**
@@ -54,6 +76,7 @@ export function MatchScreen({
   teams,
   settings,
   onSettings,
+  manage,
   onEnd,
   onLeave,
 }: {
@@ -61,13 +84,19 @@ export function MatchScreen({
   teams: Exhibition;
   settings: ViewerSettings;
   onSettings: (settings: ViewerSettings) => void;
+  /** Undefined for a match that only goes over what already happened. */
+  manage: Manage | undefined;
   onEnd: () => void;
   onLeave: () => void;
 }) {
   const { t } = useTranslation();
   const layout = useLayout();
   const [, update] = useReducer((count: number) => count + 1, 0);
-  const [dialog, setDialog] = useState<"options" | "leave">();
+  const [dialog, setDialog] = useState<"options" | "leave" | "changes">();
+  const [team, setTeam] = useState<LiveTeam>();
+  /** Substitutions that were asked for, until the next change. */
+  const [asked, setAsked] = useState<LiveChange["substitutions"]>([]);
+  const tt = useTacticsText();
   const [tab, setTab] = useState<Tab>("commentary");
   const [camera, setCamera] = useState<CameraName>("side");
   const [isLost, setLost] = useState(false);
@@ -142,7 +171,37 @@ export function MatchScreen({
       playback.mode = mode;
     });
 
+  const momentNow = (): Moment => ({
+    period: playback.period,
+    time: playback.time,
+    isBreak: playback.isBreak,
+  });
+  const openChanges = () => {
+    if (!manage) return;
+    act(() => playback.endReplay());
+    setTeam(undefined);
+    setDialog("changes");
+    manage.look(momentNow()).then((team) => (team ? setTeam(team) : setDialog(undefined)));
+  };
+  const resume = () => {
+    setDialog(undefined);
+    act(() => {
+      // In the instant result there is nothing to watch until the next decision.
+      if (playback.mode === "instant") playback.finish();
+      else if (!playback.isBreak) playback.isPlaying = true;
+    });
+  };
+  const { injury } = playback;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new injury asks for a decision
+  useEffect(() => {
+    if (injury) openChanges();
+  }, [injury]);
+
   const { period, time, isPlaying, isBreak, isText, mode, past: events } = playback;
+  const made = new Set(
+    events.flatMap((event) => (event.type === "substitution" ? event.onId : [])),
+  );
+  const waiting = isBreak ? 0 : asked.filter(({ onId }) => !made.has(onId)).length;
   const content = { teams, events, possession: possessionAt(playback) };
   const clock = clockText(period, time);
   const isLying = layout === "lying";
@@ -202,6 +261,14 @@ export function MatchScreen({
         onLost={lose}
       />
       <Overlay playback={playback} teams={teams} isLying={isLying} act={act} />
+      {waiting > 0 && !playback.replay && (
+        <p
+          role="status"
+          className={`absolute right-2.5 rounded-full bg-[#f6d21c] px-3 py-1.5 text-sm font-extrabold text-navy ${isLying ? "top-16" : "top-3.5"}`}
+        >
+          {tt("live.waiting", { count: waiting })}
+        </p>
+      )}
       <button
         type="button"
         onClick={() => setDialog("options")}
@@ -260,7 +327,15 @@ export function MatchScreen({
           onClick={() => setDrawerOpen(!isDrawerOpen)}
         />
       )}
-      <IconButton icon="options" label={t("viewer.options")} onClick={() => setDialog("options")} />
+      {manage && <IconButton icon="swap" label={tt("live.change")} onClick={openChanges} />}
+      {/* On the narrowest screens the button over the field opens the same options. */}
+      <span className={isText || !manage ? "" : "max-[23rem]:hidden"}>
+        <IconButton
+          icon="options"
+          label={t("viewer.options")}
+          onClick={() => setDialog("options")}
+        />
+      </span>
     </div>
   );
 
@@ -326,7 +401,7 @@ export function MatchScreen({
           <div className="absolute top-2 left-1/2 w-95 max-w-[calc(100%-17rem)] -translate-x-1/2">
             {top}
           </div>
-          <div className="absolute bottom-2 left-1/2 w-95 max-w-[calc(100%-1rem)] -translate-x-1/2">
+          <div className="absolute bottom-2 left-1/2 w-107 max-w-[calc(100%-1rem)] -translate-x-1/2">
             {controls}
           </div>
           {panel}
@@ -369,6 +444,28 @@ export function MatchScreen({
               : undefined
           }
           onClose={() => setDialog(undefined)}
+        />
+      )}
+      {dialog === "changes" && manage && (
+        <ChangesDialog
+          team={team}
+          clock={clock}
+          injured={injury?.playerId}
+          sentOff={events.flatMap((event) =>
+            event.type === "card" && event.card !== "yellow" ? event.playerId : [],
+          )}
+          color={teams[teams.side].club.primaryColor}
+          players={manage.players}
+          tactics={manage.tactics}
+          onApply={async (change) => {
+            const isDone = await manage.apply(momentNow(), change);
+            if (isDone) {
+              setAsked(change.substitutions);
+              resume();
+            }
+            return isDone;
+          }}
+          onClose={resume}
         />
       )}
       {dialog === "leave" && (

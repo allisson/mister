@@ -17,12 +17,12 @@
     "delete": "Apagar",
     "export": "Exportar",
     "open": "Abrir",
-    "retry": "Tentar de novo"
+    "retry": "Tentar de novo",
+    "save": "Salvar"
   },
   "screen": {
     "loading": "Carregando…",
     "needsCareer": "Disponível quando houver uma carreira.",
-    "notYet": "Disponível em uma próxima versão.",
     "notFoundTitle": "Página não encontrada",
     "notFoundBody": "O endereço não corresponde a nenhuma tela.",
     "backHome": "Voltar ao Início"
@@ -609,7 +609,10 @@
     "leaveTitle": "Sair da partida?",
     "leaveBody": "Esta partida de exibição não fica salva. Nada muda na carreira.",
     "stay": "Ficar",
-    "leave": "Sair"
+    "leave": "Sair",
+    "yourTactic": "Sua tática",
+    "tacticValue": "{{name}} · {{formation}}",
+    "fix": "Abra a Tática para ver o que falta."
   },
   "viewer": {
     "mode": {

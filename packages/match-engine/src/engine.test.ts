@@ -376,6 +376,8 @@ describe("cards and injuries", () => {
     if (!keeper) throw new Error("No goalkeeper");
     keeper.injured = true;
     untilStoppage(match);
+    // Without automatic substitutions, the manager has until the restart.
+    while (match.state.phase === "stopped") advanceMatch(match, 1);
     expect(count(match, keeper.side)).toBe(10);
     expect(keepers(match, keeper.side)).toBe(1);
   });
@@ -387,6 +389,7 @@ describe("cards and injuries", () => {
       if (!agent) throw new Error("No player");
       agent.injured = true;
       untilStoppage(match);
+      while (match.state.phase === "stopped") advanceMatch(match, 1);
       expect(match.state.agents).not.toContain(agent);
       expect(count(match, "away")).toBe(automatic ? 11 : 10);
     }

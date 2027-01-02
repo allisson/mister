@@ -41,36 +41,56 @@ export function askSubstitution(
   if (!state.bench[side].includes(onId)) return "notOnBench";
   if (asked.some((found) => found.offId === offId || found.onId === onId)) return "alreadyAsked";
   if (asked.filter((found) => found.side === side).length >= left(match, side)) return "noneLeft";
-  if (state.phase !== "interval" && windowsLeft(match, side) < 1) return "noWindowLeft";
+  const isOpen =
+    state.phase === "interval" ||
+    (state.phase === "stopped" && state.substitutions.opened[side]) ||
+    windowsLeft(match, side) > 0;
+  if (!isOpen) return "noWindowLeft";
   asked.push({ side, offId, onId });
 }
 
-/** Makes the substitutions that are due, and takes off the injured players who stay without one. */
-export function applySubstitutions(match: Match, interval: boolean) {
-  const { state, input } = match;
+/**
+ * Makes the substitutions that are due, and takes off the injured players who stay without one. A
+ * team without automatic substitutions has until the restart to replace them.
+ */
+export function applySubstitutions(match: Match, moment: "stop" | "restart" | "interval") {
+  const interval = moment === "interval";
+  const { state } = match;
+  const { opened } = state.substitutions;
   for (const side of sides) {
     const changes = state.substitutions.asked.filter((found) => found.side === side);
-    if (input[side].automaticSubstitutions) changes.push(...chooseChanges(match, side, interval));
+    if (state.automatic[side] && moment !== "restart")
+      changes.push(...chooseChanges(match, side, interval));
     let made = 0;
     for (const { offId, onId } of changes) {
       const agent = findAgent(match, offId);
       const allowed =
-        left(match, side) > 0 && (interval || made > 0 || windowsLeft(match, side) > 0);
+        left(match, side) > 0 &&
+        (interval || opened[side] || made > 0 || windowsLeft(match, side) > 0);
       if (!agent || !allowed || !state.bench[side].includes(onId)) continue;
       replace(match, agent, onId);
       made++;
     }
-    if (made > 0 && !interval) {
+    if (made > 0 && !interval && !opened[side]) {
+      opened[side] = true;
       state.substitutions.windows[side]++;
       state.lostSeconds += 25;
     }
-    for (const agent of state.agents.filter((found) => found.side === side && found.injured)) {
+    const canWait = moment === "stop" && !state.automatic[side];
+    const leaving = canWait ? [] : state.agents.filter((a) => a.side === side && a.injured);
+    for (const agent of leaving) {
       state.agents.splice(state.agents.indexOf(agent), 1);
     }
     ensureKeeper(match, side);
   }
   state.substitutions.asked = [];
 }
+
+/** Whether somebody has to come on or leave before the ball is back in play. */
+export const isWaitingForChanges = ({ state }: Match) =>
+  state.period !== "shootout" &&
+  (state.substitutions.asked.length > 0 ||
+    state.agents.some((agent) => agent.injured && !state.automatic[agent.side]));
 
 function replace(match: Match, agent: Agent, onId: PersonId) {
   const { state } = match;

@@ -1,5 +1,6 @@
 import { deflect, takeBall } from "./ball";
 import {
+  across,
   actor,
   clamp,
   distance,
@@ -20,6 +21,7 @@ import {
 import { type Agent, type RestartKind, type Side, stepsPerSecond } from "./model";
 import { endPeriod, finish, isOver } from "./periods";
 import { applySubstitutions } from "./substitutions";
+import { ordersOf } from "./tactics";
 
 /** A defender next to the ball tries to win it. */
 export function tryTackle(match: Match, agent: Agent, owner: Agent) {
@@ -150,6 +152,7 @@ export function stop(
   const { length, width } = match.input.pitch;
   state.phase = "stopped";
   state.advantage = null;
+  state.won = null;
   Object.assign(ball, {
     x: clamp(x, 0, length),
     y: clamp(y, 0, width),
@@ -168,7 +171,8 @@ export function stop(
     endPeriod(match);
     return;
   }
-  applySubstitutions(match, false);
+  state.substitutions.opened = { home: false, away: false };
+  applySubstitutions(match, "stop");
   if (isShort(match)) {
     finish(match, "abandoned");
     return;
@@ -179,7 +183,14 @@ export function stop(
     x: ball.x,
     y: ball.y,
     takerId: chooseTaker(match, kind, side).playerId,
-    ready: state.clock + Math.round(seconds * (0.7 + 0.6 * random(match)) * stepsPerSecond),
+    ready:
+      state.clock +
+      Math.round(
+        seconds *
+          (0.7 + 0.6 * random(match)) *
+          (1 + 0.45 * ordersOf(match, side).time) *
+          stepsPerSecond,
+      ),
   };
 }
 
@@ -206,10 +217,25 @@ export function showCards(match: Match) {
   state.cards = [];
 }
 
-function chooseTaker(match: Match, kind: RestartKind, side: Side): Agent {
+export function chooseTaker(match: Match, kind: RestartKind, side: Side): Agent {
   const { ball, agents } = match.state;
   const team = agents.filter((agent) => agent.side === side);
   const ahead = forward(match, side, ball.x);
+  const { takers } = match.input[side];
+  const isLeft = across(match, side, ball.y) < match.input.pitch.width / 2;
+  const isNear = kind === "freeKick" && ahead > match.input.pitch.length - 35;
+  const order =
+    kind === "penalty"
+      ? takers?.penalty
+      : kind === "corner"
+        ? takers?.[isLeft ? "leftCorner" : "rightCorner"]
+        : isNear
+          ? takers?.freeKick
+          : undefined;
+  for (const id of order ?? []) {
+    const chosen = team.find((agent) => agent.playerId === id && !isKeeper(agent));
+    if (chosen) return chosen;
+  }
   const score = (agent: Agent): number => {
     const near = -distance(agent.x, agent.y, ball.x, ball.y);
     if (kind === "goalKick") return isKeeper(agent) ? 1 : 0;
@@ -218,9 +244,7 @@ function chooseTaker(match: Match, kind: RestartKind, side: Side): Agent {
     if (kind === "kickOff") return agent.place.x;
     if (kind === "corner") return skill(match, agent, "corners");
     if (kind === "penalty") return skill(match, agent, "penalties");
-    if (kind === "freeKick" && ahead > match.input.pitch.length - 35) {
-      return skill(match, agent, "freeKicks");
-    }
+    if (isNear) return skill(match, agent, "freeKicks");
     return near;
   };
   return team.reduce((best, agent) => (score(agent) > score(best) ? agent : best));

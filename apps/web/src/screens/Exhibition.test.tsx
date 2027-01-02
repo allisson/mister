@@ -1,5 +1,14 @@
-import { createMatch } from "@mister/match-engine";
+import { createTactic, type Plan } from "@mister/core";
+import type { MatchEvent } from "@mister/match-engine";
 import { filmMatch } from "@mister/match-viewer/film";
+import {
+  type LiveChange,
+  LiveMatch,
+  type Moment,
+  type PlanView,
+  suggestLineup,
+  teamFrom,
+} from "@mister/simulation";
 import { initI18n } from "@mister/ui";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -19,6 +28,14 @@ const club = (id: string, name: string) => ({
 });
 const [own, other] = [club("a", "Clube Um"), club("b", "Clube Dois")];
 const input = testInput("screen");
+const tactic = createTactic("Padrão");
+const plan: Plan = {
+  tactics: [tactic],
+  current: 0,
+  lineup: suggestLineup(input.home.players, tactic),
+  assistantSubstitutes: true,
+};
+input.home = teamFrom(plan, input.home.players);
 const team = (side: "home" | "away") => ({
   club: side === "home" ? own : other,
   lineup: input[side].lineup.map(({ playerId }, index) => ({
@@ -27,9 +44,14 @@ const team = (side: "home" | "away") => ({
     number: index + 1,
     isKeeper: index === 0,
   })),
-  bench: [],
+  bench: input[side].bench.map((id, index) => ({
+    id,
+    name: `${side} ${index + 12}`,
+    number: index + 12,
+    isKeeper: index === 0,
+  })),
 });
-const teams = { pitch: input.pitch, home: team("home"), away: team("away") };
+const teams = { pitch: input.pitch, side: "home", home: team("home"), away: team("away") };
 
 let now = 0;
 const frames = new Map<number, FrameRequestCallback>();
@@ -73,8 +95,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(mode: string) {
-  let match = createMatch(input);
+const answer: PlanView = {
+  plan,
+  problems: [],
+  squad: [...teams.home.lineup, ...teams.home.bench].map(({ id, name, isKeeper }) => ({
+    id,
+    name,
+    positions: [{ position: isKeeper ? "goalkeeper" : "centralMidfield", level: "natural" }],
+    proficiency: {},
+    leadership: 10,
+  })),
+};
+
+/** `edit` changes what the engine tells, for what is too rare to wait for. */
+async function open(
+  mode: string,
+  view: Partial<PlanView> = {},
+  edit = (events: MatchEvent[]) => events,
+) {
+  const start = () => {
+    const home = teamFrom({ ...answer, ...view }.plan, input.home.players);
+    return new LiveMatch({ ...input, home }, "home", tactic);
+  };
+  let live = start();
   const career = {
     id: "career",
     manager: "Ana",
@@ -89,10 +132,19 @@ async function open(mode: string) {
     clubs: async () => [own, other],
     league: async () => null,
     startExhibition: vi.fn(async () => {
-      match = createMatch(input);
+      live = start();
       return teams;
     }),
-    filmExhibition: async () => filmMatch(match, 20_000),
+    filmExhibition: async () => {
+      const film = filmMatch(live.match, 1_200);
+      live.keep();
+      return { ...film, events: edit(film.events) };
+    },
+    plan: async () => ({ ...answer, ...view }),
+    exhibitionTeam: async (moment: Moment) => live.at(moment),
+    changeExhibition: vi.fn(async (moment: Moment, change: LiveChange) =>
+      live.change(moment, change),
+    ),
   } as unknown as Game;
   render(
     <MemoryRouter initialEntries={["/exibicao"]}>
@@ -163,4 +215,66 @@ test("leaving asks first, and the instant result asks before it ends the match",
   expect(screen.getByRole("heading", { level: 1, name: "Fim de jogo" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Nova partida" }));
   expect(screen.getByRole("button", { name: "Começar partida" })).toBeTruthy();
+});
+
+test("a substitution asked for during the match happens once, and the past stays", async () => {
+  const game = await open("Narração");
+  await screen.findByRole("button", { name: "Pausar" }, { timeout: 5000 });
+  await run(20);
+  const shown = () =>
+    match()
+      .getAllByRole("listitem")
+      .map(({ textContent }) => textContent);
+  const before = shown();
+  fireEvent.click(match().getByRole("button", { name: "Mudar o time" }));
+  const going = await screen.findByRole("button", { name: /^home 11/ });
+  const dialog = going.closest("dialog") as HTMLElement;
+  const stopped = clock();
+  await run(3);
+  expect(clock()).toBe(stopped);
+
+  fireEvent.click(going);
+  // The goalkeeper of the bench is the last choice for another position.
+  const options = within(dialog).getAllByRole("button", { name: /^home (1[2-9]|2)/ });
+  expect(options.at(-1)?.textContent).toContain("home 12");
+  fireEvent.click(within(dialog).getByRole("button", { name: /^home 15/ }));
+  expect(within(dialog).getByText("home 15 no lugar de home 11")).toBeTruthy();
+  expect(within(dialog).getByText("4 de 5 restantes")).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Aplicar e continuar" }));
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), 5000);
+  expect(game.changeExhibition).toHaveBeenCalledOnce();
+
+  await run(10);
+  const after = shown();
+  expect(after.slice(-before.length)).toEqual(before);
+  expect(after.filter((text) => text?.includes("entra home 15"))).toHaveLength(1);
+});
+
+test("without the assistant an injury stops the match, even on the way to the result", async () => {
+  const hurt = input.home.lineup[8];
+  if (!hurt) throw new Error("No player");
+  const { playerId } = hurt;
+  let isAdded = false;
+  const edit = (played: MatchEvent[]): MatchEvent[] => {
+    const events = played.filter(({ type }) => type !== "injury");
+    const index = events.findIndex(({ period, time }) => period === "secondHalf" && time > 600_000);
+    const next = events[index];
+    if (!next || isAdded) return events;
+    isAdded = true;
+    const injury = { ...next, type: "injury", side: "home", playerId, severity: "minor" };
+    return events.toSpliced(index, 0, injury as MatchEvent);
+  };
+  await open("Resultado", { plan: { ...plan, assistantSubstitutes: false } }, edit);
+  const title = await screen.findByText("home 9 se lesionou", {}, { timeout: 5000 });
+  const dialog = title.closest("dialog") as HTMLElement;
+  expect(within(dialog).getByText("Quem entra no lugar de home 9")).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Continuar partida" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Fim de jogo" })).toBeTruthy();
+});
+
+test("a lineup that cannot play does not start", async () => {
+  const game = await open("Narração", { problems: [{ reason: "noKeeper" }] });
+  expect(screen.getByText("Esta escalação não pode jogar")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Começar partida" })).toHaveProperty("disabled", true);
+  expect(game.startExhibition).not.toHaveBeenCalled();
 });

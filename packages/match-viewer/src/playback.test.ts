@@ -271,3 +271,64 @@ describe("playback", () => {
     expect(frames * frame).toBeGreaterThan(3);
   });
 });
+
+describe("a match that changes while it is watched", () => {
+  /** What was recorded, with an injury of the home team in the second half. */
+  const withInjury = () => {
+    const index = recorded.events.findIndex((e) => e.period === "secondHalf" && e.time > 900_000);
+    const next = recorded.events[index] as MatchEvent;
+    const injury = { ...next, type: "injury", side: "home", severity: "minor" } as MatchEvent;
+    const isOther = (event: MatchEvent) => event.type !== "injury";
+    const events = recorded.events.toSpliced(index, 0, injury);
+    return {
+      injury,
+      footage: new Footage(
+        events.filter((event) => isOther(event) || event === injury),
+        recorded.reels,
+      ),
+    };
+  };
+
+  it("keeps exactly what was shown until the moment", () => {
+    const time = 1_234_567;
+    const { events, reels } = footage.until("secondHalf", time);
+    const cut = new Footage(events, reels);
+    expect(cut.endOf("firstHalf")).toBe(footage.endOf("firstHalf"));
+    expect(cut.endOf("secondHalf")).toBe(Math.floor(time / 50) * 50);
+    expect(cut.frame("secondHalf", 1_234_000)).toEqual(footage.frame("secondHalf", 1_234_000));
+    expect(events).toEqual(
+      recorded.events.filter((e) => e.period === "firstHalf" || e.time <= time),
+    );
+  });
+
+  it("goes on from the same moment with the new footage", () => {
+    const playback = atGoal("full");
+    const { time, period, past } = playback;
+    playback.goOn(new Footage(recorded.events, recorded.reels));
+    expect([playback.time, playback.period]).toEqual([time, period]);
+    expect(playback.past).toEqual(past);
+    expect(playback.isPlaying).toBe(true);
+  });
+
+  it.each(viewingModes)("stops at an injury that the manager has to solve, in %s", (mode) => {
+    const { injury, footage } = withInjury();
+    const playback = new Playback(footage, mode, "home");
+    playback.hasReplays = false;
+    playback.speed = 16;
+    watch(playback, () => !!playback.injury);
+    expect(playback).toMatchObject({ period: "secondHalf", time: injury.time, isPlaying: false });
+    expect(playback.isOver).toBe(false);
+    playback.step(1);
+    expect(playback.time).toBe(injury.time);
+    if (mode === "instant") playback.finish();
+    else playback.toggle();
+    watch(playback);
+  });
+
+  it("does not stop for the other team, or when the assistant decides", () => {
+    const { footage } = withInjury();
+    for (const side of ["away", undefined] as const) {
+      expect(new Playback(footage, "instant", side).isOver).toBe(true);
+    }
+  });
+});

@@ -27,7 +27,7 @@ export function startPeriod(match: Match) {
   const { state, input } = match;
   const { length, width } = input.pitch;
   if (state.period !== "firstHalf") {
-    applySubstitutions(match, true);
+    applySubstitutions(match, "interval");
     if (isShort(match)) {
       finish(match, "abandoned");
       return;
@@ -35,6 +35,7 @@ export function startPeriod(match: Match) {
     state.homeDirection = state.homeDirection === 1 ? -1 : 1;
   }
   state.clock = 0;
+  state.won = null;
   state.lostSeconds = 0;
   state.addedMinutes = null;
   emit(match, { type: "periodStarted" });

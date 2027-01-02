@@ -1,6 +1,6 @@
 import { type Career, careerSchema, careerTitle, engineVersion, firstEvents } from "@mister/core";
 import { demoCompetition } from "@mister/generator";
-import { withEditions } from "@mister/simulation";
+import { firstPlan, firstTactic, withEditions } from "@mister/simulation";
 import { z } from "zod";
 import { StorageError } from "./errors";
 
@@ -11,7 +11,7 @@ export interface CareerFormats {
 }
 
 export const careerFormats: CareerFormats = {
-  current: 3,
+  current: 4,
   migrations: {
     // Version 2 added the queue and the messages.
     1(data) {
@@ -25,6 +25,8 @@ export const careerFormats: CareerFormats = {
       const career = { ...data, competitions: [demoCompetition], editions: [] };
       return { ...withEditions(career as unknown as Career), engineVersion };
     },
+    // Version 4 added the tactics and the lineup. The team stays as it was being picked.
+    3: (data) => ({ ...data, plan: firstPlan(data as unknown as Career, firstTactic) }),
   },
 };
 

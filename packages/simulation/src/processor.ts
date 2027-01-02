@@ -13,6 +13,7 @@ import {
   type EntityKind,
   type Instant,
   type Message,
+  type Plan,
   type RandomState,
   type ScheduledEvent,
   type World,
@@ -37,7 +38,7 @@ export interface CommandContext {
 }
 
 export type CommandOutcome =
-  { world?: World; clock?: Instant; changes: Change[] } | { error: CommandError };
+  { world?: World; clock?: Instant; plan?: Plan; changes: Change[] } | { error: CommandError };
 
 export interface CommandHandler<Payload extends z.ZodType = z.ZodType> {
   payload: Payload;
@@ -145,6 +146,7 @@ export function processCommand(
       ...career,
       world: outcome.world ?? career.world,
       clock: outcome.clock ?? career.clock,
+      plan: outcome.plan ?? career.plan,
       revision,
       nextEntityNumber,
       nextEventSequence,

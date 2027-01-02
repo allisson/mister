@@ -12,10 +12,14 @@ import {
 } from "@mister/core";
 import { z } from "zod";
 import { withEditions } from "./editions";
+import { firstPlan } from "./plan";
 import { seniorTeam } from "./teams";
 
 /** January 1, 2027, at 9:00 in Brasília. */
 export const careerStart = instantSchema.parse(1_798_804_800_000);
+
+/** The name of the tactic that a career starts with. The manager can change it. */
+export const firstTactic = "Padrão";
 
 /** What the user chooses. Dates are limited to adults at the start. */
 export const newCareerSchema = z.strictObject({
@@ -46,7 +50,7 @@ export function startCareer(
   const managerId = careerEntityId("person", 1);
   const person = { id: managerId, name: manager, birthDate, nationalities: [region.countryId] };
   const career: Career = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     engineVersion,
     id,
     seed,
@@ -54,6 +58,7 @@ export function startCareer(
     packs,
     managerId,
     teamId: team.id,
+    plan: firstPlan({ world, teamId: team.id }, firstTactic),
     clock: careerStart,
     revision: 0,
     nextEntityNumber: 2,

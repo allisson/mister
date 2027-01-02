@@ -58,6 +58,25 @@ export class Footage {
     return this.ends.get(period) ?? 0;
   }
 
+  /** What was shown until a moment, for a match that goes on in another way from there. */
+  until(period: Period, time: number): { events: MatchEvent[]; reels: Reel[] } {
+    const now = this.periods.indexOf(period);
+    const isPast = (found: Period, start: number) => {
+      const order = this.periods.indexOf(found);
+      return order < now || (order === now && start <= time);
+    };
+    return {
+      events: this.events.filter((event) => isPast(event.period, event.time)),
+      reels: this.reels
+        .filter((reel) => isPast(reel.period, reel.start))
+        .map((reel) => {
+          if (reel.period !== period) return reel;
+          const samples = Math.floor((time - reel.start) / reel.step) + 1;
+          return { ...reel, data: reel.data.slice(0, samples * width(reel)) };
+        }),
+    };
+  }
+
   /** What the bodies do in a period, such as kicking and diving. */
   actsOf(period: Period): readonly Act[] {
     const acts = this.acts.get(period) ?? actsOf(this, period);

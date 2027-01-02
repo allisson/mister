@@ -20,6 +20,7 @@ import {
   skill,
 } from "./match";
 import { type Agent, type Decision, type PersonId, type Side, stepMs } from "./model";
+import { ordersOf, trait, transition } from "./tactics";
 
 /** How much it is worth to have the ball at a point: roughly, the chance of a goal from there. */
 export function threat(match: Match, side: Side, x: number, y: number): number {
@@ -128,6 +129,10 @@ export function bestPass(
   const line = offsideLine(match, side);
   const error = 0.02 * (1.25 - skill(match, agent, "decisions"));
   const sight = skill(match, agent, "vision");
+  const orders = ordersOf(match, side);
+  const bold = 0.1 * orders.mentality + 0.3 * trait(agent, "risk") + 0.15 * transition(match, side);
+  const fear = 1.5 * (1 - bold);
+  const isWide = Math.abs(ball.y - width / 2) > 13 && forward(match, side, ball.x) > length - 32;
   let best: PassOption | undefined;
   for (const mate of agents) {
     if (mate.side !== side || mate === agent) continue;
@@ -156,8 +161,11 @@ export function bestPass(
         clamp(1 - (size / (lofted ? 105 : 130)) * (1.35 - technique), 0.1, 1);
       const value =
         chance * threat(match, side, x, y) * (1 - 0.35 * pressure(match, side, x, y)) -
-        (1 - chance) * danger(match, side, x, y) * 1.5 +
-        noise(match) * error;
+        (1 - chance) * danger(match, side, x, y) * fear +
+        noise(match) * error +
+        orders.passing * 0.0005 * (size - 18) +
+        orders.side * 0.012 * (across(match, side, y) / width - 0.5) +
+        (isWide && lofted && Math.abs(y - width / 2) < 14 ? 0.012 * trait(agent, "cross") : 0);
       if (!best || value > best.value) {
         best = { targetId: mate.playerId, x, y, lofted, chance, value };
       }
@@ -307,7 +315,9 @@ export function playBall(match: Match, agent: Agent) {
     agent.intent = "shield";
     agent.effort = 0;
     if (agent.wait > 0) return;
-    const plan = bestPass(match, agent);
+    const { buildup } = ordersOf(match, side);
+    const plan =
+      (buildup !== 0 && bestPass(match, agent, { lofted: buildup < 0 })) || bestPass(match, agent);
     if (plan) pass(match, agent, plan);
     else clear(match, agent);
     return;
@@ -368,7 +378,7 @@ export function playBall(match: Match, agent: Agent) {
     for (let left = blockers(match, side, ball.x, ball.y); left > 0; left--) open *= 0.55;
     const finish = 0.7 + 0.6 * skill(match, agent, "finishing");
     shot = chance * open * finish * (1 - 0.3 * strain) + doubt() * 0.5;
-    if (shot > Math.max(carry, here) * 0.7) {
+    if (shot > Math.max(carry, here) * 0.7 * (1 - 0.3 * trait(agent, "shoot"))) {
       choose("shoot");
       shoot(match, agent, "foot");
       return;
@@ -376,7 +386,11 @@ export function playBall(match: Match, agent: Agent) {
   }
   plan = bestPass(match, agent);
   // Keeping the ball for long is not worth more than moving it.
-  if (plan && plan.value > carry + 0.004 - 0.008 * strain) {
+  const keen =
+    0.006 * trait(agent, "dribble") -
+    0.004 * ordersOf(match, side).tempo -
+    0.002 * transition(match, side);
+  if (plan && plan.value > carry + 0.004 - 0.008 * strain + keen) {
     choose("pass");
     pass(match, agent, plan);
     return;
