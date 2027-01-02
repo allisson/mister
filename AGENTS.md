@@ -26,6 +26,7 @@ These are the root commands. Check available scripts with `pnpm run`. If scripts
 | Apply formatting and safe fixes | `pnpm format` |
 | Run Vitest once | `pnpm exec vitest run` |
 | Build production assets | `pnpm build` |
+| Measure the match engines and compare them with the baseline | `pnpm lab` |
 | Run browser journeys | `pnpm exec playwright test` |
 
 ## Protect the architecture
@@ -50,7 +51,7 @@ Run focused tests first, then the applicable project checks. Add a regression te
 
 | Change | Evidence to collect |
 |---|---|
-| Simulation | Same seed, version, configuration and commands reproduce the event stream, including after resume. Record failing seeds. |
+| Simulation | Same seed, version, configuration and commands reproduce the event stream, including after resume. Record failing seeds. After a change to a match engine, run `pnpm lab`. Accept the new numbers with `pnpm lab --update` only when the change was intended and the league stays inside its ranges. |
 | Competitions | Verify fixture counts, eligibility, tie-breaks, unique qualification slots, scheduling conflicts and season rollover. |
 | Storage or packs | Test invalid input, rollback, migration, interruption and export/import into a clean profile. |
 | UI | Use Testing Library and Playwright where appropriate. Check 320 px portrait, landscape, desktop, touch, keyboard, visible focus and alternatives to dragging. |

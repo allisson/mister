@@ -138,7 +138,7 @@ function touch(
     ball.x = before.x + dx * at;
     ball.y = before.y + dy * at;
     ball.z = height;
-    if (ball.lastSide !== agent.side) ball.passerId = null;
+    if (ball.lastSide !== agent.side && kick?.kind !== "shot") ball.passerId = null;
     ball.lastId = agent.playerId;
     ball.lastSide = agent.side;
   };
@@ -153,7 +153,7 @@ function touch(
       }
       meetBall();
       emit(match, { type: "block", ...actor(agent) });
-      const part = 0.15 + 0.35 * random(match);
+      const part = 0.4 + 0.4 * random(match);
       // Some blocks only change the path, and the shot goes on.
       if (random(match) < 0.25) {
         ball.vy += noise(match) * 3;
@@ -162,7 +162,7 @@ function touch(
         return;
       }
       ball.kick = null;
-      deflect(match, part, random(match) < 0.65 ? -upfield : upfield);
+      deflect(match, part, random(match) < 0.75 ? -upfield : upfield);
       agent.wait = 10;
       return;
     }
@@ -170,8 +170,8 @@ function touch(
     const stretch = away / limit;
     const handling = skill(match, agent, "handling");
     const sure =
-      0.97 -
-      0.5 * stretch * stretch * stretch -
+      1.06 -
+      0.4 * stretch * stretch * stretch -
       Math.max(0, speed - 20) * 0.02 +
       0.1 * (handling - 0.5);
     if (random(match) > sure) {
@@ -181,7 +181,7 @@ function touch(
     const onTarget = isOnTarget(match, agent.side);
     meetBall();
     const held =
-      random(match) < 0.75 * handling + 0.35 - stretch * 0.55 - Math.max(0, speed - 15) * 0.015;
+      random(match) < 0.75 * handling + 0.2 - stretch * 0.55 - Math.max(0, speed - 15) * 0.015;
     // Collecting a ball that was going wide is not a save.
     if (onTarget) emit(match, { type: "save", ...actor(agent), held });
     if (held) {
@@ -217,15 +217,16 @@ function touch(
       ? 0.97 - 0.3 * (1 - skill(match, agent, "aerialAbility")) * (height > 1.1 ? 1 : 0.2)
       : friendly
         ? 1 - fast * 0.035 * (1.3 - skill(match, agent, "firstTouch"))
-        : 0.28 + 0.4 * skill(match, agent, "anticipation") - fast * 0.028;
+        : 0.22 + 0.34 * skill(match, agent, "anticipation") - fast * 0.028;
     if (random(match) > chance) {
-      if (!friendly && random(match) < 0.5) {
+      if (!keeper && !friendly && random(match) < 0.5) {
         kick?.tried.push(agent.playerId);
         return;
       }
       meetBall();
       ball.kick = null;
-      deflect(match, 0.35, Math.sign(ball.vx) || 1);
+      // A goalkeeper who drops the ball still stops it.
+      deflect(match, 0.42, keeper ? upfield : Math.sign(ball.vx) || 1);
       ball.vz = 0;
       agent.wait = 7;
       return;
@@ -255,7 +256,7 @@ function strain(match: Match) {
   const speed = Math.sqrt(agent.vx * agent.vx + agent.vy * agent.vy);
   if (speed < 6) return;
   hurt(match, agent, 0.0006);
-  if (agent.injured) stop(match, "dropBall", ball.lastSide, ball.x, ball.y, 30);
+  if (agent.injured) stop(match, "dropBall", ball.lastSide, ball.x, ball.y, 60);
 }
 
 /** Only the taker and the goalkeeper play. The kick ends with a goal, a touch or five seconds. */

@@ -128,6 +128,7 @@ function release(
   ball.ownerId = null;
   ball.held = false;
   ball.passerId = null;
+  ball.shooterId = kick.kind === "shot" ? agent.playerId : null;
   ball.lastId = agent.playerId;
   ball.lastSide = agent.side;
   ball.kick = {
@@ -163,7 +164,7 @@ export function kickPass(
   const dy = plan.y - ball.y;
   const length = Math.max(1, Math.sqrt(dx * dx + dy * dy));
   const strain = options.restart ? 0 : pressure(match, agent.side, agent.x, agent.y);
-  const spread = (1.25 - quality) * (0.055 + 0.05 * strain) * (plan.lofted ? 1.25 : 1);
+  const spread = (1.25 - quality) * (0.045 + 0.05 * strain) * (plan.lofted ? 1.25 : 1);
   const side = noise(match) * spread;
   const pace = 1 + noise(match) * spread * 0.8;
   const size = Math.sqrt(1 + side * side);
@@ -232,6 +233,7 @@ export function takeBall(match: Match, agent: Agent, held = false) {
   ball.passerId =
     ball.kick?.kind === "pass" && ball.kick.side === agent.side ? ball.kick.playerId : null;
   ball.kick = null;
+  ball.shooterId = null;
   ball.ownerId = agent.playerId;
   ball.held = held;
   ball.lastId = agent.playerId;

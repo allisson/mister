@@ -43,6 +43,15 @@ const place = (match: Match, side: Side, ahead: number, sideways: number) => ({
   y: across(match, side, sideways),
 });
 
+/** Meters a team moves up when it is losing late in the match, or back when it is winning. */
+function urge({ state, input }: Match, side: Side): number {
+  const late =
+    state.period === "secondHalf"
+      ? state.clock / stepsPerSecond / 60 > input.rules.halfMinutes - 30
+      : state.period !== "firstHalf";
+  return late ? 4 * Math.sign(state.score[other(side)] - state.score[side]) : 0;
+}
+
 /** Where the formation puts a player, given where the ball is or will be played. */
 function shape(match: Match, agent: Agent, attacking: boolean) {
   const { length, width } = match.input.pitch;
@@ -50,7 +59,8 @@ function shape(match: Match, agent: Agent, attacking: boolean) {
   const { x, y } = playSpot(match);
   const ballAhead = forward(match, side, x);
   const ballAcross = across(match, side, y);
-  const line = attacking ? clamp(ballAhead - 30, 20, 50) : clamp(ballAhead - 17, 8, 42);
+  const line =
+    (attacking ? clamp(ballAhead - 30, 20, 50) : clamp(ballAhead - 17, 8, 42)) + urge(match, side);
   const depth = attacking ? 46 : 27;
   const spread = attacking ? 0.9 : 0.56;
   const shift = attacking ? 0.18 : 0.5;

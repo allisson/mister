@@ -1,6 +1,7 @@
 import { type Attribute, createRandomState, nextFraction, type Player } from "@mister/core";
 import {
   type Agent,
+  type Decision,
   type MatchEvent,
   type MatchInput,
   type MatchState,
@@ -20,6 +21,8 @@ export interface Match {
   readonly players: ReadonlyMap<PersonId, Player>;
   /** Events that `advanceMatch` has not returned yet. */
   events: MatchEvent[];
+  /** Receives every decision on the ball. Listening does not change the match. */
+  onDecision?: (decision: Decision) => void;
 }
 
 export const goalWidth = 7.32;
@@ -40,9 +43,9 @@ export function createAgent(match: Match, side: Side, playerId: PersonId, place:
   const player = match.players.get(playerId) as Player;
   const { consistency } = player.hidden;
   const luck = nextFraction(match.state.random) + nextFraction(match.state.random) - 1;
-  const day = luck * 0.16 * (1 - consistency / 2500);
+  const day = luck * 0.11 * (1 - consistency / 2500);
   const morale = (player.morale / 10_000 - 0.5) * 0.06;
-  const home = side === "home" ? match.input.homeAdvantage * 0.05 : 0;
+  const home = side === "home" ? match.input.homeAdvantage * 0.06 : 0;
   const agent: Agent = {
     playerId,
     side,
@@ -103,6 +106,7 @@ export function createMatch(given: MatchInput): Match {
       lastId: null,
       lastSide: "home",
       passerId: null,
+      shooterId: null,
       kick: null,
     },
     restart: null,
@@ -179,7 +183,8 @@ const physical = new Set<Attribute>(["acceleration", "pace", "strength", "agilit
 /** An attribute from 0 to about 1.1, with the day, the tiredness and the tension of the moment. */
 export function skill(match: Match, agent: Agent, attribute: Attribute): number {
   const player = match.players.get(agent.playerId) as Player;
-  const rating = (player.attributes[attribute] - 100) / 1900;
+  // Flatter than the attribute, so that the weaker team of a league still has a chance.
+  const rating = 0.1 + (0.83 * (player.attributes[attribute] - 100)) / 1900;
   const tired = physical.has(attribute) ? 0.75 + 0.25 * agent.energy : 0.88 + 0.12 * agent.energy;
   return rating * agent.form * tired * (isTense(match) ? nerve(player) : 1);
 }

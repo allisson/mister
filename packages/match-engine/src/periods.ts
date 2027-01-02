@@ -83,7 +83,13 @@ export function endPeriod(match: Match) {
   const { rules } = input;
   showCards(match);
   emit(match, { type: "periodEnded" });
-  Object.assign(state.ball, { ownerId: null, held: false, passerId: null, kick: null });
+  Object.assign(state.ball, {
+    ownerId: null,
+    held: false,
+    passerId: null,
+    shooterId: null,
+    kick: null,
+  });
   Object.assign(state, { restart: null, advantage: null });
   const drawn = state.score.home === state.score.away;
   let next: Period | undefined;

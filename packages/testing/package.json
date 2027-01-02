@@ -1,0 +1,13 @@
+{
+  "name": "@mister/testing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mister/core": "workspace:*",
+    "@mister/generator": "workspace:*",
+    "@mister/match-engine": "workspace:*"
+  }
+}
