@@ -19,6 +19,8 @@ import {
   readPack,
 } from "@mister/data-packs";
 import { demoCompetition, demoDatabase, generateWorld } from "@mister/generator";
+import { createMatch, type Match } from "@mister/match-engine";
+import { type Film, filmMatch } from "@mister/match-viewer/film";
 import {
   advancedDay,
   type CalendarItem,
@@ -32,6 +34,9 @@ import {
   clubList,
   clubView,
   competitionView,
+  type Exhibition,
+  type ExhibitionChoice,
+  exhibition,
   gameHandlers,
   type LeagueSummary,
   leagueSummary,
@@ -118,6 +123,9 @@ export type PackResult<T> = { ok: true; value: T } | { ok: false; problems: Pack
 
 export const previewLimit = 50;
 
+/** Steps of the match engine in one call: a minute of play. */
+const filmSteps = 1200;
+
 const textFields = ["name", "primaryColor", "secondaryColor", "birthDate"];
 const numberFields = ["capacity", "supporters"];
 const imageFields = ["badge", "photo"];
@@ -135,6 +143,7 @@ function baseDatabase(): BaseDatabase {
  */
 export class GameService {
   private session: CareerSession | undefined;
+  private exhibition: Match | undefined;
   private staged: { pack: Pack; assets: Map<AssetId, Asset> } | undefined;
 
   constructor(
@@ -288,6 +297,23 @@ export class GameService {
   async image(id: AssetId): Promise<Blob | undefined> {
     const asset = await this.storage.asset(id);
     return asset && new Blob([asset.bytes], { type: asset.type });
+  }
+
+  // Exhibition match
+
+  /** Starts a match that is never stored, in the place of the last one. */
+  async startExhibition(choice: ExhibitionChoice): Promise<Exhibition> {
+    const { input, teams } = exhibition(this.open().career, choice);
+    this.exhibition = createMatch(input);
+    return teams;
+  }
+
+  /** Plays the next minute of it. */
+  async filmExhibition(): Promise<Film> {
+    if (!this.exhibition) throw new StorageError("notFound", "No exhibition match");
+    const film = filmMatch(this.exhibition, filmSteps);
+    if (film.isFinished) this.exhibition = undefined;
+    return film;
   }
 
   // Packs

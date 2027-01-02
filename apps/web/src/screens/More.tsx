@@ -15,6 +15,11 @@ export function More() {
     <Screen title={t("nav.more")}>
       {career && (
         <List>
+          {career.club && (
+            <li>
+              <RowLink to="/exibicao" title={t("exhibition.title")} detail={t("more.exhibition")} />
+            </li>
+          )}
           {league && (
             <li>
               <RowLink

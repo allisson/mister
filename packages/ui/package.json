@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./club-colors": "./src/club-colors.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -13,6 +13,8 @@
     "@mister/core": "workspace:*",
     "@mister/data-packs": "workspace:*",
     "@mister/generator": "workspace:*",
+    "@mister/match-engine": "workspace:*",
+    "@mister/match-viewer": "workspace:*",
     "@mister/simulation": "workspace:*",
     "@mister/storage": "workspace:*",
     "@mister/ui": "workspace:*",

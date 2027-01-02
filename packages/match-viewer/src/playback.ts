@@ -1,0 +1,247 @@
+import type { MatchEvent, Period } from "@mister/match-engine";
+import type { Footage } from "./footage";
+import { aftermath, type Highlight, highlightsOf, type ViewingMode } from "./highlights";
+
+export const speeds = [1, 2, 4, 8, 16] as const;
+export type Speed = (typeof speeds)[number];
+export type Goal = Extract<MatchEvent, { type: "goal" }>;
+
+/** Seconds the clock takes to run from one highlight to the next. */
+const skipLength = 2.4;
+/** In commentary alone, a minute of the match takes a second. */
+const textPace = 60_000;
+const rewind = 15_000;
+
+interface Replay {
+  time: number;
+  to: number;
+  rate: number;
+  goal?: Goal;
+  /** The match was paused, and stays so afterwards. */
+  isPausedAfter: boolean;
+}
+
+/**
+ * The moment of a match that the manager sees, and how it moves on. It only chooses what to show of
+ * the footage, so no mode, speed, pause or replay can change what happens.
+ */
+export class Playback {
+  speed: Speed = 1;
+  hasReplays = true;
+  isPlaying = true;
+  /** Between two periods. The match waits for the manager. */
+  isBreak = false;
+  isOver = false;
+  period: Period;
+  time = 0;
+  replay: Replay | undefined;
+  /** Changes when the picture jumps to another moment, so that the camera does not fly there. */
+  cuts = 0;
+  /** Without 3D, the match goes on in commentary whatever the mode is. */
+  private hasPicture = true;
+  private skip: { from: number; elapsed: number } | undefined;
+  /** The last moment that was shown, and not only passed by the clock. */
+  private seen: number | undefined;
+  private highlights: Highlight[] = [];
+
+  constructor(
+    readonly footage: Footage,
+    private viewingMode: ViewingMode,
+  ) {
+    const [first] = footage.periods;
+    if (!first) throw new Error("No footage");
+    this.period = first;
+    this.chooseHighlights();
+    if (viewingMode === "instant") this.finish();
+  }
+
+  get mode(): ViewingMode {
+    return this.viewingMode;
+  }
+
+  set mode(mode: ViewingMode) {
+    this.viewingMode = mode;
+    if (mode === "instant") this.finish();
+    else this.changePicture();
+  }
+
+  get isText(): boolean {
+    return this.viewingMode === "text" || !this.hasPicture;
+  }
+
+  /** The clock runs to the next highlight, and there is nothing to show. */
+  get isSkipping(): boolean {
+    return !this.isText && !this.isBreak && !this.isOver && !this.replay && !this.current;
+  }
+
+  /** What already happened at this moment. */
+  get past(): readonly MatchEvent[] {
+    const { events, periods } = this.footage;
+    if (this.isOver) return events;
+    const now = periods.indexOf(this.period);
+    return events.filter(({ period, time }) => {
+      const order = periods.indexOf(period);
+      return order < now || (order === now && time <= this.time);
+    });
+  }
+
+  /** The goal to announce over the picture. */
+  get goal(): Goal | undefined {
+    if (this.replay) return this.replay.goal;
+    if (!this.current) return undefined;
+    return this.goals.findLast(
+      ({ time }) => time <= this.time && this.time < time + aftermath * this.speed,
+    );
+  }
+
+  /** The moment to draw, and how fast it moves. */
+  get picture(): { time: number; pace: number } {
+    const time = this.replay?.time ?? this.seen ?? (this.current ? this.time : 0);
+    const isMoving = this.isPlaying && !this.isBreak && !this.isSkipping;
+    return { time, pace: isMoving ? (this.replay?.rate ?? this.speed) : 0 };
+  }
+
+  /** Moves on by some seconds of the real world. */
+  step(seconds: number) {
+    if (!this.isPlaying || this.isBreak || this.isOver) return;
+    const { replay, current } = this;
+    const end = this.footage.endOf(this.period);
+    if (replay) {
+      replay.time += seconds * 1000 * replay.rate;
+      if (replay.time >= replay.to) this.endReplay();
+    } else if (this.isText) {
+      this.time = Math.min(end, this.time + seconds * textPace * this.speed);
+      if (this.time >= end) this.endPeriod();
+    } else if (current) {
+      const next = Math.min(current.to, this.time + seconds * 1000 * this.speed);
+      const goal = this.hasReplays
+        ? this.goals.find(
+            (goal) => this.time < this.replayTime(goal) && this.replayTime(goal) <= next,
+          )
+        : undefined;
+      this.time = goal ? this.replayTime(goal) : next;
+      this.seen = this.time;
+      if (goal) {
+        const from = Math.max(0, goal.time - 3200);
+        this.startReplay({ time: from, to: goal.time + 1800, rate: 0.5, goal });
+      }
+    } else {
+      this.skipAhead(seconds, end);
+    }
+  }
+
+  toggle() {
+    if (this.isBreak) this.startNextPeriod();
+    else this.isPlaying = !this.isPlaying;
+  }
+
+  pause() {
+    this.isPlaying = false;
+  }
+
+  startNextPeriod() {
+    const { periods } = this.footage;
+    this.period = periods[periods.indexOf(this.period) + 1] ?? this.period;
+    this.time = 0;
+    this.isBreak = false;
+    this.isPlaying = true;
+    this.seen = undefined;
+    this.chooseHighlights();
+  }
+
+  /** Shows the last seconds again. Without any to show, nothing happens. */
+  again() {
+    if (this.isBreak || this.isOver || this.isText || this.seen === undefined) return;
+    const time = Math.max(0, this.seen - rewind);
+    this.startReplay({ time, to: this.seen, rate: 1 });
+    this.isPlaying = true;
+  }
+
+  endReplay() {
+    if (!this.replay) return;
+    if (this.replay.isPausedAfter) this.isPlaying = false;
+    this.replay = undefined;
+    this.cuts++;
+  }
+
+  /** Goes on in commentary, paused, until the picture comes back. */
+  losePicture() {
+    this.hasPicture = false;
+    this.isPlaying = false;
+    this.changePicture();
+  }
+
+  recoverPicture() {
+    this.hasPicture = true;
+    this.changePicture();
+  }
+
+  finish() {
+    this.period = this.footage.periods.at(-1) ?? this.period;
+    this.time = this.footage.endOf(this.period);
+    this.replay = undefined;
+    this.isBreak = false;
+    this.isOver = true;
+    this.isPlaying = false;
+  }
+
+  private get current(): Highlight | undefined {
+    return this.highlights.find(({ from, to }) => from <= this.time && this.time < to);
+  }
+
+  private get goals(): Goal[] {
+    return this.footage.events.filter(
+      (event): event is Goal => event.type === "goal" && event.period === this.period,
+    );
+  }
+
+  private replayTime(goal: Goal): number {
+    return Math.min(goal.time + aftermath, this.footage.endOf(this.period));
+  }
+
+  private startReplay(replay: Omit<Replay, "isPausedAfter">) {
+    // Another one that starts over it must not forget that the match was paused.
+    const isPausedAfter = this.replay?.isPausedAfter ?? !this.isPlaying;
+    this.replay = { ...replay, isPausedAfter };
+    this.cuts++;
+  }
+
+  private skipAhead(seconds: number, end: number) {
+    const next = this.highlights.find(({ from }) => from > this.time);
+    const to = next?.from ?? end;
+    this.skip ??= { from: this.time, elapsed: 0 };
+    this.skip.elapsed += seconds * Math.max(1, this.speed / 2);
+    const { from, elapsed } = this.skip;
+    const part = to <= from ? 1 : Math.min(1, elapsed / skipLength);
+    this.time = part === 1 ? to : from + (to - from) * part;
+    if (part < 1) return;
+    this.skip = undefined;
+    if (next) {
+      this.seen = this.time;
+      this.cuts++;
+    } else this.endPeriod();
+  }
+
+  private endPeriod() {
+    const { periods } = this.footage;
+    this.time = this.footage.endOf(this.period);
+    this.isPlaying = false;
+    if (this.period === periods.at(-1)) this.finish();
+    else this.isBreak = true;
+  }
+
+  private changePicture() {
+    if (this.isText) {
+      if (this.replay?.isPausedAfter) this.isPlaying = false;
+      this.replay = undefined;
+      this.seen = undefined;
+    }
+    this.chooseHighlights();
+  }
+
+  private chooseHighlights() {
+    this.highlights = highlightsOf(this.footage, this.period, this.viewingMode);
+    this.skip = undefined;
+    this.cuts++;
+  }
+}

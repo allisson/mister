@@ -17,6 +17,7 @@ import { Calendar } from "./screens/Calendar";
 import { Careers, useExport } from "./screens/Careers";
 import { Club, Clubs } from "./screens/Clubs";
 import { Competition, MatchLine, matchdayPath, useOutcome } from "./screens/Competition";
+import { Exhibition } from "./screens/Exhibition";
 import { Home, Start } from "./screens/Home";
 import { Message, Messages, useMessageText } from "./screens/Messages";
 import { More, Settings } from "./screens/More";
@@ -36,7 +37,7 @@ const destinations = [
   {
     key: "more",
     path: "/mais",
-    under: ["/clubes", "/salvamentos", "/carreiras", "/pacotes", "/configuracoes"],
+    under: ["/exibicao", "/clubes", "/salvamentos", "/carreiras", "/pacotes", "/configuracoes"],
   },
 ] as const satisfies { key: IconName; path: string; under: readonly string[] }[];
 
@@ -365,6 +366,7 @@ function Screens() {
       <Route path="/mensagens" element={withCareer(t("message.title"), <Messages />)} />
       <Route path="/mensagens/:id" element={withCareer(t("message.title"), <Message />)} />
       <Route path="/competicoes/:id" element={withCareer(t("league.title"), <Competition />)} />
+      <Route path="/exibicao" element={withCareer(t("exhibition.title"), <Exhibition />)} />
       <Route path="/clubes" element={withCareer(t("club.title"), <Clubs />)} />
       <Route path="/clubes/:id" element={withCareer(t("club.title"), <Club />)} />
       <Route path="/mais" element={<More />} />

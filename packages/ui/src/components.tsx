@@ -26,6 +26,15 @@ const paths = {
   message: "M3 6h18v13H3zM3 7l9 7 9-7",
   holiday:
     "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19",
+  close: "M6 6l12 12M18 6 6 18",
+  pause: "M8 5v14M16 5v14",
+  play: "M7 4.5v15l12-7.5z",
+  again: "M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5",
+  topCamera: "M3 5h18v14H3zM12 5v14M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z",
+  sideCamera: "M3 8h12v9H3zM15 11l6-3v9l-6-3",
+  options: "M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5",
+  fullScreen: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+  list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
   trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
 };
 export type IconName = keyof typeof paths;
@@ -68,16 +77,27 @@ export function Button({
   return <button type="button" className={`${buttonClass(look, size)} ${className}`} {...props} />;
 }
 
+const iconButtonColors = {
+  line: "border border-line bg-surface",
+  main: "bg-accent text-on-accent",
+  plain: "",
+};
+
 export function IconButton({
   icon,
   label,
+  look = "line",
   ...props
-}: ComponentProps<"button"> & { icon: IconName; label: string }) {
+}: ComponentProps<"button"> & {
+  icon: IconName;
+  label: string;
+  look?: keyof typeof iconButtonColors;
+}) {
   return (
     <button
       type="button"
       aria-label={label}
-      className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface disabled:cursor-default disabled:border-soft disabled:text-line"
+      className={`flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg disabled:cursor-default disabled:border-soft disabled:text-line ${iconButtonColors[look]}`}
       {...props}
     >
       <Icon name={icon} />
@@ -245,10 +265,13 @@ export function Banner({
 export function Dialog({
   title,
   children,
+  footer,
   onClose,
 }: {
   title: string;
   children: ReactNode;
+  /** Buttons that stay in view while a long content scrolls. */
+  footer?: ReactNode;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -271,6 +294,11 @@ export function Dialog({
           {title}
         </h2>
         {children}
+        {footer && (
+          <div className="sticky -bottom-5 -mx-5 -mb-5 flex gap-2.5 border-t border-soft bg-surface px-5 pt-3 pb-5 *:flex-1">
+            {footer}
+          </div>
+        )}
       </div>
     </dialog>
   );

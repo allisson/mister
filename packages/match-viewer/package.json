@@ -1,0 +1,21 @@
+{
+  "name": "@mister/match-viewer",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./film": "./src/film.ts",
+    "./scene": "./src/scene.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mister/match-engine": "workspace:*",
+    "@mister/ui": "workspace:*",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0"
+  }
+}
