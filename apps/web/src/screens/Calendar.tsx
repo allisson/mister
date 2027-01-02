@@ -14,6 +14,7 @@ import {
 import { useAnswer, useCareer, useGame } from "../game/GameProvider";
 import { matchPath, Score, useOpponent, useOutcome } from "./Competition";
 import { matchDayPath } from "./season/paths";
+import { useMatchdayName } from "./season/stages";
 import { ClubCrest, Loading, Screen, Section, useToday } from "./shared";
 
 type Event =
@@ -109,6 +110,7 @@ function MatchRow({ match }: { match: MatchView }) {
   const { timeZone, clock } = useCareer();
   const isNow = !match.score && match.kickoff <= clock;
   const outcomeOf = useOutcome();
+  const nameOf = useMatchdayName();
   const { isHome, opponent } = useOpponent()(match);
   return (
     <Link to={isNow ? matchDayPath : matchPath(match)} className="flex items-center gap-3 py-2.5">
@@ -117,10 +119,7 @@ function MatchRow({ match }: { match: MatchView }) {
       <span className="min-w-0 flex-1">
         <span className="block font-bold wrap-anywhere">{shortName(opponent.name)}</span>
         <span className="block text-sm text-muted">
-          {[
-            t(isHome ? "match.home" : "match.away"),
-            t("league.matchday", { matchday: match.matchday }),
-          ].join(" · ")}
+          {[t(isHome ? "match.home" : "match.away"), nameOf(match)].join(" · ")}
         </span>
       </span>
       <span className="shrink-0 text-right text-muted tabular-nums">

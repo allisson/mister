@@ -10,7 +10,6 @@ import { z } from "zod";
 import { clamp, other, sides } from "./match";
 import {
   type MatchInput,
-  matchInputSchema,
   type PersonId,
   type Place,
   periodSchema,
@@ -127,9 +126,11 @@ interface QuickTeam {
 const keeperPlace: Place = { position: "goalkeeper", x: 0, y: 0.5 };
 const isKeeper = ({ position }: Place) => position === "goalkeeper";
 
-/** Attack by attack, with who scored, was booked, got injured or came on. Nobody has a position. */
-export function playReduced(given: MatchInput): ReducedMatch {
-  const input = matchInputSchema.parse(given);
+/**
+ * Attack by attack, with who scored, was booked, got injured or came on. Nobody has a position.
+ * The input is not checked again, because it is made of a valid career dozens of times a day.
+ */
+export function playReduced(input: MatchInput): ReducedMatch {
   const { rules, homeAdvantage } = input;
   const random = createRandomState(input.seed, `match:${input.id}`);
   const players = new Map(

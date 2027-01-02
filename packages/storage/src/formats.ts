@@ -80,7 +80,7 @@ export const careerFormats: CareerFormats = {
           ...(final && { final: { championId: final.championId } }),
         };
       });
-      return { ...data, editions };
+      return { ...data, engineVersion, editions };
     },
   },
 };

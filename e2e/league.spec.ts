@@ -42,14 +42,14 @@ test("38 matchdays offline, closed halfway, end with a champion that survives re
 
   for (let matchday = 20; matchday <= 37; matchday++) await playMatchday(page);
   await playMatchday(page);
-  await expect(page.getByText("A Liga Nacional 2027 terminou")).toBeVisible();
+  await expect(page.getByText("A Liga Nacional Série A 2027 terminou")).toBeVisible();
   await page.getByRole("link", { name: "Ver fim da temporada" }).click();
   const winner = page.getByRole("heading", { level: 1, name: /é o campeão$/ });
   const champion = await winner.innerText();
   await expect(
     page
       .getByText("Seu artilheiro")
-      .or(page.getByText(/^Artilheiro da liga/))
+      .or(page.getByText(/^Artilheiro, /))
       .first(),
   ).toBeVisible();
   expect(await overflowing(page)).toEqual([]);
@@ -90,7 +90,9 @@ test("the league fits every screen and is reached from Home, More and the calend
   await expect(page.getByRole("combobox", { name: "Rodada", exact: true })).toHaveValue("2");
 
   await page.getByRole("link", { name: "Mais", exact: true }).click();
-  await page.getByRole("link", { name: /^Liga Nacional/ }).click();
+  await page.getByRole("link", { name: /^Competições/ }).click();
+  expect(await overflowing(page)).toEqual([]);
+  await page.getByRole("link", { name: /^Liga Nacional Série A/ }).click();
   await standings(page);
   const table = page.getByRole("table", { name: "Classificação" });
   for (const width of [320, 360, 390, 667, 844, 1280]) {

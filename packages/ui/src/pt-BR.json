@@ -122,7 +122,7 @@
       "contractsEnding": "Aviso de contratos",
       "contractsRenewed": "Fim de contratos",
       "newYear": "Ano novo",
-      "leagueEnded": "Fim da liga",
+      "leagueEnded": "Fim da competição",
       "leagueNotHeld": "Temporada sem liga",
       "suspended": "Suspensão"
     },
@@ -152,7 +152,7 @@
   },
   "league": {
     "title": "Liga",
-    "see": "Ver liga",
+    "see": "Ver competição",
     "next": "Próximo jogo",
     "last": "Último jogo",
     "matchday": "Rodada {{matchday}}",

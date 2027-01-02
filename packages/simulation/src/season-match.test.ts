@@ -241,10 +241,11 @@ describe("cards", () => {
   const match = { homeId: clubId, awayId: "BRA-CLUB-0002" } as never;
   const card = (playerId: PersonId, card: "yellow" | "secondYellow" | "red") =>
     ({ type: "card", period: "firstHalf", minute: 10, side: "home", playerId, card }) as const;
-  const count = (incidents: ReturnType<typeof card>[], players: Record<string, SeasonPlayer>) => {
+  const count = (incidents: ReturnType<typeof card>[], before: Record<string, SeasonPlayer>) => {
     const played = unplayed("both", 3);
     played.record.incidents = incidents;
-    return countMatch(players, match, played, 3);
+    const players = { ...before };
+    return { players, suspended: countMatch(players, match, played, 3) };
   };
 
   it("suspend for one match at the third yellow, and start again from zero", () => {

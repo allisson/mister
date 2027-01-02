@@ -377,6 +377,8 @@ export interface ReportView {
   home: TeamView;
   away: TeamView;
   incidents: Incident[];
+  /** Every kick of a shootout, in order. */
+  kicks: { side: Side; name: string; scored: boolean }[];
   isForfeit: boolean;
   stats: MatchStats | null;
   /** The table when it ended. Empty in a tie. */
@@ -424,6 +426,11 @@ export function reportView(
     home: teamView(career, match.homeId, report?.home ?? none),
     away: teamView(career, match.awayId, report?.away ?? none),
     incidents: match.incidents ?? [],
+    kicks: (report?.kicks ?? []).map(({ side, playerId, scored }) => ({
+      side,
+      name: nameOf(playerId),
+      scored,
+    })),
     isForfeit: match.forfeit !== undefined,
     stats: report?.stats ?? null,
     table: table

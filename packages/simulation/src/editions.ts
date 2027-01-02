@@ -247,7 +247,8 @@ export function playMatches(
   let isLast = false;
   for (const [index, edition] of editions.entries()) {
     if (edition.final) continue;
-    let { players } = edition;
+    if (!edition.matches.some((match) => !match.score && matchEnd(match) <= clock)) continue;
+    const players = { ...edition.players };
     const matches = edition.matches.map((match) => {
       if (match.score || matchEnd(match) > clock) return match;
       const isHome = match.homeId === clubId;
@@ -258,13 +259,12 @@ export function playMatches(
           (context.own ?? playOwn(career, { edition, match, side }))
         : playOther(career, edition, match);
       if (!played) throw new Error("The match could not be played");
-      const counted = countMatch(players, match, played, edition.regulation.cautionLimit);
-      players = counted.players;
+      const banned = countMatch(players, match, played, edition.regulation.cautionLimit);
       fitness.push(played.fitness);
       const { report, ...record } = played.record;
       if (!isOwn) return { ...match, ...record };
       const isMine = (id: string) => players[id as keyof typeof players]?.clubId === clubId;
-      const suspended = [...counted.suspended].filter(isMine);
+      const suspended = [...banned].filter(isMine);
       if (suspended.length > 0) {
         messages.push({
           id: newNumber(),
@@ -280,7 +280,6 @@ export function playMatches(
       const own = after.filter(({ id }) => isMine(id));
       return { ...match, ...record, report: { ...report, fitness: own, suspended } };
     });
-    if (matches.every((match, index) => match === edition.matches[index])) continue;
     const next = withNextStages(career, { ...edition, matches, players }, editions);
     editions[index] = next;
     if (!isOver(next)) continue;

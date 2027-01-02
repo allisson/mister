@@ -124,7 +124,14 @@ async function open(
   const game = {
     careers: async () => [career],
     openCareer: async () => career,
-    clubs: async () => [own, other],
+    clubs: async () => ({
+      divisions: [{ id: "A", name: "Série A" }],
+      clubs: [own, other].map((club) => ({
+        ...club,
+        region: { id: "SP", name: "São Paulo" },
+        divisionId: "A",
+      })),
+    }),
     league: async () => null,
     startExhibition: vi.fn(async () => {
       live = start();

@@ -13,29 +13,38 @@ const defaultFormation = placesOf("4-4-2");
  */
 export function pickPlayers(squad: readonly Player[], formation: readonly Place[]) {
   const starters: (Player | undefined)[] = formation.map(() => undefined);
-  const open = formation.map(({ position }, slot) => ({ position, slot }));
+  const open = formation.map((_, slot) => ({ slot }));
   const players = [...squad];
+  const values = new Map(
+    squad.map((player) => [
+      player,
+      formation.map(
+        ({ position }) =>
+          // The goalkeeper is chosen before anyone else can take a goalkeeper out of goal.
+          suitability(player, position) * readiness(player) +
+          (position === "goalkeeper" ? 10_000 : 0),
+      ),
+    ]),
+  );
   while (open.length > 0 && players.length > 0) {
-    let best = { value: -1, place: 0, player: 0 };
-    open.forEach(({ position }, place) => {
-      players.forEach((found, player) => {
-        // The goalkeeper is chosen before anyone else can take a goalkeeper out of goal.
-        const value =
-          suitability(found, position) * readiness(found) +
-          (position === "goalkeeper" ? 10_000 : 0);
-        if (value > best.value) best = { value, place, player };
-      });
-    });
+    const best = { value: -1, place: 0, player: 0 };
+    for (const [place, { slot }] of open.entries()) {
+      for (const [player, found] of players.entries()) {
+        const value = values.get(found)?.[slot] ?? 0;
+        if (value > best.value) Object.assign(best, { value, place, player });
+      }
+    }
     const [place] = open.splice(best.place, 1);
     const [player] = players.splice(best.player, 1);
     if (place) starters[place.slot] = player;
   }
-  const strength = (player: Player) =>
-    Math.max(
-      ...formation
-        .filter(({ position }) => position !== "goalkeeper")
-        .map(({ position }) => suitability(player, position) * readiness(player)),
-    );
+  const strengths = new Map(
+    [...values].map(([player, found]) => [
+      player,
+      Math.max(...found.filter((_, slot) => formation[slot]?.position !== "goalkeeper")),
+    ]),
+  );
+  const strength = (player: Player) => strengths.get(player) ?? 0;
   const keepers = players
     .filter((player) => player.positions.goalkeeper)
     .sort((a, b) => suitability(b, "goalkeeper") - suitability(a, "goalkeeper"));

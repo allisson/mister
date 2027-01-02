@@ -378,7 +378,7 @@ describe("migration", () => {
     const career = { ...createTestCareer(), id: careerId, clock, world };
     await database.contents.put({ id: careerId, json: second(career) });
     const session = await open(careerId);
-    expect(session.career).toMatchObject({ schemaVersion: 6, engineVersion: 3, messages: [] });
+    expect(session.career).toMatchObject({ schemaVersion: 6, engineVersion: 4, messages: [] });
     expect(session.career.editions).toHaveLength(count);
     expect(session.career.queue.map(({ type }) => type)).toEqual(count ? ["matches"] : []);
     expect(session.career.editions.every(({ matches }) => !matches[0]?.score)).toBe(true);
@@ -455,7 +455,7 @@ describe("migration", () => {
     });
     await database.contents.put({ id: careerId, json });
     const session = await open(careerId);
-    expect(session.career).toMatchObject({ schemaVersion: 6, engineVersion: 3, match: null });
+    expect(session.career).toMatchObject({ schemaVersion: 6, engineVersion: 4, match: null });
     expect(session.career.editions).toEqual([{ ...edition, matches, stages: oneStage(edition) }]);
     expect(session.career.competitions).toEqual([demoCompetition]);
     expect(session.career.messages).toHaveLength(200);
@@ -529,7 +529,7 @@ describe("migration", () => {
 
   it.each([
     ["schemaVersion", 7],
-    ["engineVersion", 4],
+    ["engineVersion", 5],
   ])("refuses a newer %s, without rollback", async (field, version) => {
     const careerId = await newCareer();
     const json = JSON.stringify({ ...createTestCareer(), id: careerId, [field]: version });

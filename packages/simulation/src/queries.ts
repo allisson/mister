@@ -121,6 +121,8 @@ export interface LeagueSummary {
   run: ClubRun | null;
   next: MatchView | null;
   last: MatchView | null;
+  /** How many divisions the career has. */
+  divisions: number;
 }
 
 /** A stage of an edition, started or not. */
@@ -148,7 +150,12 @@ export interface CompetitionView {
   edition: {
     season: number;
     stages: StageSummary[];
-    /** The stage that matters now: the last one with the club of the manager, or the last of all. */
+    /** Whether it ended, with the champion and who changes division. */
+    isClosed: boolean;
+    /**
+     * The stage that matters now: the last one with the club of the manager. Without it, the last of
+     * all, or the first once the edition ended.
+     */
     stageId: string;
     champion: ClubCard | null;
     /** Null when a final decided it. */
@@ -167,6 +174,8 @@ export interface EditionResult {
   clubs: number;
   /** Month and day from which the next edition may start, such as 03-08. */
   nextFrom: string;
+  /** Whether clubs go from it to other divisions. */
+  hasMoves: boolean;
   standing: ClubStanding | null;
   run: ClubRun | null;
 }
@@ -342,23 +351,15 @@ export function leagueSummary(career: Career): LeagueSummary | null {
   const competition = ownCompetition(career, season);
   if (!competition) return null;
   const { id, name, shortName = name } = competition;
+  const divisions = career.competitions.length;
   const edition = editionOf(career, id, season);
   if (!edition) {
     const isNotHeld = career.messages.some(
       (message) => message.type === "leagueNotHeld" && yearOf(message, timeZone) === year,
     );
     const state = isNotHeld ? "notHeld" : "nextSeason";
-    return {
-      id,
-      name,
-      shortName,
-      season,
-      state,
-      standing: null,
-      run: null,
-      next: null,
-      last: null,
-    };
+    const nothing = { standing: null, run: null, next: null, last: null };
+    return { id, name, shortName, season, state, ...nothing, divisions };
   }
   const matches = managerMatches({ ...career, editions: [edition] });
   const run = clubRun(career, edition, managerClubId(career));
@@ -372,6 +373,7 @@ export function leagueSummary(career: Career): LeagueSummary | null {
     run,
     next: matches.find(({ score }) => !score) ?? null,
     last: matches.findLast(({ score }) => score) ?? null,
+    divisions,
   };
 }
 
@@ -422,7 +424,8 @@ export function competitionView(
       matchday: Math.max(first, ...played),
     };
   });
-  const last = lastStageOf(edition, clubId) ?? edition.stages.at(-1);
+  const last =
+    lastStageOf(edition, clubId) ?? (edition.final ? edition.stages[0] : edition.stages.at(-1));
   const won = championOf(career, edition);
   return {
     id,
@@ -432,6 +435,7 @@ export function competitionView(
     edition: {
       season: edition.season,
       stages,
+      isClosed: edition.final !== undefined,
       stageId: last?.id ?? "",
       champion: won?.champion ?? null,
       championPoints: won?.points ?? null,
@@ -472,6 +476,7 @@ function editionResult(career: Career, editionId: Message["editionId"]): Edition
     championPoints: won?.points ?? null,
     clubs: edition.lots.length,
     nextFrom: edition.regulation.stages[0]?.calendar.from ?? "",
+    hasMoves: edition.regulation.outputs.some(({ to }) => to),
     standing: run?.standing ?? null,
     run,
   };

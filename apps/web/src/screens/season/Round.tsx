@@ -6,7 +6,7 @@ import {
   type RoundGoal,
   type RoundView,
 } from "@mister/simulation";
-import { useSeasonText, useTranslation } from "@mister/ui";
+import { usePyramidText, useSeasonText, useTranslation } from "@mister/ui";
 import { useMemo } from "react";
 import { shortName } from "../../format";
 import { useCareer } from "../../game/GameProvider";
@@ -143,7 +143,9 @@ export function RoundPanel({
   score: { home: number; away: number };
 }) {
   const ts = useSeasonText();
+  const tp = usePyramidText();
   const { club } = useCareer();
+  const own = round.matches.find(({ isOwn }) => isOwn);
   const lines = round.matches.map((match) => {
     const goals = goalsUntil(match.goals, moment);
     const last = goals.at(-1);
@@ -166,8 +168,22 @@ export function RoundPanel({
   const rows = useMemo(() => provisionalTable(round, JSON.parse(scores)), [round, scores]);
   return (
     <div className="flex flex-col gap-2 pt-2">
+      {own && round.first && (
+        <p className="rounded-xl bg-info px-3.5 py-2.5 font-bold">
+          {tp("round.total", {
+            home: shortName(own.home.name),
+            away: shortName(own.away.name),
+            homeGoals: score.home + round.first.home,
+            awayGoals: score.away + round.first.away,
+          })}
+        </p>
+      )}
       <p className="text-sm text-muted">
-        {ts(round.matches.length > 1 ? "round.sameTime" : "round.alone")}
+        {round.matches.length < 2
+          ? ts("round.alone")
+          : round.table
+            ? ts("round.sameTime")
+            : tp("round.sameTime")}
       </p>
       <ul className="divide-y divide-soft">
         {lines.map(({ home, away, score, isOwn, detail }) => (
@@ -181,11 +197,16 @@ export function RoundPanel({
           />
         ))}
       </ul>
-      <h2 className="mt-2 font-bold">{ts("round.table")}</h2>
-      <MovedTable rows={around(rows, club?.id)} />
-      <p className="text-sm text-muted">
-        {ts("round.tableHint")} {round.others > 0 && ts("round.others", { count: round.others })}
-      </p>
+      {round.table && (
+        <>
+          <h2 className="mt-2 font-bold">{ts("round.table")}</h2>
+          <MovedTable rows={around(rows, club?.id)} />
+          <p className="text-sm text-muted">
+            {ts("round.tableHint")}{" "}
+            {round.others > 0 && ts("round.others", { count: round.others })}
+          </p>
+        </>
+      )}
     </div>
   );
 }

@@ -12,7 +12,7 @@ import { messageSchema, scheduledEventSchema } from "./schedule";
 const versionedSourceSchema = z.strictObject({ id: z.string().min(1), version: z.string().min(1) });
 
 /** Raise when the same commands would give a different career. */
-export const engineVersion = 3;
+export const engineVersion = 4;
 
 /** Plain data only, so a career can be cloned, stored and compared as JSON. */
 export const careerSchema = z.strictObject({

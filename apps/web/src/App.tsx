@@ -5,6 +5,7 @@ import {
   Dialog,
   Icon,
   type IconName,
+  usePyramidText,
   useSeasonText,
   useTranslation,
 } from "@mister/ui";
@@ -26,10 +27,12 @@ import { NewCareer } from "./screens/NewCareer";
 import { Packs } from "./screens/Packs";
 import { Player, Squad } from "./screens/Players";
 import { Saves } from "./screens/Saves";
+import { Competitions } from "./screens/season/Competitions";
 import { History, SeasonEnd } from "./screens/season/History";
 import { MatchDay } from "./screens/season/MatchDay";
 import { matchDayPath } from "./screens/season/paths";
 import { Report } from "./screens/season/Report";
+import { Rules } from "./screens/season/Rules";
 import { ClubCrest, Loading, NotFound, Screen } from "./screens/shared";
 import { Tactics } from "./screens/tactics/Tactics";
 
@@ -337,6 +340,7 @@ function NeedsCareer({ title, children }: { title: string; children: ReactNode }
 function Screens() {
   const { t } = useTranslation();
   const ts = useSeasonText();
+  const tp = usePyramidText();
   const { career } = useGame();
   const { pathname } = useLocation();
   if (career === undefined) return <Loading />;
@@ -354,7 +358,12 @@ function Screens() {
       <Route path="/calendario" element={withCareer(t("nav.calendar"), <Calendar />)} />
       <Route path="/mensagens" element={withCareer(t("message.title"), <Messages />)} />
       <Route path="/mensagens/:id" element={withCareer(t("message.title"), <Message />)} />
+      <Route path="/competicoes" element={withCareer(tp("competitions.title"), <Competitions />)} />
       <Route path="/competicoes/:id" element={withCareer(t("league.title"), <Competition />)} />
+      <Route
+        path="/competicoes/:id/regulamento"
+        element={withCareer(tp("rules.title"), <Rules />)}
+      />
       <Route path="/jogo" element={withCareer(ts("day.title"), <MatchDay />)} />
       <Route
         path="/partidas/:id/:season/:matchday"

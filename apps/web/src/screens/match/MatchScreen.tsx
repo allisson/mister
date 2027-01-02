@@ -5,6 +5,7 @@ import type { CameraName } from "@mister/match-viewer/scene";
 import type { LiveTeam, MatchTeams } from "@mister/simulation";
 import {
   Button,
+  clubCode,
   Dialog,
   Icon,
   IconButton,
@@ -555,7 +556,7 @@ function Score({
   const { t } = useTranslation();
   const [home, away] = [goalsOf(events, "home").length, goalsOf(events, "away").length];
   const nameOf = ({ club }: MatchTeams["home"]) =>
-    isShort ? [...club.name].slice(0, 3).join("").toLocaleUpperCase("pt-BR") : shortName(club.name);
+    isShort ? clubCode(club.name) : shortName(club.name);
   return (
     <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 font-bold min-[22rem]:gap-2 lg:gap-3.5 lg:text-lg">
       <p className="sr-only">

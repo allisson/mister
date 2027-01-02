@@ -1,11 +1,20 @@
 import type { MessageItem } from "@mister/simulation";
-import { Button, buttonClass, Icon, List, useSeasonText, useTranslation } from "@mister/ui";
+import {
+  Button,
+  buttonClass,
+  Icon,
+  List,
+  usePyramidText,
+  useSeasonText,
+  useTranslation,
+} from "@mister/ui";
 import { useEffect } from "react";
 import { Link, useParams } from "react-router";
 import { calendarDate, localDate, monthName, shortDate, shortName } from "../format";
 import { useAnswer, useCareer, useGame } from "../game/GameProvider";
 import { ChampionBand } from "./Competition";
 import { seasonPath } from "./season/paths";
+import { groupName } from "./season/stages";
 import { Loading, NotFound, PlayerFace, RowLink, Screen, Section, useToday } from "./shared";
 
 type Subject =
@@ -22,26 +31,38 @@ const hasSummary = (type: Subject): type is "contractsEnding" | "contractsRenewe
 /** The texts of a message, which the game stores only as a type. */
 export function useMessageText() {
   const { t } = useTranslation();
+  const tp = usePyramidText();
   const { timeZone } = useCareer();
   return ({ type, at, result }: Pick<MessageItem, "type" | "at" | "result">, count: number) => {
     const year = localDate(at, timeZone).slice(0, 4);
     const subject = type as Subject;
     if (subject === "leagueEnded" && result) {
-      const { name, season, champion, standing, clubs, nextFrom } = result;
+      const { name, season, champion, standing, run, clubs, nextFrom, hasMoves } = result;
       const next = season + 1;
       const from = monthName(Date.parse(`${next}-${nextFrom}T12:00Z`), "UTC").toLowerCase();
-      const own = standing
-        ? `${t("message.body.leagueEndedOwn", {
-            position: standing.position,
-            points: t("league.points", { count: standing.points }),
-          })} `
-        : "";
+      const points = standing && t("league.points", { count: standing.points });
+      const own = [
+        standing &&
+          points &&
+          (run?.group
+            ? tp("message.position", {
+                position: standing.position,
+                points,
+                stage: groupName(tp, run.group),
+              })
+            : t("message.body.leagueEndedOwn", { position: standing.position, points })),
+        (run?.status === "promoted" || run?.status === "relegated") &&
+          tp(`message.${run.status}`, { to: run.to ?? "" }),
+        hasMoves ? tp("message.next", { from }) : t("message.body.leagueEnded", { from, clubs }),
+      ];
       return {
         year,
         date: shortDate(at, timeZone),
         subject: t("message.subject.leagueEnded", { name, season }),
-        summary: t("message.summary.leagueEnded", { club: shortName(champion.name) }),
-        body: own + t("message.body.leagueEnded", { from, clubs }),
+        summary: champion
+          ? t("message.summary.leagueEnded", { club: shortName(champion.name) })
+          : "",
+        body: own.filter(Boolean).join(" "),
       };
     }
     return {
@@ -184,7 +205,7 @@ export function Message() {
   return (
     <Screen title={subject} back={{ to: "/mensagens", label: t("message.title") }}>
       <p className="-mt-3 text-sm text-muted">{date}</p>
-      {result && (
+      {result?.champion && (
         <ChampionBand
           club={result.champion}
           season={result.season}

@@ -6,7 +6,7 @@ import {
   useId,
   useRef,
 } from "react";
-import { textOn } from "./club-colors";
+import { clubCode, textOn } from "./club-colors";
 
 const paths = {
   home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z",
@@ -343,7 +343,7 @@ export function Crest({
         fontWeight="800"
         fill={textOn(club.primaryColor)}
       >
-        {[...club.name].slice(0, 3).join("").toLocaleUpperCase("pt-BR")}
+        {clubCode(club.name)}
       </text>
     </svg>
   );

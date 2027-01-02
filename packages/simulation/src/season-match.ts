@@ -99,12 +99,10 @@ export function fixLineup(career: Career): Lineup {
   };
 }
 
-const clubSquad = ({ world }: Career, edition: Edition, clubId: string): Player[] => {
-  const suspended = suspendedIn(edition);
-  return (seniorTeam(world, clubId)?.squad ?? []).flatMap((id) =>
-    suspended.has(id) ? [] : (world.players[id] ?? []),
+const clubSquad = ({ world }: Career, { players }: Edition, clubId: string): Player[] =>
+  (seniorTeam(world, clubId)?.squad ?? []).flatMap((id) =>
+    (players[id]?.ban ?? 0) > 0 ? [] : (world.players[id] ?? []),
   );
-};
 
 /** What the engine needs for a match, or who cannot start it. */
 function prepare(
