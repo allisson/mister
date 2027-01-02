@@ -133,9 +133,9 @@ describe("generateWorld", () => {
     }
   });
 
-  it("gives every player a name of their own and a contract with the club", () => {
-    expect(players).toHaveLength(5096);
-    expect(new Set(Object.values(world.people).map((person) => person.name)).size).toBe(5096);
+  it("gives every player a name of their own, and a contract to all but 200", () => {
+    expect(players).toHaveLength(5296);
+    expect(new Set(Object.values(world.people).map((person) => person.name)).size).toBe(5296);
     const contracts = Object.values(world.contracts).map((c) => `${c.personId} ${c.clubId}`);
     const expected = teams.flatMap((team) => team.squad.map((id) => `${id} ${team.clubId}`));
     expect(contracts.sort()).toEqual(expected.sort());
@@ -145,7 +145,9 @@ describe("generateWorld", () => {
     const ages = players.map(age);
     expect(Math.min(...ages)).toBeGreaterThanOrEqual(17);
     expect(Math.max(...ages)).toBeLessThanOrEqual(38);
-    expect(ages.filter((value) => value >= 22 && value <= 30).length).toBeGreaterThan(2548);
+    expect(ages.filter((value) => value >= 22 && value <= 30).length).toBeGreaterThan(
+      players.length / 2,
+    );
   });
 
   it("keeps potential at or above ability, with more room for the young", () => {
@@ -234,8 +236,8 @@ describe("reproduction", () => {
   it("still gives the world of the published version", () => {
     const fingerprint = createRandomState(JSON.stringify(world), "fingerprint");
     expect([demoDatabase.version, fingerprint]).toEqual([
-      "1.1.0",
-      [1556422275, 2270913948, 1718947743, 2441265673],
+      "1.2.0",
+      [1631402568, 3922427451, 1908254013, 3732981556],
     ]);
   });
 });

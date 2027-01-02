@@ -1,0 +1,427 @@
+{
+  "title": "Mercado",
+  "detail": "Buscar, observados e negociações",
+  "tab": { "search": "Buscar", "watched": "Observados", "deals": "Negociações" },
+  "windowOpens": "Janela abre",
+  "windowCloses": "Janela fecha",
+  "freeBudget": "Verba livre",
+  "freeWages": "Folha livre",
+  "perMonth": "{{value}}/mês",
+  "free": "Livre",
+  "noClub": "Sem clube",
+  "watch": "Observar",
+  "watching": "Observado",
+  "watchName": "Observar {{name}}",
+  "search": {
+    "field": "Buscar jogador ou clube",
+    "filters": "Filtros",
+    "filtersOn": "Filtros ({{count}})",
+    "sort": "Ordenar",
+    "suggested": "Sugeridos",
+    "dearest": "Maior valor",
+    "cheapest": "Menor valor",
+    "youngest": "Mais jovens",
+    "name": "Nome",
+    "drop": "Tirar filtro {{name}}",
+    "count_zero": "Nenhum jogador",
+    "count_one": "{{count}} jogador",
+    "count_other": "{{count}} jogadores",
+    "empty": "Ninguém com esses filtros. Tire um deles ou mude a busca.",
+    "more": "Mostrar mais"
+  },
+  "filter": {
+    "title": "Filtros",
+    "any": "Qualquer",
+    "status": "Situação",
+    "free": "Livres, sem clube",
+    "forSale": "À venda",
+    "position": "Posição",
+    "age": "Idade",
+    "ageUpTo": "Até {{max}} anos",
+    "ageFrom": "{{min}} anos ou mais",
+    "ageBetween": "{{min}} a {{max}} anos",
+    "value": "Valor",
+    "upTo": "Até {{value}}",
+    "end": "Fim do contrato",
+    "endIn": "Contrato até {{year}}",
+    "division": "Divisão",
+    "state": "Estado",
+    "clear": "Limpar",
+    "see_zero": "Nenhum jogador",
+    "see_one": "Ver {{count}} jogador",
+    "see_other": "Ver {{count}} jogadores"
+  },
+  "watched": {
+    "empty": "Você ainda não observa ninguém. Toque na estrela de um jogador.",
+    "hint": "Você recebe uma mensagem quando um observado fica livre ou assina com um clube.",
+    "compare": "Comparar observados"
+  },
+  "mark": {
+    "title": "Situação no mercado",
+    "none": "Normal",
+    "forSale": "À venda",
+    "untouchable": "Inegociável"
+  },
+  "role": {
+    "label": "Papel no elenco",
+    "starter": "Titular",
+    "rotation": "Rodízio",
+    "reserve": "Reserva",
+    "prospect": "Promessa"
+  },
+  "player": {
+    "offer": "Fazer proposta",
+    "sign": "Oferecer contrato",
+    "renew": "Renovar contrato",
+    "dismiss": "Dispensar",
+    "compare": "Comparar",
+    "deal": "Ver negociação",
+    "contract": "Contrato e mercado",
+    "value": "Valor estimado",
+    "wage": "Salário",
+    "asks": "Pede {{value}}/mês",
+    "end": "Termina em",
+    "clause": "Multa rescisória",
+    "silent": "A última conversa terminou sem acordo. Dá para tentar de novo 30 dias depois dela."
+  },
+  "report": {
+    "title": "Relatório do auxiliar",
+    "position": "Rende mais como {{position}}.",
+    "strengths": "Pontos fortes: {{first}} e {{second}}.",
+    "weakness": "Ponto fraco: {{first}}.",
+    "attribute": "{{name}} ({{value}})",
+    "rivalNone": "Você não tem ninguém nessa posição.",
+    "rivalBetter": "Seria titular. É melhor que {{name}}.",
+    "rivalEven": "Disputaria a posição com {{name}}.",
+    "rivalWorse": "Hoje ficaria na reserva de {{name}}.",
+    "growthLittle": "Já chegou perto do seu melhor nível.",
+    "growthSome": "Ainda pode melhorar um pouco.",
+    "growthMuch": "Pode crescer bastante.",
+    "interestYes": "Aceitaria conversar com o seu clube.",
+    "interestDoubt": "Está em dúvida sobre o seu clube.",
+    "interestNo": "Não quer jogar no seu clube agora."
+  },
+  "compare": {
+    "title": "Comparar",
+    "own": "Seu jogador",
+    "add": "Adicionar jogador",
+    "choose": "Escolha um jogador",
+    "remove": "Tirar",
+    "removeName": "Tirar {{name}}",
+    "best": "melhor",
+    "hint": "Até 3 jogadores. O melhor número de cada linha fica em verde e negrito.",
+    "position": "Posição",
+    "age": "Idade",
+    "value": "Valor",
+    "wage": "Salário",
+    "contract": "Contrato"
+  },
+  "offer": {
+    "title": "Fazer proposta",
+    "fee": "Valor da proposta",
+    "feeHint": "Valor estimado: {{value}}. O clube pode pedir mais.",
+    "budget": "Verba livre hoje",
+    "holds": "Esta proposta reserva",
+    "left": "Sobra",
+    "over": "Passa da sua verba",
+    "overBody": "Faltam {{value}}. Diminua o valor ou desista de outra proposta.",
+    "about": "O clube responde em 1 a 3 dias. Se não der certo, a verba volta.",
+    "send": "Enviar proposta",
+    "sent": "Proposta enviada. O clube responde em 1 a 3 dias.",
+    "clause": "Quem paga a multa de {{value}} não precisa do sim do clube."
+  },
+  "money": {
+    "less": "Diminuir: {{label}}",
+    "more": "Aumentar: {{label}}",
+    "hint": "Em reais"
+  },
+  "deals": {
+    "incoming": "Recebidas",
+    "outgoing": "Enviadas",
+    "closed": "Encerradas",
+    "noIncoming": "Nenhuma proposta pelos seus jogadores.",
+    "noOutgoing": "Nenhuma negociação em andamento.",
+    "money": "Dinheiro",
+    "budget": "Verba de transferências",
+    "reserved": "Reservado em propostas",
+    "payroll": "Folha atual",
+    "ceiling": "Teto da folha"
+  },
+  "kind": { "transfer": "Compra", "sale": "Venda", "free": "Contratação", "renewal": "Renovação" },
+  "state": {
+    "offeredOut": "Esperando resposta",
+    "counteredOut": "Contraproposta",
+    "agreedOut": "Clube aceitou",
+    "termsOut": "Jogador decide",
+    "termsCounteredOut": "Jogador pediu mais",
+    "windowOut": "Aguardando janela",
+    "completedOut": "Concluída",
+    "offeredIn": "Responder",
+    "counteredIn": "Esperando resposta",
+    "agreedIn": "Jogador decide",
+    "termsIn": "Jogador decide",
+    "termsCounteredIn": "Jogador decide",
+    "windowIn": "Aguardando janela",
+    "completedIn": "Vendido",
+    "rejected": "Recusada",
+    "expired": "Vencida",
+    "canceled": "Encerrada"
+  },
+  "when": {
+    "waiting": "Vence em {{date}}",
+    "answer": "Resposta até {{date}}",
+    "windowOut": "Chega em {{date}}",
+    "windowIn": "Sai em {{date}}",
+    "closed": "Em {{date}}"
+  },
+  "deal": {
+    "gone": "Esta negociação não está mais na lista.",
+    "talk": "Conversa",
+    "you": "Você",
+    "buyerFee": "Compra por {{value}}, à vista.",
+    "sellerFee": "Pedido de {{value}}.",
+    "buyerWage": "Salário de {{value}} por mês.",
+    "playerWage": "Quer {{value}} por mês.",
+    "answer": "Sua resposta",
+    "accept": "Aceitar {{value}}",
+    "counter": "Fazer contraproposta",
+    "leave": "Desistir",
+    "left": "Você desistiu. O que estava reservado voltou.",
+    "refuse": "Recusar",
+    "refused": "Proposta recusada.",
+    "ask": "Contraproposta",
+    "askSend": "Pedir esse valor",
+    "asked": "Contraproposta enviada. Resposta em 1 a 3 dias.",
+    "accepted": "Proposta aceita. Falta o jogador acertar com o clube.",
+    "offers": "Compra por {{value}}, à vista.",
+    "before": "Antes de decidir",
+    "others": "Outros {{position}} no elenco",
+    "endingTitle": "O contrato termina em dezembro",
+    "ending": "Se ele não renovar nem for vendido, sai de graça em 31 de dezembro.",
+    "round": "Rodada {{round}} de {{limit}}. Depois da última sem acordo, a conversa para por 30 dias.",
+    "waitClub": "O clube ainda não respondeu. A verba da proposta fica reservada.",
+    "waitPlayer": "O jogador ainda não respondeu. Verba e salário ficam reservados.",
+    "waitSale": "O jogador está conversando com o outro clube.",
+    "waitAsk": "O outro clube ainda não respondeu à sua contraproposta.",
+    "waitWindow": "Tudo certo entre os clubes e o jogador. A transferência acontece em {{date}}, quando a janela abre.",
+    "closed": "Esta negociação acabou.",
+    "termsNext": "Acertar com o jogador"
+  },
+  "terms": {
+    "transfer": "Acertar com o jogador",
+    "transferBody": "O {{club}} aceitou {{value}}. Falta o jogador dizer sim.",
+    "renewal": "Renovar contrato",
+    "renewalBody": "O contrato atual termina em {{date}}, com {{value}} por mês.",
+    "free": "Oferecer contrato",
+    "freeBody": "Jogador sem clube. Pode ser registrado mesmo com a janela fechada.",
+    "wants": "O que ele quer",
+    "wantsWage": "Salário perto de {{value}} por mês.",
+    "askedWage": "Pediu {{value}} por mês com os últimos termos.",
+    "wantsRole": "Ser tratado como {{role}}.",
+    "wage": "Salário por mês",
+    "years": "Duração",
+    "year_one": "{{count}} ano, até {{date}}",
+    "year_other": "{{count}} anos, até {{date}}",
+    "signingFee": "Luvas, pagas na assinatura",
+    "signingHint": "Saem da verba de transferências.",
+    "clause": "Multa rescisória",
+    "clauseHint": "Quem pagar esse valor leva o jogador, se ele aceitar.",
+    "raise": "Aumento",
+    "thisWage": "Este salário",
+    "outlookYes": "Deve aceitar",
+    "outlookDoubt": "Está em dúvida",
+    "outlookNo": "Deve recusar",
+    "outlookBody": "Opinião do auxiliar sobre esses termos. O jogador responde em 1 a 3 dias.",
+    "overWages": "Passa do teto da folha",
+    "overWagesBody": "Faltam {{value}} por mês. Diminua o salário ou libere alguém.",
+    "overBudget": "Passa da sua verba",
+    "overBudgetBody": "Faltam {{value}} para as luvas.",
+    "send": "Enviar termos",
+    "sent": "Termos enviados. O jogador responde em 1 a 3 dias."
+  },
+  "contracts": {
+    "title": "Contratos",
+    "detail": "Renovações, folha e dispensas",
+    "payroll": "Folha por mês",
+    "ceiling": "Teto",
+    "ending": "Terminam em {{year}}",
+    "assistant": "Auxiliar renova contratos",
+    "assistantOn": "Ele renova quem termina no ano, com o salário atual ou um pouco maior.",
+    "assistantOff": "Quem você não renovar sai de graça em 31 de dezembro.",
+    "until": "Até dezembro de {{year}}",
+    "toSolve_one": "{{count}} a resolver",
+    "toSolve_other": "{{count}} a resolver",
+    "talking": "Em conversa",
+    "monthly": "por mês",
+    "see": "Ver contratos"
+  },
+  "dismiss": {
+    "title": "Dispensar jogador",
+    "body": "Ele sai hoje e fica livre para assinar com qualquer clube. Isso não pode ser desfeito.",
+    "wages": "Salários até o fim do contrato",
+    "wagesValue": "{{count}} × {{value}}",
+    "now": "Você paga agora",
+    "after": "Caixa depois",
+    "rule": "O custo máximo é de 12 salários. O elenco fica com {{count}} jogadores. O mínimo é 18, com 2 goleiros.",
+    "action": "Dispensar",
+    "done": "{{name}} foi dispensado."
+  },
+  "home": {
+    "see": "Ver negociações",
+    "answered": "{{club}} respondeu",
+    "agreed": "{{club}} aceitou a proposta",
+    "wantsMore": "{{name}} pediu mais",
+    "offerFor": "Proposta por {{name}}",
+    "wants": "Quer {{value}} por {{name}}",
+    "settle": "Falta acertar com {{name}}",
+    "wage": "Quer {{value}} por mês",
+    "ending_one": "{{count}} contrato termina em dezembro",
+    "ending_other": "{{count}} contratos terminam em dezembro",
+    "endingDetail": "Renove, venda ou deixe sair"
+  },
+  "error": {
+    "noTeam": "Você precisa de um clube para negociar.",
+    "notForSale": "Não dá para fazer proposta por este jogador.",
+    "alreadyTalking": "Esta conversa espera a resposta do outro lado.",
+    "silent": "A última conversa terminou sem acordo. Tente de novo 30 dias depois dela.",
+    "overBudget": "A verba livre não cobre esse valor.",
+    "overCeiling": "Esse salário passa do teto da folha.",
+    "squadFull": "O elenco chegou ao limite de 50 jogadores, contando quem está para chegar.",
+    "clubFirst": "Primeiro é preciso acertar com o clube dele.",
+    "leaving": "Este jogador já tem transferência acertada.",
+    "playerNotFound": "Este jogador não está mais disponível.",
+    "dealOver": "Esta negociação já acabou.",
+    "alreadySettled": "Isso já está acertado e não pode ser desfeito.",
+    "notInSquad": "Este jogador não está no elenco.",
+    "squadTooSmall": "O elenco não pode ficar com menos de 18 jogadores.",
+    "tooFewGoalkeepers": "O elenco não pode ficar com menos de 2 goleiros.",
+    "noCash": "O caixa do clube não cobre esse custo.",
+    "other": "Não deu certo. Confira os valores e tente de novo."
+  },
+  "message": {
+    "dealAccepted": {
+      "subject": "{{club}} aceitou sua proposta",
+      "summary": "{{name}}, por {{amount}}",
+      "body": "O {{club}} aceitou {{amount}} por {{name}}. Agora falta acertar salário e contrato com o jogador. Você tem 7 dias."
+    },
+    "dealCountered": {
+      "subject": "{{club}} quer mais por {{name}}",
+      "summary": "Pede {{amount}}",
+      "body": "O {{club}} não aceitou o valor e pede {{amount}} por {{name}}. Você tem 7 dias para responder."
+    },
+    "dealRefused": {
+      "subject": "{{club}} não vende {{name}}",
+      "summary": "A verba reservada voltou",
+      "body": "O {{club}} tem poucos jogadores no setor de {{name}} e não quer vender agora. A verba reservada voltou."
+    },
+    "dealRejected": {
+      "subject": "{{club}} encerrou a conversa",
+      "summary": "{{name}}",
+      "body": "Depois de três rodadas sem acordo por {{name}}, o {{club}} não conversa mais sobre ele por 30 dias. A verba reservada voltou."
+    },
+    "dealExpired": {
+      "subject": "Negociação vencida",
+      "summary": "{{name}}",
+      "body": "Ninguém respondeu a tempo na negociação por {{name}}. O que estava reservado voltou."
+    },
+    "dealCanceled": {
+      "subject": "Negociação encerrada",
+      "summary": "{{name}}",
+      "body": "A negociação por {{name}} não pode mais acontecer, porque a situação do jogador ou de um dos clubes mudou. O que estava reservado voltou."
+    },
+    "dealWaiting": {
+      "subject": "Acerto por {{name}}",
+      "summary": "Espera a janela abrir",
+      "body": "Clubes e jogador estão de acordo: {{name}}, por {{amount}}. A transferência acontece no dia em que a janela abrir."
+    },
+    "termsCountered": {
+      "subject": "{{name}} pediu mais",
+      "summary": "Quer {{amount}} por mês",
+      "body": "{{name}} não aceitou os termos e quer {{amount}} por mês. Você tem 7 dias para responder."
+    },
+    "termsRefused": {
+      "subject": "{{name}} não quer vir",
+      "summary": "Recusou o seu clube",
+      "body": "{{name}} prefere não jogar no seu clube agora. O que estava reservado voltou."
+    },
+    "termsRejected": {
+      "subject": "{{name}} encerrou a conversa",
+      "summary": "Sem acordo depois de três rodadas",
+      "body": "Depois de três rodadas sem acordo, {{name}} não conversa mais por 30 dias. O que estava reservado voltou."
+    },
+    "playerArrived": {
+      "subject": "{{name}} chegou",
+      "summary": "Pode jogar a partir de amanhã",
+      "body": "{{name}} assinou e já treina com o elenco. A inscrição sai amanhã, e a partir daí ele pode jogar."
+    },
+    "renewed": {
+      "subject": "{{name}} renovou",
+      "summary": "{{amount}} por mês",
+      "body": "{{name}} aceitou os termos e renovou o contrato, com salário de {{amount}} por mês."
+    },
+    "playerSold": {
+      "subject": "{{name}} foi vendido",
+      "summary": "{{club}}, por {{amount}}",
+      "body": "{{name}} agora é do {{club}}. O clube recebeu {{amount}}."
+    },
+    "playerStays": {
+      "subject": "{{name}} fica",
+      "summary": "Não acertou com o {{club}}",
+      "body": "{{name}} não chegou a um acordo com o {{club}} e continua no elenco."
+    },
+    "offerReceived": {
+      "subject": "Proposta por {{name}}",
+      "summary": "{{club}} oferece {{amount}}",
+      "body": "O {{club}} oferece {{amount}}, à vista, por {{name}}. Você tem 7 dias para responder."
+    },
+    "offerRaised": {
+      "subject": "{{club}} aumentou a proposta",
+      "summary": "{{amount}} por {{name}}",
+      "body": "O {{club}} não aceitou o seu pedido, mas agora oferece {{amount}} por {{name}}. Você tem 7 dias para responder."
+    },
+    "offerWithdrawn": {
+      "subject": "{{club}} desistiu",
+      "summary": "{{name}} fica no elenco",
+      "body": "O {{club}} achou o preço alto e desistiu de {{name}}."
+    },
+    "clausePaid": {
+      "subject": "Multa paga por {{name}}",
+      "summary": "{{club}}, {{amount}}",
+      "body": "O {{club}} pagou a multa de {{amount}}. Agora só {{name}} decide se vai."
+    },
+    "watchedSigned": {
+      "subject": "{{name}} assinou com um clube",
+      "summary": "{{club}}",
+      "body": "{{name}}, que você observa, assinou com o {{club}}."
+    },
+    "watchedFree": {
+      "subject": "{{name}} está livre",
+      "summary": "Sem clube",
+      "body": "O contrato de {{name}}, que você observa, acabou. Dá para oferecer um contrato agora, mesmo com a janela fechada."
+    },
+    "contractsEnding": {
+      "body_zero": "Nenhum contrato do elenco termina neste ano.",
+      "body_one": "Este contrato termina em 31 de dezembro. Se você não renovar, o jogador sai de graça, a menos que o auxiliar cuide das renovações.",
+      "body_other": "Estes contratos terminam em 31 de dezembro. Quem você não renovar sai de graça, a menos que o auxiliar cuide das renovações."
+    },
+    "contractsEnded": {
+      "subject": "Fim de contrato",
+      "summary_one": "{{count}} jogador saiu",
+      "summary_other": "{{count}} jogadores saíram",
+      "body_one": "O contrato deste jogador terminou, e ele deixou o clube.",
+      "body_other": "Os contratos destes jogadores terminaram, e eles deixaram o clube."
+    },
+    "contractsRenewed": {
+      "body_zero": "Nenhum contrato do elenco terminou neste ano.",
+      "body_one": "O auxiliar renovou este contrato.",
+      "body_other": "O auxiliar renovou estes contratos."
+    }
+  },
+  "event": {
+    "windowOpens": "Janela de transferências abre",
+    "windowCloses": "Último dia da janela",
+    "contractsEnded": "Fim de contratos"
+  },
+  "unregistered": "Não inscrito",
+  "unregisteredProblem": "{{name}} ainda não está inscrito para o próximo jogo."
+}

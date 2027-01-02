@@ -2,7 +2,7 @@ import { cp, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { preview } from "vite";
-import { createCareer, waitUntilOffline } from "./app";
+import { createCareer, goToMatch, waitUntilOffline } from "./app";
 
 test("after setup, everything works without a network", async ({ page, context }) => {
   await waitUntilOffline(page);
@@ -102,9 +102,9 @@ test("a new version waits for the user or for the game to close", async ({
     await page.getByRole("button", { name: "Atualizar agora" }).click();
     await expect(page.getByText("Atualizando…")).toBeVisible();
     await expect(notice).toBeHidden();
-    await page.getByRole("button", { name: "Continuar" }).click();
+    await goToMatch(page);
     const header = page.getByRole("banner");
-    await expect(header).toContainText(/3[01] jan 2027/, { timeout: 60_000 });
+    await expect(header).toContainText(/3[01] jan 2027/);
     await expect(html).toHaveAttribute("data-v", "2");
     await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();

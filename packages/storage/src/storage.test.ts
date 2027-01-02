@@ -6,6 +6,7 @@ import {
   type CareerId,
   careerIdSchema,
   type Edition,
+  engineVersion,
   entityIdSchemas,
   instantSchema,
   type Regulation,
@@ -13,7 +14,7 @@ import {
 } from "@mister/core";
 import { type Asset, digest, type Pack, readPack } from "@mister/data-packs";
 import { demoCompetition, demoDatabase, generateWorld } from "@mister/generator";
-import { processCommand, withEditions } from "@mister/simulation";
+import { firstMarket, processCommand, withEditions } from "@mister/simulation";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testManifest, testPng, zipFile } from "../../data-packs/src/testing";
@@ -327,11 +328,19 @@ describe("recovery", () => {
 });
 
 describe("migration", () => {
-  // Version 1 had no queue or messages, version 2 no competitions or editions, 3 no plan, 4 no match, and 5
-  // no stages.
-  const old = ({ queue, messages, competitions, editions, plan, match, ...career }: Career) =>
-    JSON.stringify({ ...career, schemaVersion: 1, engineVersion: 1 });
-  const second = ({ competitions, editions, plan, match, ...career }: Career) =>
+  // Version 1 had no queue or messages, version 2 no competitions or editions, 3 no plan, 4 no match, 5 no
+  // stages, and 6 no market.
+  const old = ({
+    queue,
+    messages,
+    competitions,
+    editions,
+    plan,
+    match,
+    market,
+    ...career
+  }: Career) => JSON.stringify({ ...career, schemaVersion: 1, engineVersion: 1 });
+  const second = ({ competitions, editions, plan, match, market, ...career }: Career) =>
     JSON.stringify({ ...career, schemaVersion: 2, engineVersion: 1 });
 
   /** An edition as it was before version 6, with its only stage taken for granted. */
@@ -359,14 +368,17 @@ describe("migration", () => {
     const at = (date: string) => Date.parse(`${date}T09:00-03:00`);
     const migrated = {
       ...career,
-      nextEntityNumber: 5,
+      nextEntityNumber: 7,
+      market: firstMarket(career.world, true),
       queue: [
         { id: 1, at: at("2027-12-01"), type: "contractsEnding" },
         { id: 2, at: at("2027-12-31"), type: "contractsRenewed" },
         { id: 3, at: at("2028-01-01"), type: "newYear" },
+        { id: 4, at: at("2027-07-01"), type: "contractsHalfway" },
+        { id: 5, at: at("2027-01-02"), type: "market" },
       ],
       // This world has no clubs.
-      messages: [{ id: 4, at: clock, ...notice }],
+      messages: [{ id: 6, at: clock, ...notice }],
       competitions: [demoCompetition],
     };
     expect(session.career).toEqual(migrated);
@@ -387,9 +399,16 @@ describe("migration", () => {
     const career = { ...createTestCareer(), id: careerId, clock, world };
     await database.contents.put({ id: careerId, json: second(career) });
     const session = await open(careerId);
-    expect(session.career).toMatchObject({ schemaVersion: 6, engineVersion: 4, messages: [] });
+    expect(session.career).toMatchObject({ schemaVersion: 7, engineVersion, messages: [] });
     expect(session.career.editions).toHaveLength(count);
-    expect(session.career.queue.map(({ type }) => type)).toEqual(count ? ["matches"] : []);
+    expect(session.career.queue.map(({ type }) => type)).toEqual([
+      ...(count ? ["matches"] : []),
+      "contractsEnding",
+      "contractsRenewed",
+      "newYear",
+      "contractsHalfway",
+      "market",
+    ]);
     expect(session.career.editions.every(({ matches }) => !matches[0]?.score)).toBe(true);
     const original = (await storage.saves(careerId)).find(({ kind }) => kind === "outdated");
     expect((await database.contents.get(original?.id ?? ""))?.json).toBe(second(career));
@@ -403,6 +422,7 @@ describe("migration", () => {
     const {
       plan: _,
       match: __,
+      market: ___,
       ...career
     } = { ...createTestCareer(), id: careerId, world, teamId: team.id };
     const json = JSON.stringify({ ...career, schemaVersion: 3 });
@@ -434,7 +454,7 @@ describe("migration", () => {
     const edition = begun.editions[0];
     if (!edition) throw new Error("No edition");
     const ruleless = ({ cautionLimit, forfeitGoals, ...rules }: Regulation) => rules;
-    const { match: _, ...career } = begun;
+    const { match: _, market: __, ...career } = begun;
     const matches = edition.matches.map((match) =>
       match.kickoff < clock ? { ...match, score: { home: 2, away: 1 } } : match,
     );
@@ -464,7 +484,7 @@ describe("migration", () => {
     });
     await database.contents.put({ id: careerId, json });
     const session = await open(careerId);
-    expect(session.career).toMatchObject({ schemaVersion: 6, engineVersion: 4, match: null });
+    expect(session.career).toMatchObject({ schemaVersion: 7, engineVersion, match: null });
     expect(session.career.editions).toEqual([{ ...edition, matches, stages: oneStage(edition) }]);
     expect(session.career.competitions).toEqual([demoCompetition]);
     expect(session.career.messages).toHaveLength(200);
@@ -500,12 +520,43 @@ describe("migration", () => {
     const career = { ...begun, editions: [closed, open2027] };
     const json = JSON.stringify({
       ...career,
+      market: undefined,
       schemaVersion: 5,
       editions: career.editions.map(withoutStages),
     });
     await database.contents.put({ id: careerId, json });
     const editions = career.editions.map((found) => ({ ...found, stages: oneStage(found) }));
-    expect((await open(careerId)).career).toEqual({ ...career, editions });
+    const migrated = (await open(careerId)).career;
+    expect(migrated).toMatchObject({ editions });
+    expect(migrated.queue.slice(0, career.queue.length)).toEqual(career.queue);
+    expect(migrated.competitions).toEqual(career.competitions);
+  });
+
+  it("gives an older career the market, with the assistant renewing contracts as before", async () => {
+    const { world } = base;
+    const careerId = await newCareer({ world });
+    const { market, ...career } = { ...createTestCareer(), id: careerId, world };
+    const queue = [
+      { id: 1, at: career.clock + 1000, type: "contractsEnding" },
+      { id: 2, at: career.clock + 2000, type: "newYear" },
+      { id: 3, at: career.clock + 3000, type: "contractsRenewed" },
+    ];
+    const json = JSON.stringify({ ...career, queue, nextEntityNumber: 4, schemaVersion: 6 });
+    await database.contents.put({ id: careerId, json });
+    const migrated = (await open(careerId)).career;
+    expect(migrated.queue.slice(0, 3)).toEqual(queue);
+    expect(migrated.queue.slice(3).map(({ id, type }) => [id, type])).toEqual([
+      [4, "contractsHalfway"],
+      [5, "market"],
+    ]);
+    expect(migrated.nextEntityNumber).toBe(6);
+    expect(migrated.market).toMatchObject({ deals: [], assistantRenews: true });
+    // 15% above what the club pays now.
+    const paid = Object.values(world.contracts)
+      .filter((contract) => contract.clubId === clubId)
+      .reduce((total, { monthlyWage }) => total + monthlyWage.amount, 0);
+    expect(migrated.market.wageCeilings[clubId]?.amount).toBe(Math.round(paid * 1.15));
+    expect(migrated.world).toEqual(world);
   });
 
   it("goes back to the original and exports it, migrating a copy again", async () => {
@@ -529,16 +580,16 @@ describe("migration", () => {
     await database.contents.toCollection().modify({ json: old(createTestCareer()) });
     const before = await dump();
     const broken = new MisterStorage(name, {
-      current: 6,
-      migrations: Object.fromEntries([1, 2, 3, 4, 5].map((step) => [step, (career) => career])),
+      current: 7,
+      migrations: Object.fromEntries([1, 2, 3, 4, 5, 6].map((step) => [step, (career) => career])),
     });
     expect(await reasonOf(broken.openCareer(careerId))).toBe("damaged");
     expect(await dump()).toBe(before);
   });
 
   it.each([
-    ["schemaVersion", 7],
-    ["engineVersion", 5],
+    ["schemaVersion", 8],
+    ["engineVersion", engineVersion + 1],
   ])("refuses a newer %s, without rollback", async (field, version) => {
     const careerId = await newCareer();
     const json = JSON.stringify({ ...createTestCareer(), id: careerId, [field]: version });
@@ -695,7 +746,7 @@ describe("archives", () => {
     [
       "a career from a newer version",
       "newerVersion",
-      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 7 })),
+      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 8 })),
       true,
     ],
     [

@@ -5,6 +5,7 @@ import {
   Dialog,
   Icon,
   type IconName,
+  useMarketText,
   usePyramidText,
   useSeasonText,
   useTranslation,
@@ -23,6 +24,12 @@ import { Exhibition } from "./screens/Exhibition";
 import { Home, Start } from "./screens/Home";
 import { Message, Messages, useMessageText } from "./screens/Messages";
 import { More, Settings } from "./screens/More";
+import { Contracts } from "./screens/market/Contracts";
+import { Deal, Deals } from "./screens/market/Deals";
+import { dealsPath, filtersPath, marketPath, watchedPath } from "./screens/market/paths";
+import { Filters, MarketSearchScreen } from "./screens/market/Search";
+import { ContractTerms, Dismiss, Offer } from "./screens/market/Talks";
+import { Compare, Watched } from "./screens/market/Watched";
 import { NewCareer } from "./screens/NewCareer";
 import { Packs } from "./screens/Packs";
 import { Player, Squad } from "./screens/Players";
@@ -40,9 +47,11 @@ import { Tactics } from "./screens/tactics/Tactics";
 // destination that matches wins.
 const destinations = [
   { key: "home", path: "/", under: ["/carreiras/nova", "/mensagens", "/competicoes", "/jogo"] },
-  { key: "squad", path: "/elenco", under: ["/jogadores"] },
+  { key: "squad", path: "/elenco", under: ["/jogadores", "/contratos"] },
   { key: "tactics", path: "/tatica", under: [] },
   { key: "calendar", path: "/calendario", under: ["/partidas"] },
+  // Only where there is room for it: elsewhere, the way is through the last one.
+  { key: "market", path: marketPath, under: [marketPath], isWide: true },
   {
     key: "more",
     path: "/mais",
@@ -56,7 +65,7 @@ const destinations = [
       "/configuracoes",
     ],
   },
-] as const satisfies { key: IconName; path: string; under: readonly string[] }[];
+] as const satisfies { key: IconName; path: string; under: readonly string[]; isWide?: boolean }[];
 
 function Navigation() {
   const { t } = useTranslation();
@@ -70,13 +79,17 @@ function Navigation() {
       className="order-last bg-navy pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-white lg:order-none lg:w-56 lg:shrink-0 lg:p-3"
     >
       <ul className="flex lg:flex-col lg:gap-1">
-        {destinations.map(({ key, path }) => (
-          <li key={key} className="min-w-0 flex-1 lg:flex-none">
+        {destinations.map(({ key, path, ...rest }) => (
+          <li
+            key={key}
+            className={`min-w-0 flex-1 lg:flex-none ${"isWide" in rest ? "max-lg:hidden" : ""}`}
+          >
             <NavLink
               to={path}
               end
               data-inside={key === inside?.key || undefined}
-              className="flex min-h-14 flex-col items-center justify-center gap-1 border-t-4 border-transparent text-center text-[0.6875rem] wrap-anywhere aria-[current=page]:border-[#4cc383] aria-[current=page]:font-bold data-inside:border-[#4cc383] data-inside:font-bold lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:border-t-0 lg:border-l-4 lg:px-3 lg:text-base"
+              data-narrow={(key === "more" && inside?.key === "market") || undefined}
+              className="flex min-h-14 flex-col items-center justify-center gap-1 border-t-4 border-transparent text-center text-[0.6875rem] wrap-anywhere aria-[current=page]:border-[#4cc383] aria-[current=page]:font-bold data-inside:border-[#4cc383] data-inside:font-bold max-lg:data-narrow:border-[#4cc383] max-lg:data-narrow:font-bold lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:border-t-0 lg:border-l-4 lg:px-3 lg:text-base"
             >
               <Icon name={key} />
               {t(`nav.${key}`)}
@@ -341,6 +354,7 @@ function Screens() {
   const { t } = useTranslation();
   const ts = useSeasonText();
   const tp = usePyramidText();
+  const tm = useMarketText();
   const { career } = useGame();
   const { pathname } = useLocation();
   if (career === undefined) return <Loading />;
@@ -354,6 +368,22 @@ function Screens() {
       <Route path="/" element={career ? <Home /> : <Start />} />
       <Route path="/elenco" element={withCareer(t("squad.title"), <Squad />)} />
       <Route path="/jogadores/:id" element={withCareer(t("home.players"), <Player />)} />
+      <Route path="/jogadores/:id/proposta" element={withCareer(tm("offer.title"), <Offer />)} />
+      <Route
+        path="/jogadores/:id/contrato"
+        element={withCareer(tm("contracts.title"), <ContractTerms />)}
+      />
+      <Route
+        path="/jogadores/:id/dispensar"
+        element={withCareer(tm("dismiss.title"), <Dismiss />)}
+      />
+      <Route path="/contratos" element={withCareer(tm("contracts.title"), <Contracts />)} />
+      <Route path={marketPath} element={withCareer(tm("title"), <MarketSearchScreen />)} />
+      <Route path={filtersPath} element={withCareer(tm("title"), <Filters />)} />
+      <Route path={watchedPath} element={withCareer(tm("title"), <Watched />)} />
+      <Route path="/mercado/comparar" element={withCareer(tm("compare.title"), <Compare />)} />
+      <Route path={dealsPath} element={withCareer(tm("tab.deals"), <Deals />)} />
+      <Route path={`${dealsPath}/:id`} element={withCareer(tm("tab.deals"), <Deal />)} />
       <Route path="/tatica" element={withCareer(t("nav.tactics"), <Tactics />)} />
       <Route path="/calendario" element={withCareer(t("nav.calendar"), <Calendar />)} />
       <Route path="/mensagens" element={withCareer(t("message.title"), <Messages />)} />

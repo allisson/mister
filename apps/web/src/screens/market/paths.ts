@@ -1,0 +1,10 @@
+export const marketPath = "/mercado";
+export const filtersPath = "/mercado/filtros";
+export const watchedPath = "/mercado/observados";
+export const dealsPath = "/mercado/negociacoes";
+export const contractsPath = "/contratos";
+export const dealPath = (id: number) => `${dealsPath}/${id}`;
+export const comparePath = (ids: readonly string[]) => `/mercado/comparar?ids=${ids.join(",")}`;
+export const offerPath = (id: string) => `/jogadores/${id}/proposta`;
+export const termsPath = (id: string) => `/jogadores/${id}/contrato`;
+export const dismissPath = (id: string) => `/jogadores/${id}/dispensar`;

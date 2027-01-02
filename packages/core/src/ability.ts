@@ -85,3 +85,19 @@ export function playerAbility(attributes: Player["attributes"], position: Positi
   const keys = keyAttributes[position];
   return Math.round(keys.reduce((total, key) => total + attributes[key], 0) / keys.length);
 }
+
+/** Main positions of a 26-player squad, in depth order within each position. */
+export const squadPlan: Record<Position, number> = {
+  goalkeeper: 3,
+  rightBack: 2,
+  centerBack: 4,
+  leftBack: 2,
+  defensiveMidfield: 3,
+  centralMidfield: 3,
+  attackingMidfield: 2,
+  rightMidfield: 1,
+  leftMidfield: 1,
+  rightWing: 1,
+  leftWing: 1,
+  striker: 3,
+};

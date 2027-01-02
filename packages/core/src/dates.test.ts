@@ -64,7 +64,7 @@ describe("yearly events", () => {
 
   it("fill the queue of a career with IDs of their own", () => {
     const events = firstEvents(instant("2027-01-01T12:00Z"), "America/Manaus", 7);
-    expect(events.map(({ id }) => id)).toEqual([7, 8, 9]);
+    expect(events.map(({ id }) => id)).toEqual([7, 8, 9, 10, 11]);
     expect(new Date(events[0]?.at ?? 0).toISOString()).toBe("2027-12-01T13:00:00.000Z");
   });
 });

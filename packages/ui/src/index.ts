@@ -5,6 +5,7 @@ export {
   initI18n,
   type PyramidText,
   type TacticsText,
+  useMarketText,
   usePyramidText,
   useSeasonText,
   useTacticsText,

@@ -6,10 +6,18 @@ import {
   positionOf,
 } from "@mister/core";
 import { lineupProblems, type PlanPlayer } from "@mister/simulation";
-import { Button, Icon, IconButton, SelectField, useTacticsText, useTranslation } from "@mister/ui";
+import {
+  Button,
+  Icon,
+  IconButton,
+  SelectField,
+  useMarketText,
+  useTacticsText,
+  useTranslation,
+} from "@mister/ui";
 import { useState } from "react";
 import { useGame } from "../../game/GameProvider";
-import { Fitness, SuspendedMark } from "../shared";
+import { Fitness, SuspendedMark, Tag } from "../shared";
 import {
   changeFormation,
   comfort,
@@ -47,6 +55,7 @@ export function LineupTab({
 }) {
   const { t } = useTranslation();
   const tt = useTacticsText();
+  const tm = useMarketText();
   const { game, attempt } = useGame();
   const [picked, setPicked] = useState<Picked>();
   const [opened, setOpened] = useState<number>();
@@ -123,7 +132,10 @@ export function LineupTab({
   const suspended = new Set(
     [...players.values()].flatMap(({ id, isSuspended }) => (isSuspended ? [id] : [])),
   );
-  const problems = lineupProblems(lineup, new Set(players.keys()), suspended);
+  const unregistered = new Set(
+    [...players.values()].flatMap(({ id, isUnregistered }) => (isUnregistered ? [id] : [])),
+  );
+  const problems = lineupProblems(lineup, new Set(players.keys()), suspended, unregistered);
   const problemText = useProblemText(nameOf);
   const outside = [...players.keys()].filter((id) => !starters.includes(id) && !bench.includes(id));
   const slot = picked && "slot" in picked ? picked.slot : undefined;
@@ -168,6 +180,7 @@ export function LineupTab({
             {position ? levelIn(player, position) : known}
           </span>
           {player.isSuspended && <SuspendedMark />}
+          {player.isUnregistered && <Tag look="warning">{tm("unregistered")}</Tag>}
         </button>
         <Fitness value={player.fitness} />
         <IconButton

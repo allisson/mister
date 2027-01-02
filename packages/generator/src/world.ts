@@ -4,18 +4,20 @@ import {
   type Position,
   playerAbility,
   type RandomState,
+  squadPlan,
+  usualWage,
   type World,
   worldSchema,
 } from "@mister/core";
 import { clubs, regions, rivalries } from "./clubs";
 import { drawName } from "./names";
-import { createPlayer, drawAge, squadPlan } from "./players";
+import { createPlayer, drawAge } from "./players";
 
 /**
  * The database that ships with the game. Every career starts from this same world, so that packs
  * can refer to its IDs. Raise the version whenever generateWorld gives a different world.
  */
-export const demoDatabase = { id: "mister-br-2027", version: "1.1.0", seed: "mister-br-2027" };
+export const demoDatabase = { id: "mister-br-2027", version: "1.2.0", seed: "mister-br-2027" };
 
 const startYear = 2027;
 const countryId = "BRA";
@@ -30,6 +32,20 @@ function brl(reais: number) {
   return { amount: reais * 100, currency: "BRL" };
 }
 
+/** Who starts without a club: how many, at the level of which clubs, by their place in the list. */
+const freePlayers = [
+  { clubs: [20, 39], players: 10 },
+  { clubs: [40, 63], players: 40 },
+  { clubs: [64, 159], players: 90 },
+  { clubs: [160, 195], players: 60 },
+] as const;
+
+const squadPositions = (Object.entries(squadPlan) as [Position, number][]).flatMap(
+  ([position, count]) => Array<Position>(count).fill(position),
+);
+const pickPosition = (random: RandomState) =>
+  squadPositions[nextInteger(random, 0, squadPositions.length - 1)] as Position;
+
 /** Draws a birth date that gives `age` on January 1 of the start year. */
 function drawBirthDate(random: RandomState, age: number): string {
   const month = nextInteger(random, 1, 12);
@@ -37,12 +53,6 @@ function drawBirthDate(random: RandomState, age: number): string {
   const day = nextInteger(random, month === 1 ? 2 : 1, daysInMonth[month - 1] as number);
   const text = (value: number) => String(value).padStart(2, "0");
   return `${startYear - 1 - age}-${text(month)}-${text(day)}`;
-}
-
-/** Monthly wage in reais. Grows much faster than ability, and bigger clubs pay more. */
-function monthlyWage(ability: number, reputation: number): number {
-  const level = Math.max(0, ability - 700) / 100;
-  return 3000 + Math.round((level * level * level * 500 * reputation) / 1_300_000) * 1000;
 }
 
 /** Creates the clubs, squads and contracts of the demo database. */
@@ -99,7 +109,7 @@ export function generateWorld(seed: string): World {
         const target =
           club.strength + 70 - depth * 70 - inexperience + nextInteger(random, -80, 80);
         const player = createPlayer(random, position, age, target);
-        const wage = monthlyWage(playerAbility(player.attributes, position), reputation);
+        const wage = usualWage(playerAbility(player.attributes, position), reputation);
         wages += wage;
         squad.push(personId);
         world.people[personId] = {
@@ -157,6 +167,25 @@ export function generateWorld(seed: string): World {
     };
     world.teams[teamId] = { id: teamId, clubId, category: "senior", squad };
   });
+
+  const random = createRandomState(seed, "generator:free");
+  for (const { clubs: from, players } of freePlayers) {
+    for (let count = 0; count < players; count++) {
+      personNumber++;
+      const personId = id("PERSON", personNumber, 5);
+      const position = pickPosition(random);
+      const age = drawAge(random);
+      const club = clubs[nextInteger(random, from[0], from[1])] as (typeof clubs)[number];
+      const target = club.strength - Math.max(0, 22 - age) * 50 + nextInteger(random, -120, 40);
+      world.people[personId] = {
+        id: personId,
+        name: drawName(names, takenNames),
+        birthDate: drawBirthDate(random, age),
+        nationalities: [countryId],
+      };
+      world.players[personId] = { personId, ...createPlayer(random, position, age, target) };
+    }
+  }
 
   return worldSchema.parse(world);
 }

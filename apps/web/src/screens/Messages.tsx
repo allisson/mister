@@ -4,18 +4,44 @@ import {
   buttonClass,
   Icon,
   List,
+  useMarketText,
   usePyramidText,
   useSeasonText,
   useTranslation,
 } from "@mister/ui";
 import { useEffect } from "react";
 import { Link, useParams } from "react-router";
-import { calendarDate, localDate, monthName, shortDate, shortName } from "../format";
+import { calendarDate, localDate, monthName, shortDate, shortMoney, shortName } from "../format";
 import { useAnswer, useCareer, useGame } from "../game/GameProvider";
 import { ChampionBand } from "./Competition";
+import { contractsPath, dealPath } from "./market/paths";
 import { seasonPath } from "./season/paths";
 import { groupName } from "./season/stages";
 import { Loading, NotFound, PlayerFace, RowLink, Screen, Section, useToday } from "./shared";
+
+/** Texts that are only about a negotiation or a contract, in the order of the file. */
+const dealTypes = [
+  "dealAccepted",
+  "dealCountered",
+  "dealRefused",
+  "dealRejected",
+  "dealExpired",
+  "dealCanceled",
+  "dealWaiting",
+  "termsCountered",
+  "termsRefused",
+  "termsRejected",
+  "playerArrived",
+  "renewed",
+  "playerSold",
+  "playerStays",
+  "offerReceived",
+  "offerRaised",
+  "offerWithdrawn",
+  "clausePaid",
+  "watchedSigned",
+  "watchedFree",
+] as const;
 
 type Subject =
   | "contractsEnding"
@@ -32,9 +58,37 @@ const hasSummary = (type: Subject): type is "contractsEnding" | "contractsRenewe
 export function useMessageText() {
   const { t } = useTranslation();
   const tp = usePyramidText();
+  const tm = useMarketText();
   const { timeZone } = useCareer();
-  return ({ type, at, result }: Pick<MessageItem, "type" | "at" | "result">, count: number) => {
+  return (
+    { type, at, result, deal }: Pick<MessageItem, "type" | "at" | "result" | "deal">,
+    count: number,
+  ) => {
     const year = localDate(at, timeZone).slice(0, 4);
+    const dealType = dealTypes.find((known) => known === type);
+    if (dealType && deal) {
+      const values = {
+        name: deal.name,
+        club: deal.club ? shortName(deal.club) : "",
+        amount: deal.amount ? shortMoney(deal.amount) : "",
+      };
+      return {
+        year,
+        date: shortDate(at, timeZone),
+        subject: tm(`message.${dealType}.subject`, values),
+        summary: tm(`message.${dealType}.summary`, values),
+        body: tm(`message.${dealType}.body`, values),
+      };
+    }
+    if (type === "contractsEnded") {
+      return {
+        year,
+        date: shortDate(at, timeZone),
+        subject: tm("message.contractsEnded.subject"),
+        summary: tm("message.contractsEnded.summary", { count }),
+        body: tm("message.contractsEnded.body", { count }),
+      };
+    }
     const subject = type as Subject;
     if (subject === "leagueEnded" && result) {
       const { name, season, champion, standing, run, clubs, nextFrom, hasMoves } = result;
@@ -70,7 +124,13 @@ export function useMessageText() {
       date: shortDate(at, timeZone),
       subject: t(`message.subject.${subject}`, { year, count }),
       summary: hasSummary(subject) ? t(`message.summary.${subject}`, { count }) : "",
-      body: t(`message.body.${subject as Exclude<Subject, "leagueEnded">}`, { count, year }),
+      body:
+        subject === "contractsEnding" || subject === "contractsRenewed"
+          ? tm(`message.${subject}.body`, { count })
+          : t(`message.body.${subject as "newYear" | "leagueNotHeld" | "suspended"}`, {
+              count,
+              year,
+            }),
     };
   };
 }
@@ -181,6 +241,7 @@ export function Messages() {
 export function Message() {
   const { t } = useTranslation();
   const ts = useSeasonText();
+  const tm = useMarketText();
   const { club, readOnly } = useCareer();
   const { age } = useToday();
   const id = Number(useParams().id);
@@ -197,11 +258,10 @@ export function Message() {
   if (!message) return <NotFound />;
   const { subject, date, body, year } = textOf(message, message.players.length);
   const { result } = message;
-  const isContract = message.type.startsWith("contracts");
-  const isRenewed = message.type === "contractsRenewed";
-  // A player whose contract changed since still shows the date that the message was about.
+  const isContract = message.type === "contractsEnding" || message.type === "contractsRenewed";
+  // A player whose contract changed since still shows the date that the warning was about.
   const end = (current: string | undefined) =>
-    !isRenewed && current?.startsWith(year) ? current : `${Number(year) + Number(isRenewed)}-12-31`;
+    message.type === "contractsRenewed" ? current : `${year}-12-31`;
   return (
     <Screen title={subject} back={{ to: "/mensagens", label: t("message.title") }}>
       <p className="-mt-3 text-sm text-muted">{date}</p>
@@ -221,19 +281,32 @@ export function Message() {
           {ts("report.seeSeason")}
         </Link>
       )}
+      {message.deal && !message.type.startsWith("watched") && (
+        <Link to={dealPath(message.deal.id)} className={`self-start ${buttonClass()}`}>
+          {tm("player.deal")}
+        </Link>
+      )}
+      {message.type === "contractsEnding" && message.players.length > 0 && (
+        <Link to={contractsPath} className={`self-start ${buttonClass()}`}>
+          {tm("contracts.see")}
+        </Link>
+      )}
       {message.players.length > 0 && (
         <List>
           {message.players.map((player) => (
             <li key={player.id}>
               <RowLink
                 to={`/jogadores/${player.id}`}
-                icon={<PlayerFace player={player} club={club} />}
+                icon={<PlayerFace player={player} club={message.deal ? null : club} />}
                 title={player.name}
                 detail={[
                   player.positions[0] && t(`positionShort.${player.positions[0].position}`),
                   t("unit.years", { count: age(player) }),
                   isContract &&
-                    t("message.until", { date: calendarDate(end(player.contract?.end)) }),
+                    end(player.contract?.end) &&
+                    t("message.until", {
+                      date: calendarDate(end(player.contract?.end) as string),
+                    }),
                 ]
                   .filter(Boolean)
                   .join(" · ")}

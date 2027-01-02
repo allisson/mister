@@ -143,6 +143,7 @@ it("never shows attributes or the ability of a player", () => {
     "fitness",
     "id",
     "isSuspended",
+    "isUnregistered",
     "leadership",
     "name",
     "positions",

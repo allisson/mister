@@ -98,6 +98,7 @@ const answer: PlanView = {
     proficiency: {},
     fitness: 100,
     isSuspended: false,
+    isUnregistered: false,
     leadership: 10,
   })),
 };

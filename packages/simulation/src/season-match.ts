@@ -20,6 +20,7 @@ import {
   standardPitch,
   standardRules,
 } from "@mister/match-engine";
+import { unregisteredIn } from "./contracts";
 import { playWhole } from "./live-match";
 import { type PlayedMatch, recordReduced, recordWhole, unplayed } from "./match-record";
 import { lineupProblems, squadOf, suggestLineup, tacticInUse, teamFrom } from "./plan";
@@ -64,18 +65,33 @@ export function pendingMatch(career: Career): SeasonMatch | undefined {
 export const suspendedIn = (edition: Pick<Edition, "players"> | undefined): Set<string> =>
   new Set(Object.entries(edition?.players ?? {}).flatMap(([id, { ban }]) => (ban > 0 ? [id] : [])));
 
+/** Who of the manager's squad is not registered for a match yet. By default, the next one. */
+export function unregisteredFor(career: Career, next = nextManagerMatch(career)): Set<string> {
+  const clubId = managerClubId(career);
+  return next && clubId
+    ? unregisteredIn(career, next.edition, next.match.kickoff, clubId)
+    : new Set();
+}
+
 /** What keeps the manager's lineup out of the next match. */
 export function matchProblems(career: Career, lineup: Lineup = career.plan.lineup) {
   const ids = new Set(squadOf(career).map(({ personId }) => personId));
-  return lineupProblems(lineup, ids, suspendedIn(nextManagerMatch(career)?.edition));
+  const next = nextManagerMatch(career);
+  return lineupProblems(lineup, ids, suspendedIn(next?.edition), unregisteredFor(career, next));
+}
+
+/** Who can play the next match. */
+export function availableSquad(career: Career): Player[] {
+  const next = nextManagerMatch(career);
+  const absent = new Set([...suspendedIn(next?.edition), ...unregisteredFor(career, next)]);
+  return squadOf(career).filter(({ personId }) => !absent.has(personId));
 }
 
 /** The assistant replaces only who cannot play. */
 export function fixLineup(career: Career): Lineup {
   const { plan } = career;
   const { lineup } = plan;
-  const suspended = suspendedIn(nextManagerMatch(career)?.edition);
-  const squad = squadOf(career).filter(({ personId }) => !suspended.has(personId));
+  const squad = availableSquad(career);
   const fit = new Set(squad.map(({ personId }) => personId));
   const isFit = (id: EntityId<"person"> | null): id is EntityId<"person"> =>
     id !== null && fit.has(id);
@@ -99,10 +115,18 @@ export function fixLineup(career: Career): Lineup {
   };
 }
 
-const clubSquad = ({ world }: Career, { players }: Edition, clubId: string): Player[] =>
-  (seniorTeam(world, clubId)?.squad ?? []).flatMap((id) =>
-    (players[id]?.ban ?? 0) > 0 ? [] : (world.players[id] ?? []),
+function clubSquad(
+  career: Career,
+  edition: Edition,
+  { kickoff }: EditionMatch,
+  clubId: string,
+): Player[] {
+  const { world } = career;
+  const unregistered = unregisteredIn(career, edition, kickoff, clubId);
+  return (seniorTeam(world, clubId)?.squad ?? []).flatMap((id) =>
+    (edition.players[id]?.ban ?? 0) > 0 || unregistered.has(id) ? [] : (world.players[id] ?? []),
   );
+}
 
 /** What the engine needs for a match, or who cannot start it. */
 function prepare(
@@ -113,7 +137,7 @@ function prepare(
 ): MatchInput | { forfeit: Side | "both" } {
   const own = managerClubId(career);
   const teamOf = (clubId: string): MatchTeam | undefined => {
-    const squad = clubSquad(career, edition, clubId);
+    const squad = clubSquad(career, edition, match, clubId);
     if (clubId === own && plan) {
       const team = teamFrom(plan, squadOf(career));
       return team.lineup.length < standardRules.minimumPlayers ? undefined : team;

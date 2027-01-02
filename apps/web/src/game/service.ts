@@ -15,6 +15,7 @@ import {
   momentSchema,
   type OpenMatch,
   type Tactic,
+  type Terms,
   tacticSchema,
   type World,
   worldAssets,
@@ -32,6 +33,7 @@ import { demoDatabase, generateWorld, pyramid } from "@mister/generator";
 import { type Film, filmMatch } from "@mister/match-viewer/film";
 import {
   advancedDay,
+  availableSquad,
   type CalendarItem,
   type CareerView,
   type ClubList,
@@ -39,12 +41,16 @@ import {
   type CommandHandlers,
   type CompetitionItem,
   type CompetitionView,
+  type ContractsView,
   calendarView,
   careerView,
   clubList,
   clubView,
   competitionList,
   competitionView,
+  contractsView,
+  type DealView,
+  dealViews,
   type ExhibitionChoice,
   exhibition,
   firstDivisions,
@@ -52,15 +58,20 @@ import {
   gameHandlers,
   hasReached,
   historyView,
+  type Interest,
   type LeagueSummary,
   LiveMatch,
   type LiveResult,
   type LiveTeam,
   leagueSummary,
+  type MarketRow,
+  type MarketSearch,
+  type MarketSummary,
   type MatchTeams,
   type MatchView,
   type MessageItem,
   type MessageView,
+  marketSummary,
   matchdayView,
   messageList,
   messageView,
@@ -68,9 +79,11 @@ import {
   nextManagerMatch,
   openDivisions,
   type PlanView,
+  type PlayerMarket,
   type PlayerView,
   type PreMatch,
   planView,
+  playerMarket,
   playerView,
   preMatchView,
   processCommand,
@@ -85,13 +98,16 @@ import {
   type SeasonView,
   type StageView,
   scorersView,
+  searchMarket,
   seasonView,
-  squadOf,
   stageView,
   startCareer,
   suggestLineup,
   suspendedIn,
   tacticInUse,
+  termsOutlook,
+  unregisteredFor,
+  watchedRows,
   watchPending,
 } from "@mister/simulation";
 import {
@@ -338,7 +354,8 @@ export class GameService {
 
   async plan(): Promise<PlanView> {
     const { career } = this.open();
-    return planView(career, suspendedIn(nextManagerMatch(career)?.edition));
+    const suspended = suspendedIn(nextManagerMatch(career)?.edition);
+    return planView(career, suspended, unregisteredFor(career));
   }
 
   /** The lineup with who cannot play replaced by the assistant. */
@@ -349,9 +366,7 @@ export class GameService {
   /** Who the assistant would play with a tactic. */
   async suggestLineup(tactic: Tactic): Promise<Lineup> {
     const { career } = this.open();
-    const suspended = suspendedIn(nextManagerMatch(career)?.edition);
-    const squad = squadOf(career).filter(({ personId }) => !suspended.has(personId));
-    return suggestLineup(squad, tacticSchema.parse(tactic));
+    return suggestLineup(availableSquad(career), tacticSchema.parse(tactic));
   }
 
   async message(id: number): Promise<MessageView | null> {
@@ -412,6 +427,36 @@ export class GameService {
 
   async history(): Promise<SeasonSummary[]> {
     return historyView(this.open().career);
+  }
+
+  async market(): Promise<MarketSummary> {
+    return marketSummary(this.open().career);
+  }
+
+  async searchMarket(search: MarketSearch): Promise<{ total: number; rows: MarketRow[] }> {
+    return searchMarket(this.open().career, search);
+  }
+
+  async watched(): Promise<MarketRow[]> {
+    return watchedRows(this.open().career);
+  }
+
+  /** Every negotiation, newest first. */
+  async deals(): Promise<DealView[]> {
+    return dealViews(this.open().career);
+  }
+
+  async marketPlayer(id: string): Promise<PlayerMarket | null> {
+    return playerMarket(this.open().career, id);
+  }
+
+  /** What the assistant expects the player to say to these terms. */
+  async outlook(id: string, terms: Terms): Promise<Interest | null> {
+    return termsOutlook(this.open().career, id, terms);
+  }
+
+  async contracts(): Promise<ContractsView> {
+    return contractsView(this.open().career);
   }
 
   async season(id: string, season: number): Promise<SeasonView | null> {

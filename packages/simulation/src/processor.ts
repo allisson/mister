@@ -11,6 +11,7 @@ import {
   type Edition,
   type EntityId,
   type EntityKind,
+  type Market,
   type Message,
   messageLimit,
   type RandomState,
@@ -34,6 +35,9 @@ export interface CommandContext {
   queue: ScheduledEvent[];
   messages: Message[];
   editions: Edition[];
+  market: Market;
+  /** The manager is on holiday, and the assistant decides. */
+  isAway?: boolean;
   /** The match of the manager, when this command played it. */
   own?: PlayedMatch;
 }
@@ -114,6 +118,8 @@ export function processCommand(
   const queue = [...career.queue];
   const messages = [...career.messages];
   const editions = [...career.editions];
+  const { deals, watched, marks } = career.market;
+  const market = { ...career.market, deals: [...deals], watched, marks: { ...marks } };
   const outcome = handler.execute(career, payload.data, {
     random(stream) {
       let state = random[stream];
@@ -129,6 +135,7 @@ export function processCommand(
     queue,
     messages,
     editions,
+    market,
     emit: (event) => {
       events.push({ sequence: nextEventSequence++, ...event });
     },
@@ -150,6 +157,7 @@ export function processCommand(
       clock: outcome.clock ?? career.clock,
       plan: outcome.plan ?? career.plan,
       match: outcome.match === undefined ? career.match : outcome.match,
+      market,
       revision,
       nextEntityNumber,
       nextEventSequence,

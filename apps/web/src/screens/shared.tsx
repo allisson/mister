@@ -122,6 +122,27 @@ export function SuspendedMark() {
   );
 }
 
+const tagColors = {
+  plain: "bg-soft",
+  info: "bg-info",
+  warning: "bg-warning",
+  danger: "bg-alert",
+};
+/** A word or two about the state of something. */
+export const Tag = ({
+  look = "plain",
+  children,
+}: {
+  look?: keyof typeof tagColors;
+  children: ReactNode;
+}) => (
+  <span
+    className={`inline-flex shrink-0 rounded-md px-2 py-0.5 text-sm font-bold ${tagColors[look]}`}
+  >
+    {children}
+  </span>
+);
+
 /** A few lines of text that open another screen. */
 export function RowLink({
   to,
