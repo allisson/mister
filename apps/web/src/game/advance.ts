@@ -1,7 +1,8 @@
 import { type CommandResponse, commandIdSchema } from "@mister/core";
-import type { LeagueSummary, MessageItem } from "@mister/simulation";
+import type { MessageItem } from "@mister/simulation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { matchDayPath } from "../screens/season/paths";
 import { type Game, GameError } from "./connection";
 import type { OpenCareer } from "./service";
 
@@ -18,8 +19,6 @@ export interface Stopped {
   onHoliday: boolean;
   /** Unread messages that arrived on the way, newest first. */
   messages: MessageItem[];
-  /** Set when the club has just played, which is not a message. */
-  league: LeagueSummary | undefined;
 }
 
 async function whileHidden() {
@@ -35,7 +34,7 @@ export function useAdvance(
   game: Game,
   career: OpenCareer | null | undefined,
   attempt: <T>(work: () => Promise<T>) => Promise<T | undefined>,
-  refresh: () => Promise<void>,
+  refresh: () => Promise<OpenCareer | undefined>,
   /** Closes older messages, which are no longer news once the game advances. */
   dismiss: () => void,
 ) {
@@ -44,6 +43,7 @@ export function useAdvance(
   const isRunning = useRef(false);
   const last = useRef<Promise<unknown>>(Promise.resolve());
   const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the notice leaves with the screen
   useEffect(() => setStopped(undefined), [pathname]);
@@ -72,7 +72,7 @@ export function useAdvance(
   /** `holidayUntil` is a calendar date. Without it the game stops at the next notice. */
   const startAdvance = useCallback(
     async (holidayUntil: string | null = null) => {
-      if (isRunning.current || !career || career.readOnly) return;
+      if (isRunning.current || !career || career.readOnly || career.match) return;
       const from = career.clock;
       const to = holidayUntil ? Date.parse(`${holidayUntil}T12:00Z`) : (career.nextStop ?? from);
       const onHoliday = holidayUntil !== null;
@@ -97,22 +97,16 @@ export function useAdvance(
         return false;
       });
       isRunning.current = false;
-      await refresh();
+      const current = await refresh();
       setProgress(undefined);
       if (!isStop) return;
-      const news = await attempt(() => Promise.all([game.messages(), game.league()]));
-      if (news) {
-        const [messages, league] = news;
-        const isNew = ({ at, read }: MessageItem) => at > from && !read;
-        const hasPlayed = league?.last && league.last.kickoff >= from;
-        setStopped({
-          onHoliday,
-          messages: messages.filter(isNew),
-          league: hasPlayed ? league : undefined,
-        });
-      }
+      // The calendar waits for the match, so its screen opens by itself.
+      if (current?.match) return navigate(matchDayPath);
+      const messages = await attempt(() => game.messages());
+      const isNew = ({ at, read }: MessageItem) => at > from && !read;
+      if (messages) setStopped({ onHoliday, messages: messages.filter(isNew) });
     },
-    [game, career, attempt, refresh, dismiss, send],
+    [game, career, attempt, refresh, dismiss, send, navigate],
   );
 
   return { progress, stopped, startAdvance, stopAdvance, send, stored };

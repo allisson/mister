@@ -1,19 +1,22 @@
 import { expect, type Page, test } from "@playwright/test";
 import { createCareer, overflowing } from "./app";
 
-/** Goes past the league, which stops after each match of the club. */
+/** The assistant plays the whole season of the club, each match in the full engine. */
+const seasonTimeout = 150_000;
+
+/** Goes past the league, which stops at each match of the club. */
 async function holidayUntil(page: Page, date: string) {
   await page.goto("/calendario");
   await page.getByRole("button", { name: "Tirar férias" }).click();
   await page.getByLabel("Voltar em").fill(date);
   await page.getByRole("button", { name: "Sair de férias" }).click();
-  await expect(page.getByText("Você voltou das férias")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Você voltou das férias")).toBeVisible({ timeout: seasonTimeout });
 }
 
 test("Continue can be interrupted, resumes after a reload and stops before contracts end", async ({
   page,
 }) => {
-  test.slow();
+  test.setTimeout(seasonTimeout + 60_000);
   await createCareer(page);
   const header = page.getByRole("banner");
   const go = header.getByRole("button", { name: "Continuar" });
@@ -63,6 +66,7 @@ test("Continue can be interrupted, resumes after a reload and stops before contr
 });
 
 test("a holiday goes past the notices and comes back on the chosen day", async ({ page }) => {
+  test.setTimeout(seasonTimeout + 60_000);
   await createCareer(page);
   await page.getByRole("link", { name: "Calendário" }).click();
   await expect(page.getByText("4 jogadores do elenco")).toBeVisible();
@@ -79,8 +83,8 @@ test("a holiday goes past the notices and comes back on the chosen day", async (
   await leave.click();
   await expect(page.getByText("Volta em 5 dez 2027")).toBeVisible();
   await expect(page.getByRole("button", { name: "Tirar férias" })).toBeHidden();
-  await expect(page.getByText("Você voltou das férias")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("2 mensagens novas.")).toBeVisible();
+  await expect(page.getByText("Você voltou das férias")).toBeVisible({ timeout: seasonTimeout });
+  await expect(page.getByText(/^\d+ mensagens novas\.$/)).toBeVisible();
   await expect(page.getByRole("banner")).toContainText("5 dez 2027");
 
   await page.goto("/salvamentos");

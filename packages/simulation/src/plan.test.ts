@@ -1,14 +1,20 @@
-import { type Career, careerIdSchema, createTactic, type EntityId, type Plan } from "@mister/core";
+import {
+  type Career,
+  careerIdSchema,
+  createTactic,
+  type EntityId,
+  type LiveChange,
+  type Moment,
+  type Plan,
+} from "@mister/core";
 import { demoCompetition, demoDatabase, generateWorld } from "@mister/generator";
 import { chooseTeam, type MatchEvent, type Side } from "@mister/match-engine";
 import { describe, expect, it } from "vitest";
 import {
   exhibition,
   gameHandlers,
-  type LiveChange,
   LiveMatch,
   lineupProblems,
-  type Moment,
   planView,
   processCommand,
   squadOf,
@@ -134,7 +140,9 @@ describe("SetPlan", () => {
 it("never shows attributes or the ability of a player", () => {
   const [player] = planView(career).squad;
   expect(Object.keys(player ?? {}).sort()).toEqual([
+    "fitness",
     "id",
+    "isSuspended",
     "leadership",
     "name",
     "positions",

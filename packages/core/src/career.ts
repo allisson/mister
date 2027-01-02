@@ -3,6 +3,7 @@ import { competitionSchema, editionSchema } from "./competition";
 import { instantSchema, isKnownTimeZone } from "./dates";
 import { type Club, type World, worldSchema } from "./entities";
 import { careerIdSchema, entityIdSchemas } from "./ids";
+import { openMatchSchema } from "./match";
 import { planSchema } from "./plan";
 import { receiptSchema } from "./protocol";
 import { randomStateSchema } from "./random";
@@ -11,11 +12,11 @@ import { messageSchema, scheduledEventSchema } from "./schedule";
 const versionedSourceSchema = z.strictObject({ id: z.string().min(1), version: z.string().min(1) });
 
 /** Raise when the same commands would give a different career. */
-export const engineVersion = 2;
+export const engineVersion = 3;
 
 /** Plain data only, so a career can be cloned, stored and compared as JSON. */
 export const careerSchema = z.strictObject({
-  schemaVersion: z.literal(4),
+  schemaVersion: z.literal(5),
   engineVersion: z.int().positive(),
   id: careerIdSchema,
   // Normalized so that the same accented text gives the same world on every keyboard.
@@ -27,13 +28,15 @@ export const careerSchema = z.strictObject({
   teamId: entityIdSchemas.team.nullable(),
   /** How that team plays. */
   plan: planSchema,
+  /** Only while the manager watches one. */
+  match: openMatchSchema.nullable(),
   clock: instantSchema,
   revision: z.int().nonnegative(),
   nextEntityNumber: z.int().positive(),
   nextEventSequence: z.int().positive(),
   /** What the world will do, in no particular order. */
   queue: z.array(scheduledEventSchema),
-  /** Oldest first. */
+  /** Oldest first, up to `messageLimit`. */
   messages: z.array(messageSchema),
   /** State of each random stream already used, by name. */
   random: z.record(z.string(), randomStateSchema),

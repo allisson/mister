@@ -2,6 +2,7 @@ import {
   advanceMatch,
   type Match,
   type MatchEvent,
+  type MatchState,
   type Period,
   type PersonId,
   type Side,
@@ -36,12 +37,19 @@ export interface Film {
 
 const cm = (value: number) => Math.round(value * 100);
 
-/** Plays some steps and records what a camera needs. Recording only reads the match. */
-export function filmMatch(match: Match, steps: number): Film {
+/**
+ * Plays some steps, or until a moment, and records what a camera needs. Recording only reads the
+ * match.
+ */
+export function filmMatch(
+  match: Match,
+  steps: number,
+  isThere: (state: MatchState) => boolean = () => false,
+): Film {
   const { state } = match;
   const events: MatchEvent[] = [];
   const takes: (Omit<Reel, "data"> & { key: string; data: number[] })[] = [];
-  for (let done = 0; done < steps && state.phase !== "finished"; done++) {
+  for (let done = 0; done < steps && state.phase !== "finished" && !isThere(state); done++) {
     events.push(...advanceMatch(match, 1));
     // The pitch already waits for the next period.
     if (state.phase === "interval" || (state.phase as string) === "finished") continue;

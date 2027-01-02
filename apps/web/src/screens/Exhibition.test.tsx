@@ -1,14 +1,7 @@
-import { createTactic, type Plan } from "@mister/core";
+import { createTactic, type LiveChange, type Moment, type Plan } from "@mister/core";
 import type { MatchEvent } from "@mister/match-engine";
 import { filmMatch } from "@mister/match-viewer/film";
-import {
-  type LiveChange,
-  LiveMatch,
-  type Moment,
-  type PlanView,
-  suggestLineup,
-  teamFrom,
-} from "@mister/simulation";
+import { LiveMatch, type PlanView, suggestLineup, teamFrom } from "@mister/simulation";
 import { initI18n } from "@mister/ui";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -103,6 +96,8 @@ const answer: PlanView = {
     name,
     positions: [{ position: isKeeper ? "goalkeeper" : "centralMidfield", level: "natural" }],
     proficiency: {},
+    fitness: 100,
+    isSuspended: false,
     leadership: 10,
   })),
 };
@@ -135,16 +130,14 @@ async function open(
       live = start();
       return teams;
     }),
-    filmExhibition: async () => {
+    film: async () => {
       const film = filmMatch(live.match, 1_200);
       live.keep();
       return { ...film, events: edit(film.events) };
     },
     plan: async () => ({ ...answer, ...view }),
-    exhibitionTeam: async (moment: Moment) => live.at(moment),
-    changeExhibition: vi.fn(async (moment: Moment, change: LiveChange) =>
-      live.change(moment, change),
-    ),
+    liveTeam: async (moment: Moment) => live.at(moment),
+    changeTeam: vi.fn(async (moment: Moment, change: LiveChange) => live.change(moment, change)),
   } as unknown as Game;
   render(
     <MemoryRouter initialEntries={["/exibicao"]}>
@@ -242,7 +235,7 @@ test("a substitution asked for during the match happens once, and the past stays
   expect(within(dialog).getByText("4 de 5 restantes")).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("button", { name: "Aplicar e continuar" }));
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), 5000);
-  expect(game.changeExhibition).toHaveBeenCalledOnce();
+  expect(game.changeTeam).toHaveBeenCalledOnce();
 
   await run(10);
   const after = shown();

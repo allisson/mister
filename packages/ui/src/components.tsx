@@ -36,6 +36,7 @@ const paths = {
   fullScreen: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
   list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
   swap: "M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4",
+  cup: "M7 4h10v5a5 5 0 0 1-10 0zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8M10 18h4",
   warning: "M12 4 2.5 20h19zM12 10v5M12 17.5h.01",
   grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",

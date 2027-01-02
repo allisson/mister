@@ -44,7 +44,8 @@ test("modes, a lost picture and pauses do not change the goals or their order", 
   const lost = page.getByText("O 3D parou neste aparelho");
   await expect(canvas.or(lost)).toBeVisible();
   // Some machines have no 3D at all, and then the match already goes on in commentary.
-  if (await canvas.isVisible()) {
+  const has3d = await canvas.isVisible();
+  if (has3d) {
     await expect(page.getByText("Carregando o 3D…")).toBeHidden();
     await expect(clock(page)).not.toHaveText("0:00");
     await canvas.evaluate((element: HTMLCanvasElement) =>
@@ -72,6 +73,24 @@ test("modes, a lost picture and pauses do not change the goals or their order", 
   const half = await told.allTextContents();
   await page.waitForTimeout(500);
   expect(await told.allTextContents()).toEqual(half);
+  if (has3d) {
+    await choose(page, "Lances ampliados");
+    await page.getByRole("button", { name: "Fechar" }).click();
+    // The button for the viewing mode stays over the picture, and covers nothing in the interval.
+    const mode = await page.getByRole("button", { name: "Lances ampliados" }).boundingBox();
+    const words = page.getByText("A partida espera por você.").locator("xpath=../*[not(self::h2)]");
+    for (const word of await words.all()) {
+      const box = await word.boundingBox();
+      if (!mode || !box) throw new Error("Nothing on the screen");
+      const isApart =
+        box.y >= mode.y + mode.height ||
+        box.x >= mode.x + mode.width ||
+        box.y + box.height <= mode.y;
+      expect(isApart, await word.innerText()).toBe(true);
+    }
+    await choose(page, "Narração");
+    await page.getByRole("button", { name: "Fechar" }).click();
+  }
   await match(page).getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Fim de jogo" })).toBeVisible({
     timeout: 20_000,

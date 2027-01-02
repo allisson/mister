@@ -32,6 +32,10 @@ _Avoid_: Role, order
 How used a player is to a position.
 _Avoid_: Ability, proficiency
 
+**Fitness** (pt-BR: Condição):
+How rested a player is before a match, as a percentage. It falls with matches and injuries and recovers day by day.
+_Avoid_: Energy (what is left during a match), form, stamina (an attribute)
+
 **Role Proficiency** (pt-BR: Domínio da função):
 How well the visible attributes of a player serve a role.
 _Avoid_: Ability, familiarity
@@ -147,6 +151,22 @@ _Avoid_: Winner (of a match), leader (before the end)
 **Score** (pt-BR: Placar):
 The goals of each club in a match.
 _Avoid_: Result (win, draw or loss)
+
+**Match Report** (pt-BR: Relatório da partida):
+What is kept of a match of the manager's club after it ends: its events, statistics and lineups, and what it changed.
+_Avoid_: Summary (of a season), replay
+
+**Suspension** (pt-BR: Suspensão):
+Matches of a competition that a player must miss because of cards.
+_Avoid_: Ban, ineligibility (every reason not to play)
+
+**Top Scorers** (pt-BR: Artilheiros):
+The players of an edition in order of goals.
+_Avoid_: Ranking, scoreboard
+
+**Season Summary** (pt-BR: Resumo da temporada):
+The champion, the top scorer and the campaign of the manager's club in a season that ended.
+_Avoid_: Report (of a match), history (every season)
 
 **Bye** (pt-BR: Folga):
 A matchday in which a club does not play.

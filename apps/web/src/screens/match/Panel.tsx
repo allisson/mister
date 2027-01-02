@@ -1,16 +1,17 @@
+import type { ClubCard, MatchStat, MatchStats } from "@mister/core";
 import type { MatchEvent, PersonId, Side } from "@mister/match-engine";
-import type { Exhibition, ExhibitionPlayer } from "@mister/simulation";
-import { useTranslation } from "@mister/ui";
+import { type MatchTeams, matchStats, type TeamPlayer } from "@mister/simulation";
+import { useSeasonText, useTranslation } from "@mister/ui";
 import { type KeyboardEvent, memo, type ReactNode, useMemo } from "react";
 import { shortName } from "../../format";
 import { ClubCrest } from "../shared";
 import { commentary, goalsOf, minuteText, playersOf } from "./commentary";
 
-export const tabs = ["commentary", "stats", "lineups"] as const;
-export type Tab = (typeof tabs)[number];
+const tabs = ["commentary", "stats", "lineups"] as const;
+export type Tab = (typeof tabs)[number] | "round";
 
 export interface PanelContent {
-  teams: Exhibition;
+  teams: MatchTeams;
   /** What already happened. */
   events: readonly MatchEvent[];
   possession: Record<Side, number>;
@@ -18,13 +19,24 @@ export interface PanelContent {
 
 const sides = ["home", "away"] as const;
 
-export function PanelTabs({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
+export function PanelTabs({
+  tab,
+  onTab,
+  hasRound = false,
+}: {
+  tab: Tab;
+  onTab: (tab: Tab) => void;
+  /** Whether other matches are being played at the same time. */
+  hasRound?: boolean;
+}) {
   const { t } = useTranslation();
+  const ts = useSeasonText();
+  const shown: readonly Tab[] = hasRound ? [...tabs, "round"] : tabs;
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!step) return;
-    const index = (tabs.indexOf(tab) + step + tabs.length) % tabs.length;
-    onTab(tabs[index] as Tab);
+    const index = (shown.indexOf(tab) + step + shown.length) % shown.length;
+    onTab(shown[index] as Tab);
     (event.currentTarget.children[index] as HTMLElement).focus();
   };
   return (
@@ -34,7 +46,7 @@ export function PanelTabs({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
       className="flex min-w-0 flex-1"
       onKeyDown={move}
     >
-      {tabs.map((name) => (
+      {shown.map((name) => (
         <button
           key={name}
           type="button"
@@ -44,9 +56,20 @@ export function PanelTabs({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
           aria-controls="match-panel"
           tabIndex={name === tab ? 0 : -1}
           onClick={() => onTab(name)}
-          className="min-h-11.5 min-w-0 flex-auto cursor-pointer border-b-3 border-transparent px-1.5 text-[0.9375rem] font-semibold text-muted focus-visible:-outline-offset-3 aria-selected:border-accent aria-selected:text-ink"
+          className={`min-h-11.5 min-w-0 flex-auto cursor-pointer border-b-3 border-transparent font-semibold text-muted focus-visible:-outline-offset-3 aria-selected:border-accent aria-selected:text-ink ${hasRound ? "px-1 text-sm" : "px-1.5 text-[0.9375rem]"}`}
         >
-          {t(`viewer.tab.${name}`)}
+          {name === "round" ? (
+            ts("round.tab")
+          ) : hasRound && name === "lineups" ? (
+            ts("round.lineups")
+          ) : hasRound && name === "stats" ? (
+            <>
+              <span className="max-[24rem]:hidden">{t("viewer.tab.stats")}</span>
+              <span className="min-[24rem]:hidden">{ts("round.statsShort")}</span>
+            </>
+          ) : (
+            t(`viewer.tab.${name}`)
+          )}
         </button>
       ))}
     </div>
@@ -56,10 +79,13 @@ export function PanelTabs({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
 export function PanelBody({
   tab,
   content,
+  round,
   className = "",
 }: {
   tab: Tab;
   content: PanelContent;
+  /** What the last tab shows, when there is one. */
+  round?: ReactNode;
   className?: string;
 }) {
   return (
@@ -72,8 +98,15 @@ export function PanelBody({
       className={`px-4 pt-1 pb-4 ${className}`}
     >
       {tab === "commentary" && <Commentary {...content} />}
-      {tab === "stats" && <Stats {...content} />}
+      {tab === "stats" && (
+        <Stats
+          home={content.teams.home.club}
+          away={content.teams.away.club}
+          stats={matchStats(content.events, content.possession)}
+        />
+      )}
       {tab === "lineups" && <Lineups {...content} />}
+      {tab === "round" && round}
     </div>
   );
 }
@@ -108,55 +141,71 @@ export const Commentary = memo(function Commentary({
   return <ol className="divide-y divide-soft">{lines}</ol>;
 });
 
-function Stats({ teams, events, possession }: PanelContent) {
+const statRows: MatchStat[] = [
+  "possession",
+  "shots",
+  "onTarget",
+  "expectedGoals",
+  "corners",
+  "passes",
+  "offsides",
+  "fouls",
+  "yellowCards",
+];
+
+/** The numbers of both teams, side by side. */
+export function Stats({
+  home,
+  away,
+  stats,
+}: {
+  home: ClubCard;
+  away: ClubCard;
+  stats: MatchStats;
+}) {
   const { t } = useTranslation();
-  const count = (test: (event: MatchEvent) => boolean) =>
-    sides.map(
-      (side) =>
-        events.filter((event) => "side" in event && event.side === side && test(event)).length,
-    ) as [number, number];
-  const held = possession.home + possession.away;
-  const share = held ? Math.round((100 * possession.home) / held) : 50;
-  const goals = count((event) => event.type === "goal" && !event.ownGoal);
-  const saves = count((event) => event.type === "save");
-  const rows = [
-    ["possession", [share, 100 - share]],
-    ["shots", count(({ type }) => type === "shot")],
-    // The goalkeeper who saved is on the other side.
-    ["onTarget", [goals[0] + saves[1], goals[1] + saves[0]]],
-    ["corners", count((event) => event.type === "restart" && event.kind === "corner")],
-    ["passes", count(({ type }) => type === "pass")],
-    ["offsides", count(({ type }) => type === "offside")],
-    ["fouls", count(({ type }) => type === "foul")],
-    ["yellowCards", count((event) => event.type === "card" && event.card !== "red")],
-  ] as const;
+  const held = stats.possession.home + stats.possession.away;
+  const share = held ? Math.round((100 * stats.possession.home) / held) : 50;
+  const goals = (hundredths: number) =>
+    (hundredths / 100).toLocaleString("pt-BR", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
   return (
     <table className="w-full">
       <caption className="sr-only">{t("viewer.stats.caption")}</caption>
       <thead className="sr-only">
         <tr>
-          <th scope="col">{teams.home.club.name}</th>
+          <th scope="col">{home.name}</th>
           <th scope="col">{t("viewer.stats.name")}</th>
-          <th scope="col">{teams.away.club.name}</th>
+          <th scope="col">{away.name}</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map(([name, [home, away]]) => {
+        {statRows.map((name) => {
+          const isShare = name === "possession";
+          const [left, right] = isShare
+            ? [share, 100 - share]
+            : [stats[name].home, stats[name].away];
           const text = (value: number) =>
-            name === "possession" ? t("viewer.stats.percent", { value }) : value;
-          const part = home + away ? (100 * home) / (home + away) : 50;
+            isShare
+              ? t("viewer.stats.percent", { value })
+              : name === "expectedGoals"
+                ? goals(value)
+                : value;
+          const part = left + right ? (100 * left) / (left + right) : 50;
           return (
             <tr key={name}>
-              <td className="w-13 py-2 align-top font-bold tabular-nums">{text(home)}</td>
+              <td className="w-13 py-2 align-top font-bold tabular-nums">{text(left)}</td>
               <th scope="row" className="px-2.5 py-2 text-center font-medium">
                 {t(`viewer.stats.${name}`)}
                 <span className="mt-1 flex h-2 gap-0.5" aria-hidden="true">
-                  <Bar color={teams.home.club.primaryColor} part={part} />
-                  <Bar color={teams.away.club.primaryColor} part={100 - part} />
+                  <Bar color={home.primaryColor} part={part} />
+                  <Bar color={away.primaryColor} part={100 - part} />
                 </span>
               </th>
               <td className="w-13 py-2 text-right align-top font-bold tabular-nums">
-                {text(away)}
+                {text(right)}
               </td>
             </tr>
           );
@@ -192,7 +241,7 @@ function Lineup({ teams, events, side }: Pick<PanelContent, "teams" | "events"> 
   const scored = (id: PersonId) =>
     goalsOf(events, side).filter((goal) => goal.playerId === id && !goal.ownGoal).length;
   const cards = events.filter((event) => event.type === "card");
-  const row = ({ id, name, number }: ExhibitionPlayer) => {
+  const row = ({ id, name, number }: TeamPlayer) => {
     const goals = scored(id);
     return (
       <li key={id} className="flex items-center gap-1.5 py-1 text-sm">

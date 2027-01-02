@@ -11,15 +11,14 @@ import {
   type Edition,
   type EntityId,
   type EntityKind,
-  type Instant,
   type Message,
-  type Plan,
+  messageLimit,
   type RandomState,
   type ScheduledEvent,
-  type World,
   type WorldEvent,
 } from "@mister/core";
 import type { z } from "zod";
+import type { PlayedMatch } from "./match-record";
 
 // A retry older than this is still refused, because its expected revision is stale.
 const receiptLimit = 100;
@@ -35,10 +34,13 @@ export interface CommandContext {
   queue: ScheduledEvent[];
   messages: Message[];
   editions: Edition[];
+  /** The match of the manager, when this command played it. */
+  own?: PlayedMatch;
 }
 
 export type CommandOutcome =
-  { world?: World; clock?: Instant; plan?: Plan; changes: Change[] } | { error: CommandError };
+  | (Partial<Pick<Career, "world" | "clock" | "plan" | "match">> & { changes: Change[] })
+  | { error: CommandError };
 
 export interface CommandHandler<Payload extends z.ZodType = z.ZodType> {
   payload: Payload;
@@ -147,11 +149,12 @@ export function processCommand(
       world: outcome.world ?? career.world,
       clock: outcome.clock ?? career.clock,
       plan: outcome.plan ?? career.plan,
+      match: outcome.match === undefined ? career.match : outcome.match,
       revision,
       nextEntityNumber,
       nextEventSequence,
       queue,
-      messages,
+      messages: messages.slice(-messageLimit),
       editions,
       random,
       receipts: [...career.receipts, { command: content, response }].slice(-receiptLimit),

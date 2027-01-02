@@ -1,6 +1,13 @@
-import { type Career, careerSchema, careerTitle, engineVersion, firstEvents } from "@mister/core";
+import {
+  type Career,
+  careerSchema,
+  careerTitle,
+  engineVersion,
+  firstEvents,
+  messageLimit,
+} from "@mister/core";
 import { demoCompetition } from "@mister/generator";
-import { firstPlan, firstTactic, withEditions } from "@mister/simulation";
+import { firstPlan, firstTactic, withEditions, withKickoff } from "@mister/simulation";
 import { z } from "zod";
 import { StorageError } from "./errors";
 
@@ -11,7 +18,7 @@ export interface CareerFormats {
 }
 
 export const careerFormats: CareerFormats = {
-  current: 4,
+  current: 5,
   migrations: {
     // Version 2 added the queue and the messages.
     1(data) {
@@ -27,6 +34,26 @@ export const careerFormats: CareerFormats = {
     },
     // Version 4 added the tactics and the lineup. The team stays as it was being picked.
     3: (data) => ({ ...data, plan: firstPlan(data as unknown as Career, firstTactic) }),
+    // Version 5 added the matches of the manager. Results from before stay without who scored.
+    4(data) {
+      const career = data as unknown as Career;
+      const rules = { cautionLimit: 3, forfeitGoals: 3 };
+      const upgraded: Career = {
+        ...career,
+        match: null,
+        messages: career.messages.slice(-messageLimit),
+        competitions: career.competitions.map((competition) => ({
+          ...competition,
+          regulations: competition.regulations.map((found) => ({ ...rules, ...found })),
+        })),
+        editions: career.editions.map((edition) => ({
+          ...edition,
+          regulation: { ...rules, ...edition.regulation },
+          players: edition.players ?? {},
+        })),
+      };
+      return { ...withKickoff(upgraded), engineVersion };
+    },
   },
 };
 

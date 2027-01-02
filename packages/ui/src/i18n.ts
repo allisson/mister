@@ -1,6 +1,7 @@
 import i18next from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
 import ptBR from "./pt-BR.json";
+import ptBRSeason from "./pt-BR.season.json";
 import ptBRTactics from "./pt-BR.tactics.json";
 
 declare module "i18next" {
@@ -13,7 +14,7 @@ declare module "i18next" {
 export function initI18n() {
   return i18next.use(initReactI18next).init({
     lng: "pt-BR",
-    resources: { "pt-BR": { translation: ptBR, tactics: ptBRTactics } },
+    resources: { "pt-BR": { translation: ptBR, tactics: ptBRTactics, season: ptBRSeason } },
     interpolation: { escapeValue: false }, // React already escapes
   });
 }
@@ -25,10 +26,9 @@ type Keys<T> = {
       : K
     : `${K}.${Keys<T[K]>}`;
 }[keyof T & string];
-export type TacticsText = (
-  key: Keys<typeof ptBRTactics>,
-  values?: Record<string, string | number>,
-) => string;
+type Text<T> = (key: Keys<T>, values?: Record<string, string | number>) => string;
+export type TacticsText = Text<typeof ptBRTactics>;
+export type SeasonText = Text<typeof ptBRSeason>;
 
 /**
  * The texts about tactics. They have their own type, because the one of i18next is too deep for
@@ -37,4 +37,10 @@ export type TacticsText = (
 export function useTacticsText(): TacticsText {
   const { t } = useTranslation("tactics" as never);
   return t as unknown as TacticsText;
+}
+
+/** The texts about matches that count and about seasons. */
+export function useSeasonText(): SeasonText {
+  const { t } = useTranslation("season" as never);
+  return t as unknown as SeasonText;
 }

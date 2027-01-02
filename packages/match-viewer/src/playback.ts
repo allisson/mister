@@ -66,6 +66,24 @@ export class Playback {
     return this.film;
   }
 
+  /** Starts from a moment the manager already got to, paused. */
+  jumpTo({ period, time, isBreak }: Pick<Playback, "period" | "time" | "isBreak">) {
+    if (!this.film.periods.includes(period)) return;
+    this.startPeriod(period);
+    this.time = Math.min(time, this.film.endOf(period));
+    this.isBreak = isBreak;
+    this.isPlaying = false;
+    if (this.current) this.seen = this.time;
+    // The decision that was waiting still is.
+    this.injury = this.film.events.find(
+      (event): event is Injury =>
+        event.type === "injury" &&
+        event.side === this.decidesFor &&
+        event.period === period &&
+        event.time === this.time,
+    );
+  }
+
   /** Goes on from the same moment with what happens after a change. */
   goOn(film: Footage) {
     this.film = film;

@@ -175,7 +175,7 @@ describe("a year without competitions", () => {
     }
   }
   const endings = (career: Career) =>
-    clubView(career.world, "BRA-CLUB-0001")?.squad.map(({ contract }) => contract?.end.slice(0, 4));
+    clubView(career, "BRA-CLUB-0001")?.squad.map(({ contract }) => contract?.end.slice(0, 4));
 
   it("stops on the three yearly dates, renews contracts once and goes on to the next year", () => {
     let career = start();

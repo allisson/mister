@@ -1,6 +1,6 @@
 import type { MatchEvent, Period, PersonId, Side } from "@mister/match-engine";
 import type { Goal } from "@mister/match-viewer";
-import type { Exhibition, ExhibitionPlayer } from "@mister/simulation";
+import type { MatchTeams, TeamPlayer } from "@mister/simulation";
 import type { useTranslation } from "@mister/ui";
 import { shortName } from "../../format";
 
@@ -25,14 +25,17 @@ export function clockText(period: Period, time: number): string {
 }
 
 /** 38' for something that happened at 37:05. */
-export function minuteText({ period, time }: MatchEvent): string {
-  const minute = Math.floor(time / 60_000) + 1;
+export const minuteText = ({ period, time }: Pick<MatchEvent, "period" | "time">) =>
+  minuteLabel({ period, minute: Math.floor(time / 60_000) + 1 });
+
+/** The same for what a career keeps, which already comes in minutes. */
+export function minuteLabel({ period, minute }: { period: Period; minute: number }): string {
   const length = lengthOf(period);
   const start = starts[period];
   return minute > length ? `${start + length}+${minute - length}'` : `${start + minute}'`;
 }
 
-export function playersOf({ home, away }: Exhibition): Map<PersonId, ExhibitionPlayer> {
+export function playersOf({ home, away }: MatchTeams): Map<PersonId, TeamPlayer> {
   const everyone = [home, away].flatMap(({ lineup, bench }) => [...lineup, ...bench]);
   return new Map(everyone.map((player) => [player.id, player]));
 }
@@ -41,8 +44,8 @@ export function playersOf({ home, away }: Exhibition): Map<PersonId, ExhibitionP
 export function commentary(
   t: Translate,
   event: MatchEvent,
-  teams: Exhibition,
-  players: Map<PersonId, ExhibitionPlayer>,
+  teams: MatchTeams,
+  players: Map<PersonId, TeamPlayer>,
 ): string | null {
   const nameOf = (id: PersonId) => players.get(id)?.name ?? "";
   const clubOf = (side: Side) => shortName(teams[side].club.name);

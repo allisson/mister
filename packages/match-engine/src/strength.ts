@@ -25,7 +25,10 @@ export function lineupStrength(
     const total = full.reduce((sum, place) => sum + weight(place), 0);
     const reached = lineup.reduce((sum, place) => {
       const player = players.get(place.playerId);
-      return sum + (player ? suitability(player, place.position) * weight(place) : 0);
+      if (!player) return sum;
+      // As in the full engine, where tired legs cost more than a tired head.
+      const freshness = 0.84 + (0.16 * player.fitness) / 10_000;
+      return sum + suitability(player, place.position) * freshness * weight(place);
     }, 0);
     return reached / total;
   };

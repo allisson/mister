@@ -1,8 +1,8 @@
 import type { PlayerRow } from "@mister/simulation";
-import { Icon, SearchField, useTranslation } from "@mister/ui";
+import { Icon, SearchField, useSeasonText, useTranslation } from "@mister/ui";
 import { Link, useSearchParams } from "react-router";
 import { matches, money } from "../format";
-import { useToday } from "./shared";
+import { Card, useToday } from "./shared";
 
 const sectors = {
   goalkeeping: ["goalkeeper"],
@@ -63,6 +63,7 @@ const collator = new Intl.Collator("pt-BR");
 /** Search, sector filter and sorting live in the address, so going back keeps them. */
 export function SquadTable({ squad }: { squad: readonly PlayerRow[] }) {
   const { t } = useTranslation();
+  const ts = useSeasonText();
   const { today, age } = useToday();
   const [params, setParams] = useSearchParams();
   const search = params.get("busca") ?? "";
@@ -166,6 +167,12 @@ export function SquadTable({ squad }: { squad: readonly PlayerRow[] }) {
                       to={`/jogadores/${player.id}`}
                       className="flex min-h-11 items-center overflow-hidden font-semibold text-ellipsis"
                     >
+                      {player.isSuspended && (
+                        <span className="mr-1.5 flex">
+                          <Card card="red" />
+                          <span className="sr-only">{ts("suspended")}: </span>
+                        </span>
+                      )}
                       {player.name}
                     </Link>
                   </th>

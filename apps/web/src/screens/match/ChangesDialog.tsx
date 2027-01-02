@@ -1,12 +1,13 @@
 import {
   type FormationName,
   formationNames,
+  type LiveChange,
   type Position,
   positionOf,
   slotsOf,
   type Tactic,
 } from "@mister/core";
-import type { LiveChange, LiveTeam, PlanPlayer } from "@mister/simulation";
+import type { LiveTeam, PlanPlayer } from "@mister/simulation";
 import { Button, Dialog, Icon, SelectField, useTacticsText, useTranslation } from "@mister/ui";
 import { useState } from "react";
 import { Loading } from "../shared";

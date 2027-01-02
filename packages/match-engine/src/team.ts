@@ -1,6 +1,6 @@
 import { benchLimit, type FormationName, type Player, positionOf, slotsOf } from "@mister/core";
 import type { MatchTeam, Place } from "./model";
-import { suitability } from "./substitutions";
+import { readiness, suitability } from "./substitutions";
 
 /** The places of a formation as they come, before the manager moves them. */
 export const placesOf = (formation: FormationName): Place[] =>
@@ -20,7 +20,9 @@ export function pickPlayers(squad: readonly Player[], formation: readonly Place[
     open.forEach(({ position }, place) => {
       players.forEach((found, player) => {
         // The goalkeeper is chosen before anyone else can take a goalkeeper out of goal.
-        const value = suitability(found, position) + (position === "goalkeeper" ? 10_000 : 0);
+        const value =
+          suitability(found, position) * readiness(found) +
+          (position === "goalkeeper" ? 10_000 : 0);
         if (value > best.value) best = { value, place, player };
       });
     });
@@ -32,7 +34,7 @@ export function pickPlayers(squad: readonly Player[], formation: readonly Place[
     Math.max(
       ...formation
         .filter(({ position }) => position !== "goalkeeper")
-        .map(({ position }) => suitability(player, position)),
+        .map(({ position }) => suitability(player, position) * readiness(player)),
     );
   const keepers = players
     .filter((player) => player.positions.goalkeeper)

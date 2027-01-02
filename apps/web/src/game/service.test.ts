@@ -275,8 +275,8 @@ describe("an exhibition match", () => {
     expect(numbers).toEqual(numbers.map((_, index) => index + 1));
 
     const play = async () => {
-      const films = [await game.filmExhibition()];
-      while (!films.at(-1)?.isFinished) films.push(await game.filmExhibition());
+      const films = [await game.film()];
+      while (!films.at(-1)?.isFinished) films.push(await game.film());
       return films.flatMap(({ events }) => events);
     };
     const events = await play();
@@ -284,8 +284,77 @@ describe("an exhibition match", () => {
     await game.startExhibition(asked);
     expect(await play()).toEqual(events);
 
-    expect(await game.filmExhibition()).toEqual({ events: [], reels: [], isFinished: true });
+    expect(await game.film()).toEqual({ events: [], reels: [], isFinished: true });
     expect((await game.currentCareer()).revision).toBe(0);
     expect(await (await game.exportCareer(id)).bytes()).toHaveLength(before.length);
   });
+});
+
+describe("a match of the season", () => {
+  it("goes on in another visit from where it was left, with the changes, to the same end", async () => {
+    const id = await game.createCareer(choice);
+    await game.openCareer(id);
+    const send = async (type: string, payload: object = {}) => {
+      const { revision } = await game.currentCareer();
+      const response = await game.command({ ...command(id, revision), type, payload });
+      expect(response.status).toBe("accepted");
+    };
+    while (!(await game.currentCareer()).match) await send("AdvanceDay", { holidayUntil: null });
+    expect(await game.watchMatch()).toBeNull();
+    await send("StartMatch");
+
+    const film = async () => {
+      const films = [await game.film()];
+      while (!films.at(-1)?.isFinished) films.push(await game.film());
+      return films.flatMap(({ events }) => events);
+    };
+    const first = await game.watchMatch();
+    expect(first).toMatchObject({ watched: null, assistantSubstitutes: true });
+    const plain = await film();
+
+    const moment = { period: "secondHalf", time: 300_000, isBreak: false } as const;
+    const team = await game.liveTeam(moment);
+    const { tactic, starters, substitutions } = team;
+    const change = {
+      tactic: { ...tactic, instructions: { ...tactic.instructions, mentality: 2 as const } },
+      starters,
+      substitutions,
+      assistantSubstitutes: false,
+    };
+    expect(await game.changeTeam(moment, change)).toEqual({ ok: true });
+    const later = await film();
+    const isBefore = ({ period, time }: (typeof plain)[number]) =>
+      period === "firstHalf" || (period === "secondHalf" && time <= moment.time);
+    const seen = [...plain.filter(isBefore), ...later];
+    const left = { period: "secondHalf", time: 1_234_567, isBreak: false } as const;
+    await game.keepMoment(left, { home: 1, away: 0 });
+    const { revision } = await game.currentCareer();
+    await game.close();
+
+    game = openTab();
+    expect(await game.openCareer(id)).toMatchObject({ match: "open", revision });
+    expect(await game.preMatch()).toMatchObject({
+      open: { moment: left, score: { home: 1, away: 0 } },
+    });
+    const again = await game.watchMatch();
+    expect(again).toMatchObject({ watched: left, assistantSubstitutes: false });
+    expect(await film()).toEqual(seen);
+
+    await send("PlayMatch", { changes: await game.matchChanges() });
+    const league = await game.league();
+    const goals = (side: string) =>
+      seen.filter((event) => event.type === "goal" && event.side === side).length;
+    expect(league?.last?.score).toEqual({ home: goals("home"), away: goals("away") });
+    expect(await game.currentCareer()).toMatchObject({ match: null });
+    // One at the kickoff and another right after the match.
+    expect((await game.saves()).filter(({ kind }) => kind === "auto")).toHaveLength(2);
+    // What arrives late changes nothing.
+    await game.keepMoment(left, { home: 9, away: 9 });
+    expect(await game.preMatch()).toBeNull();
+    const { id: leagueId, last } = league ?? {};
+    const report = await game.report(leagueId ?? "", last?.season ?? 0, last?.matchday ?? 0);
+    expect(report?.incidents.filter(({ type }) => type === "goal")).toHaveLength(
+      goals("home") + goals("away"),
+    );
+  }, 30_000);
 });

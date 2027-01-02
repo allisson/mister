@@ -27,3 +27,28 @@ export async function waitUntilOffline(page: Page) {
   await page.goto("/");
   await expect(page.getByText("Pronto para uso offline")).toBeVisible();
 }
+
+/** Presses Continue until the next match of the club. */
+export async function goToMatch(page: Page) {
+  await page.getByRole("banner").getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "Dia de jogo" })).toBeVisible({ timeout: 60_000 });
+  const fix = page.getByRole("button", { name: "Auxiliar resolve" });
+  const play = page.getByRole("button", { name: "Jogar" });
+  await expect(play).toBeVisible();
+  if (await fix.isVisible()) await fix.click();
+  await expect(play).toBeEnabled();
+}
+
+/** Goes to the end of the match that waits, and returns its score. */
+export async function askResult(page: Page): Promise<string> {
+  await page.getByRole("button", { name: /instantâneo/i }).click();
+  await page.getByRole("button", { name: "Ver resultado" }).click();
+  return reportedScore(page);
+}
+
+export async function reportedScore(page: Page): Promise<string> {
+  await expect(page.getByRole("tablist", { name: "Relatório da partida" })).toBeVisible({
+    timeout: 60_000,
+  });
+  return (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
+}

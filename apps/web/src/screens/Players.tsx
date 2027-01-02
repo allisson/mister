@@ -1,6 +1,7 @@
-import { Facts, useTranslation } from "@mister/ui";
+import type { PlayerView } from "@mister/simulation";
+import { Facts, Icon, useSeasonText, useTranslation } from "@mister/ui";
 import { useParams } from "react-router";
-import { calendarDate, money } from "../format";
+import { calendarDate, money, shortName } from "../format";
 import { useAnswer, useCareer } from "../game/GameProvider";
 import { SquadTable } from "./SquadTable";
 import { Loading, NotFound, PlayerFace, Screen, Section, useToday } from "./shared";
@@ -18,6 +19,7 @@ export function Squad() {
 
 export function Player() {
   const { t } = useTranslation();
+  const ts = useSeasonText();
   const { id = "" } = useParams();
   const { club: ownClub } = useCareer();
   const { age } = useToday();
@@ -25,7 +27,7 @@ export function Player() {
   if (player === undefined) return <Loading />;
   if (player === null) return <NotFound />;
 
-  const { club, contract, positions, attributes } = player;
+  const { club, contract, positions, attributes, seasons, discipline } = player;
   const isOwn = club?.id === ownClub?.id;
   return (
     <Screen
@@ -50,6 +52,19 @@ export function Player() {
         </div>
       }
     >
+      {discipline && (discipline.ban > 0 || discipline.cautions === discipline.limit - 1) && (
+        <div role="status" className="flex gap-2.5 rounded-xl bg-warning px-3.5 py-3">
+          <Icon name="warning" className="mt-0.5 size-5" />
+          <div>
+            <p className="font-bold">
+              {discipline.ban > 0
+                ? ts("player.ban", { count: discipline.ban })
+                : ts("player.warning")}
+            </p>
+            <p>{ts("player.count", { name: discipline.name, season: discipline.season })}</p>
+          </div>
+        </div>
+      )}
       <div className="grid items-start gap-4.5 md:grid-cols-2 xl:grid-cols-[17.5rem_repeat(3,minmax(0,1fr))]">
         <div className="flex flex-col gap-4.5">
           <Facts
@@ -66,6 +81,17 @@ export function Player() {
               [t("player.rightFoot"), player.rightFoot],
               [t("player.leftFoot"), player.leftFoot],
               [t("player.fitness"), `${player.fitness}%`],
+              ...(discipline
+                ? [
+                    [
+                      ts("player.cautions"),
+                      ts("player.cautionsValue", {
+                        count: discipline.cautions,
+                        limit: discipline.limit,
+                      }),
+                    ] as const,
+                  ]
+                : []),
               [t("player.morale"), t(`morale.${player.morale}`)],
               [t("player.contract"), contract ? calendarDate(contract.end) : "—"],
               [t("player.wage"), contract ? money(contract.monthlyWage) : "—"],
@@ -79,6 +105,7 @@ export function Player() {
               ])}
             />
           </Section>
+          {seasons.length > 0 && <Seasons seasons={seasons} />}
         </div>
         {attributes.map(({ group, values }) => (
           <Section key={group} title={t(`attributeGroup.${group}`)}>
@@ -102,5 +129,56 @@ export function Player() {
         ))}
       </div>
     </Screen>
+  );
+}
+
+/** What the player did in each season, in the league. */
+function Seasons({ seasons }: Pick<PlayerView, "seasons">) {
+  const ts = useSeasonText();
+  const columns = [
+    ["played", "scorers.played", "scorers.playedShort"],
+    ["goals", "scorers.goals", "scorers.goalsShort"],
+    ["assists", "scorers.assists", "scorers.assistsShort"],
+    ["yellows", "player.yellows", "player.yellowsShort"],
+    ["reds", "player.reds", "player.redsShort"],
+  ] as const;
+  return (
+    <Section title={ts("player.seasons")}>
+      <div className="overflow-hidden rounded-xl border border-soft bg-surface">
+        <table className="w-full table-fixed border-collapse tabular-nums">
+          <thead className="text-sm text-muted">
+            <tr className="h-10">
+              <th scope="col" className="pl-4 text-left font-semibold">
+                {ts("player.season")}
+              </th>
+              {columns.map(([key, name, short]) => (
+                <th key={key} scope="col" className="w-9 pr-2.5 text-right font-semibold">
+                  <abbr title={ts(name)} className="no-underline">
+                    {ts(short)}
+                  </abbr>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {seasons.map((season) => (
+              <tr key={season.season} className="border-t border-soft">
+                <th scope="row" className="py-2 pl-4 text-left leading-tight font-bold">
+                  {season.season}
+                  <span className="block text-sm font-normal text-muted wrap-anywhere">
+                    {shortName(season.club.name)}
+                  </span>
+                </th>
+                {columns.map(([key]) => (
+                  <td key={key} className="pr-2.5 text-right">
+                    {season[key]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Section>
   );
 }

@@ -47,9 +47,21 @@ export const placeOf = (slot: TacticSlot, index: number): Place => ({
 const best = (players: readonly Player[], attribute: Attribute) =>
   [...players].sort((a, b) => b.attributes[attribute] - a.attributes[attribute]);
 
-/** Who the assistant would play. Slots stay empty only when the squad is too small. */
-export function suggestLineup(squad: readonly Player[], { slots }: Tactic): Lineup {
-  const { starters, bench } = pickPlayers(squad, slots.map(placeOf));
+/**
+ * Who the assistant would play. Slots stay empty only when the squad is too small. The ones in
+ * `chosen` already have a player, who is not in `squad`.
+ */
+export function suggestLineup(
+  squad: readonly Player[],
+  { slots }: Tactic,
+  chosen: readonly (PersonId | null)[] = [],
+): Lineup {
+  const open = slots.map(placeOf).filter((_, slot) => !chosen[slot]);
+  const picked = pickPlayers(squad, open);
+  const { bench } = picked;
+  const starters = slots.map((_, slot) =>
+    chosen[slot] ? undefined : picked.starters[open.findIndex((place) => place.slot === slot)],
+  );
   const outfield = starters.slice(1).flatMap((player) => player ?? []);
   const takers = Object.fromEntries(
     setPieces.map((piece) => [
@@ -60,7 +72,7 @@ export function suggestLineup(squad: readonly Player[], { slots }: Tactic): Line
     ]),
   ) as Takers;
   return {
-    starters: starters.map((player) => player?.personId ?? null),
+    starters: starters.map((player, slot) => player?.personId ?? chosen[slot] ?? null),
     bench: bench.map(({ personId }) => personId),
     captainId:
       best(
@@ -88,27 +100,34 @@ export function firstPlan(career: Pick<Career, "world" | "teamId">, name: string
 
 export const tacticInUse = ({ tactics, current }: Plan): Tactic => tactics[current] as Tactic;
 
-/** Why a lineup cannot play. Later phases add suspensions, injuries and quotas. */
+/** Why a lineup cannot play. Later phases add injuries and quotas. */
 export type LineupProblem =
   | { reason: "noKeeper" }
   | { reason: "missing"; count: number }
   | { reason: "benchFull"; count: number; limit: number }
-  | { reason: "notInSquad"; id: PersonId };
+  | { reason: "notInSquad"; id: PersonId }
+  | { reason: "suspended"; id: PersonId };
 
 export function lineupProblems(
   { starters, bench }: Lineup,
   squad: ReadonlySet<string>,
+  suspended: ReadonlySet<string> = new Set(),
 ): LineupProblem[] {
   const [keeper, ...others] = starters;
   const chosen = starters.filter((id) => id !== null);
   const problems: LineupProblem[] = [];
-  if (!keeper) problems.push({ reason: "noKeeper" });
-  if (others.includes(null)) problems.push({ reason: "missing", count: chosen.length });
+  // A squad with too few players goes on with the ones it has.
+  const hasSpare = [...squad].some(
+    (id) => !suspended.has(id) && !chosen.some((other) => other === id),
+  );
+  if (!keeper && (hasSpare || chosen.length > 0)) problems.push({ reason: "noKeeper" });
+  if (others.includes(null) && hasSpare) problems.push({ reason: "missing", count: chosen.length });
   if (bench.length > benchLimit) {
     problems.push({ reason: "benchFull", count: bench.length, limit: benchLimit });
   }
   for (const id of [...chosen, ...bench]) {
     if (!squad.has(id)) problems.push({ reason: "notInSquad", id });
+    else if (suspended.has(id)) problems.push({ reason: "suspended", id });
   }
   return problems;
 }
@@ -167,6 +186,9 @@ export interface PlanPlayer {
   /** Best first. Without one, the player never played there. */
   positions: { position: Position; level: Familiarity }[];
   proficiency: Partial<Record<Role, Proficiency>>;
+  /** From 0 to 100. */
+  fitness: number;
+  isSuspended: boolean;
   /** From 1 to 20. */
   leadership: number;
 }
@@ -179,7 +201,8 @@ export interface PlanView {
 
 const roleNames = Object.keys(roles) as Role[];
 
-export function planView(career: Career): PlanView {
+/** `suspended` are the ones who miss the next match. */
+export function planView(career: Career, suspended: ReadonlySet<string> = new Set()): PlanView {
   const players = squadOf(career);
   const squad = players.map((player): PlanPlayer => {
     const positions = (Object.entries(player.positions) as [Position, number][])
@@ -189,6 +212,8 @@ export function planView(career: Career): PlanView {
       id: player.personId,
       name: career.world.people[player.personId]?.name ?? player.personId,
       positions,
+      fitness: Math.round(player.fitness / 100),
+      isSuspended: suspended.has(player.personId),
       leadership: Math.round(player.attributes.leadership / 100),
       proficiency: Object.fromEntries(
         roleNames.flatMap((role) => {
@@ -199,5 +224,5 @@ export function planView(career: Career): PlanView {
     };
   });
   const ids = new Set<string>(squad.map(({ id }) => id));
-  return { plan: career.plan, squad, problems: lineupProblems(career.plan.lineup, ids) };
+  return { plan: career.plan, squad, problems: lineupProblems(career.plan.lineup, ids, suspended) };
 }

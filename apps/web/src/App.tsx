@@ -5,18 +5,19 @@ import {
   Dialog,
   Icon,
   type IconName,
+  useSeasonText,
   useTranslation,
 } from "@mister/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
-import { longDate, savedTime, shortDate, shortName } from "./format";
+import { longDate, savedTime, shortDate } from "./format";
 import type { Game } from "./game/connection";
 import { GameProvider, useGame } from "./game/GameProvider";
 import { applyUpdate, usePwa } from "./pwa";
 import { Calendar } from "./screens/Calendar";
 import { Careers, useExport } from "./screens/Careers";
 import { Club, Clubs } from "./screens/Clubs";
-import { Competition, MatchLine, matchdayPath, useOutcome } from "./screens/Competition";
+import { Competition } from "./screens/Competition";
 import { Exhibition } from "./screens/Exhibition";
 import { Home, Start } from "./screens/Home";
 import { Message, Messages, useMessageText } from "./screens/Messages";
@@ -25,20 +26,32 @@ import { NewCareer } from "./screens/NewCareer";
 import { Packs } from "./screens/Packs";
 import { Player, Squad } from "./screens/Players";
 import { Saves } from "./screens/Saves";
+import { History, SeasonEnd } from "./screens/season/History";
+import { MatchDay } from "./screens/season/MatchDay";
+import { matchDayPath } from "./screens/season/paths";
+import { Report } from "./screens/season/Report";
 import { ClubCrest, Loading, NotFound, Screen } from "./screens/shared";
 import { Tactics } from "./screens/tactics/Tactics";
 
 // `under` lists the addresses that belong to a destination without being inside its path. The first
 // destination that matches wins.
 const destinations = [
-  { key: "home", path: "/", under: ["/carreiras/nova", "/mensagens", "/competicoes"] },
+  { key: "home", path: "/", under: ["/carreiras/nova", "/mensagens", "/competicoes", "/jogo"] },
   { key: "squad", path: "/elenco", under: ["/jogadores"] },
   { key: "tactics", path: "/tatica", under: [] },
-  { key: "calendar", path: "/calendario", under: [] },
+  { key: "calendar", path: "/calendario", under: ["/partidas"] },
   {
     key: "more",
     path: "/mais",
-    under: ["/exibicao", "/clubes", "/salvamentos", "/carreiras", "/pacotes", "/configuracoes"],
+    under: [
+      "/exibicao",
+      "/historico",
+      "/clubes",
+      "/salvamentos",
+      "/carreiras",
+      "/pacotes",
+      "/configuracoes",
+    ],
   },
 ] as const satisfies { key: IconName; path: string; under: readonly string[] }[];
 
@@ -60,7 +73,7 @@ function Navigation() {
               to={path}
               end
               data-inside={key === inside?.key || undefined}
-              className="flex min-h-14 flex-col items-center justify-center gap-1 border-t-4 border-transparent px-0.5 text-center text-[0.6875rem] wrap-anywhere aria-[current=page]:border-[#4cc383] aria-[current=page]:font-bold data-inside:border-[#4cc383] data-inside:font-bold lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:border-t-0 lg:border-l-4 lg:px-3 lg:text-base"
+              className="flex min-h-14 flex-col items-center justify-center gap-1 border-t-4 border-transparent text-center text-[0.6875rem] wrap-anywhere aria-[current=page]:border-[#4cc383] aria-[current=page]:font-bold data-inside:border-[#4cc383] data-inside:font-bold lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:border-t-0 lg:border-l-4 lg:px-3 lg:text-base"
             >
               <Icon name={key} />
               {t(`nav.${key}`)}
@@ -75,6 +88,8 @@ function Navigation() {
 function Header() {
   const { t } = useTranslation();
   const { career, progress, startAdvance, stopAdvance } = useGame();
+  const ts = useSeasonText();
+  const { pathname } = useLocation();
   const clock = progress?.clock ?? career?.clock ?? 0;
   return (
     <header className="flex min-h-15 items-center gap-2.5 bg-navy pt-[env(safe-area-inset-top)] pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-white">
@@ -95,7 +110,16 @@ function Header() {
               </span>
             </p>
           </div>
-          {!career.readOnly && (
+          {career.match && !career.readOnly && pathname !== matchDayPath && (
+            <Link
+              to={matchDayPath}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-[#4cc383] px-3.5 font-bold text-[#06210f] focus-visible:outline-white"
+            >
+              {ts(career.match === "open" ? "day.backShort" : "day.play")}
+              <Icon name="next" className="size-4" />
+            </Link>
+          )}
+          {!career.match && !career.readOnly && (
             <button
               type="button"
               onClick={() => (progress ? stopAdvance() : startAdvance())}
@@ -140,11 +164,10 @@ function AdvanceBar() {
 /** Why the game stopped, and the way to read about it. */
 function StopNotice() {
   const { t } = useTranslation();
-  const { career, stopped } = useGame();
+  const { stopped } = useGame();
   const textOf = useMessageText();
-  const outcomeOf = useOutcome();
   if (!stopped) return null;
-  const { onHoliday, messages, league } = stopped;
+  const { onHoliday, messages } = stopped;
   const [message] = messages;
   const open = (to: string, label: string) => (
     <Link to={to} className={buttonClass("main", "sm")}>
@@ -159,35 +182,6 @@ function StopNotice() {
         actions={messages.length > 0 && open("/mensagens", t("message.openAll"))}
       >
         {t("holiday.messages", { count: messages.length })}
-      </Banner>
-    );
-  }
-  if (league?.last && league.standing) {
-    const { name, last, standing } = league;
-    const champion = message?.result?.champion;
-    const values = {
-      outcome: outcomeOf(last),
-      position: standing.position,
-      points: t("league.points", { count: standing.points }),
-    };
-    return (
-      <Banner
-        look="info"
-        title={`${name} · ${t("league.matchday", { matchday: last.matchday })}`}
-        actions={
-          message
-            ? open(`/mensagens/${message.id}`, t("message.open"))
-            : open(matchdayPath(last), t("league.seeMatchday"))
-        }
-      >
-        <span className="mb-1 block max-w-xl">
-          <MatchLine match={last} />
-        </span>
-        {champion && champion.id === career?.club?.id
-          ? t("league.stopWon", { ...values, name })
-          : champion
-            ? t("league.stopEnded", { ...values, name, champion: shortName(champion.name) })
-            : t("league.stop", values)}
       </Banner>
     );
   }
@@ -342,6 +336,7 @@ function NeedsCareer({ title, children }: { title: string; children: ReactNode }
 
 function Screens() {
   const { t } = useTranslation();
+  const ts = useSeasonText();
   const { career } = useGame();
   const { pathname } = useLocation();
   if (career === undefined) return <Loading />;
@@ -360,6 +355,13 @@ function Screens() {
       <Route path="/mensagens" element={withCareer(t("message.title"), <Messages />)} />
       <Route path="/mensagens/:id" element={withCareer(t("message.title"), <Message />)} />
       <Route path="/competicoes/:id" element={withCareer(t("league.title"), <Competition />)} />
+      <Route path="/jogo" element={withCareer(ts("day.title"), <MatchDay />)} />
+      <Route
+        path="/partidas/:id/:season/:matchday"
+        element={withCareer(ts("report.title"), <Report />)}
+      />
+      <Route path="/historico" element={withCareer(ts("history.title"), <History />)} />
+      <Route path="/historico/:id/:season" element={withCareer(ts("end.title"), <SeasonEnd />)} />
       <Route path="/exibicao" element={withCareer(t("exhibition.title"), <Exhibition />)} />
       <Route path="/clubes" element={withCareer(t("club.title"), <Clubs />)} />
       <Route path="/clubes/:id" element={withCareer(t("club.title"), <Club />)} />

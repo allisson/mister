@@ -1,9 +1,13 @@
 export * from "./commands";
-export { withEditions } from "./editions";
+export { fitnessAfter } from "./condition";
+export { withEditions, withKickoff } from "./editions";
 export * from "./events";
 export * from "./exhibition";
 export * from "./live-match";
+export { matchStats } from "./match-record";
 export * from "./new-career";
 export * from "./plan";
 export * from "./processor";
 export * from "./queries";
+export * from "./season-match";
+export * from "./season-queries";

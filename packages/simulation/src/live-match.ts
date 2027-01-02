@@ -1,43 +1,27 @@
-import { planSchema, type Tactic, tacticSchema } from "@mister/core";
+import {
+  type LiveChange,
+  type MatchChanges,
+  type Moment,
+  periodSchema,
+  type Tactic,
+} from "@mister/core";
 import {
   advanceMatch,
   askSubstitution,
   changeTactics,
   createMatch,
   type Match,
+  type MatchEvent,
   type MatchInput,
   type MatchState,
   type Period,
   type PersonId,
-  periodSchema,
   resumeMatch,
   type Side,
   type SubstitutionProblem,
   stepMs,
 } from "@mister/match-engine";
-import { z } from "zod";
 import { placeOf } from "./plan";
-
-/** A moment that the manager is watching, or the interval after a period. */
-export const momentSchema = z.strictObject({
-  period: periodSchema,
-  /** Milliseconds since the start of the period. */
-  time: z.number().nonnegative(),
-  isBreak: z.boolean(),
-});
-export type Moment = z.infer<typeof momentSchema>;
-
-const starters = planSchema.shape.lineup.shape.starters;
-const person = starters.element.unwrap();
-export const liveChangeSchema = z.strictObject({
-  tactic: tacticSchema,
-  /** Who plays in each slot, among the players on the pitch. */
-  starters,
-  /** Every substitution that waits for a stoppage. The ones left out are canceled. */
-  substitutions: z.array(z.strictObject({ offId: person, onId: person })).max(11),
-  assistantSubstitutes: z.boolean(),
-});
-export type LiveChange = z.infer<typeof liveChangeSchema>;
 
 export interface LivePlayer {
   id: PersonId;
@@ -62,6 +46,94 @@ export interface LiveTeam extends LiveChange {
 }
 
 export type LiveResult = { ok: true } | { ok: false; reason: SubstitutionProblem | "invalid" };
+
+const order = (period: Period) => periodSchema.options.indexOf(period);
+
+/** Whether the match already got to a moment. */
+export function hasReached({ period, phase, clock }: MatchState, moment: Moment): boolean {
+  if (moment.isBreak) return order(period) > order(moment.period);
+  return (
+    period === moment.period && phase !== "interval" && clock >= Math.floor(moment.time / stepMs)
+  );
+}
+
+/** Changes the team of a side. After a refusal the match may be half changed, and must be dropped. */
+function changeTeam(
+  match: Match,
+  side: Side,
+  { tactic, starters, substitutions, assistantSubstitutes }: LiveChange,
+): LiveResult {
+  const { state } = match;
+  const team = state.agents.filter((agent) => agent.side === side);
+  const named = starters.filter((id) => id !== null);
+  const keeper = team.find(({ place }) => place.position === "goalkeeper");
+  const isSame =
+    named.length === team.length &&
+    team.every(({ playerId }) => named.includes(playerId)) &&
+    (!keeper || starters[0] === keeper.playerId);
+  if (!isSame) return { ok: false, reason: "invalid" };
+  state.substitutions.asked = state.substitutions.asked.filter((found) => found.side !== side);
+  for (const substitution of substitutions) {
+    const reason = askSubstitution(match, { side, ...substitution });
+    if (reason) return { ok: false, reason };
+  }
+  changeTactics(match, {
+    side,
+    instructions: tactic.instructions,
+    automaticSubstitutions: assistantSubstitutes,
+    places: tactic.slots.flatMap((slot, index) => {
+      const playerId = starters[index];
+      return playerId ? [{ playerId, place: placeOf(slot, index) }] : [];
+    }),
+  });
+  return { ok: true };
+}
+
+export interface WholeMatch {
+  match: Match;
+  events: MatchEvent[];
+  /** Steps with the ball of each side. */
+  possession: Record<Side, number>;
+  /** The last energy of everyone who played, from 0 to 1. */
+  energy: Map<PersonId, number>;
+}
+
+/**
+ * Plays from the kickoff to the end, with the changes at their moments. It is what `LiveMatch` gives
+ * to who watches, so the result is the same. Undefined when a change is not possible.
+ */
+export function playWhole(
+  input: MatchInput,
+  side: Side,
+  changes: MatchChanges,
+): WholeMatch | undefined {
+  const match = createMatch(input);
+  const { state } = match;
+  const events: MatchEvent[] = [];
+  const possession = { home: 0, away: 0 };
+  const energy = new Map<PersonId, number>();
+  const look = () => {
+    for (const agent of state.agents) energy.set(agent.playerId, agent.energy);
+  };
+  const playUntil = (isThere: () => boolean) => {
+    while (state.phase !== "finished" && !isThere()) {
+      // Who leaves takes the energy of the last second.
+      if (state.clock % 20 === 0) look();
+      events.push(...advanceMatch(match, 1));
+      if (state.phase === "interval" || (state.phase as string) === "finished") continue;
+      const { ownerId } = state.ball;
+      const owner = ownerId && state.agents.find(({ playerId }) => playerId === ownerId);
+      if (owner) possession[owner.side]++;
+    }
+  };
+  for (const { moment, change } of changes) {
+    playUntil(() => hasReached(state, moment));
+    if (!changeTeam(match, side, change).ok) return undefined;
+  }
+  playUntil(() => false);
+  look();
+  return { match, events, possession, energy };
+}
 
 /**
  * A match that was played ahead of who watches it. A change goes back to the moment being watched
@@ -93,43 +165,20 @@ export class LiveMatch {
   }
 
   /** Leaves the match at the moment, with the change made. A refused one changes nothing. */
-  change(moment: Moment, { tactic, starters, substitutions, assistantSubstitutes }: LiveChange) {
+  change(moment: Moment, change: LiveChange): LiveResult {
     const { match, index } = this.replay(moment);
-    const { state } = match;
-    const { side } = this;
-    const team = state.agents.filter((agent) => agent.side === side);
-    const named = starters.filter((id) => id !== null);
-    const keeper = team.find(({ place }) => place.position === "goalkeeper");
-    const isSame =
-      named.length === team.length &&
-      team.every(({ playerId }) => named.includes(playerId)) &&
-      (!keeper || starters[0] === keeper.playerId);
-    if (!isSame) return { ok: false, reason: "invalid" } satisfies LiveResult;
-    state.substitutions.asked = state.substitutions.asked.filter((found) => found.side !== side);
-    for (const substitution of substitutions) {
-      const reason = askSubstitution(match, { side, ...substitution });
-      if (reason) return { ok: false, reason } satisfies LiveResult;
-    }
-    changeTactics(match, {
-      side,
-      instructions: tactic.instructions,
-      automaticSubstitutions: assistantSubstitutes,
-      places: tactic.slots.flatMap((slot, index) => {
-        const playerId = starters[index];
-        return playerId ? [{ playerId, place: placeOf(slot, index) }] : [];
-      }),
-    });
-    this.tactic = tactic;
+    const result = changeTeam(match, this.side, change);
+    if (!result.ok) return result;
+    this.tactic = change.tactic;
     this.match = match;
     this.saved.splice(index + 1);
     this.keep();
-    return { ok: true } satisfies LiveResult;
+    return result;
   }
 
   /** The match as it was at a moment, without touching the one that goes on. */
   private replay(moment: Moment): { match: Match; index: number } {
     const step = Math.floor(moment.time / stepMs);
-    const order = (period: Period) => periodSchema.options.indexOf(period);
     const target = order(moment.period);
     const index = this.saved.findLastIndex(({ period, clock, phase }) => {
       const isBefore = order(period) < target;
@@ -139,11 +188,7 @@ export class LiveMatch {
     const { json } = this.saved[Math.max(0, index)] as (typeof this.saved)[number];
     const match = resumeMatch(this.match.input, JSON.parse(json));
     const { state } = match;
-    const isThere = () =>
-      moment.isBreak
-        ? order(state.period) > target
-        : state.period === moment.period && state.phase !== "interval" && state.clock >= step;
-    while (state.phase !== "finished" && !isThere()) advanceMatch(match, 1);
+    while (state.phase !== "finished" && !hasReached(state, moment)) advanceMatch(match, 1);
     return { match, index };
   }
 

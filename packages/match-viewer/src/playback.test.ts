@@ -325,6 +325,24 @@ describe("a match that changes while it is watched", () => {
     watch(playback);
   });
 
+  it("starts again from where the manager left, even at an injury or in the interval", () => {
+    const { injury, footage } = withInjury();
+    const playback = new Playback(footage, "text", "home");
+    const left = { period: "secondHalf", time: 600_000, isBreak: false } as const;
+    playback.jumpTo(left);
+    expect(playback).toMatchObject({ ...left, isPlaying: false, injury: undefined });
+    expect(playback.past.every((e) => e.period === "firstHalf" || e.time <= left.time)).toBe(true);
+    playback.jumpTo({ period: "secondHalf", time: injury.time, isBreak: false });
+    expect(playback.injury).toBe(injury);
+
+    playback.jumpTo({ period: "firstHalf", time: footage.endOf("firstHalf"), isBreak: true });
+    expect(playback.isBreak).toBe(true);
+    playback.startNextPeriod();
+    playback.step(1);
+    expect(playback.period).toBe("secondHalf");
+    expect(playback.time).toBeGreaterThan(0);
+  });
+
   it("does not stop for the other team, or when the assistant decides", () => {
     const { footage } = withInjury();
     for (const side of ["away", undefined] as const) {

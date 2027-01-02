@@ -59,6 +59,7 @@ export function SlotDialog({
   const facts = [
     [t(`position.${position}`), familiarity ? t(`positionLevel.${familiarity}`) : tt("never")],
     [tt("proficiencyLabel"), tt(`proficiency.${mastery ?? "none"}`)],
+    [t("player.fitness"), t("viewer.stats.percent", { value: player.fitness })],
   ];
   return (
     <Dialog

@@ -1,14 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
-import { createCareer, overflowing, waitUntilOffline } from "./app";
+import {
+  askResult,
+  createCareer,
+  goToMatch,
+  overflowing,
+  reportedScore,
+  waitUntilOffline,
+} from "./app";
 
-const advance = (page: Page) =>
-  page.getByRole("banner").getByRole("button", { name: "Continuar" }).click();
-
-async function playMatchday(page: Page, matchday: number) {
-  await advance(page);
-  const notice = page.getByRole("status").filter({ hasText: `Liga Nacional · Rodada ${matchday}` });
-  await expect(notice).toBeVisible({ timeout: 60_000 });
-  return notice;
+async function playMatchday(page: Page) {
+  await goToMatch(page);
+  return askResult(page);
 }
 
 /** The cells of the standings, one row per club. */
@@ -24,13 +26,13 @@ test("38 matchdays offline, closed halfway, end with a champion that survives re
   page,
   context,
 }) => {
-  test.slow();
+  test.setTimeout(240_000);
   await waitUntilOffline(page);
   await context.setOffline(true);
   await createCareer(page);
   await expect(page.getByText("Próximo jogo · Rodada 1", { exact: true })).toBeVisible();
 
-  for (let matchday = 1; matchday <= 19; matchday++) await playMatchday(page, matchday);
+  for (let matchday = 1; matchday <= 19; matchday++) await playMatchday(page);
   const before = await page.getByRole("banner").innerText();
   await page.close();
   page = await context.newPage();
@@ -38,14 +40,24 @@ test("38 matchdays offline, closed halfway, end with a champion that survives re
   await expect(page.getByText("Último jogo · Rodada 19", { exact: true })).toBeVisible();
   expect(await page.getByRole("banner").innerText()).toBe(before);
 
-  for (let matchday = 20; matchday <= 37; matchday++) await playMatchday(page, matchday);
-  const last = await playMatchday(page, 38);
-  await expect(last).toContainText("A Liga Nacional terminou");
-  await last.getByRole("link", { name: "Ver mensagem" }).click();
-  const winner = page.getByText("Campeão de 2027").locator("+ p");
+  for (let matchday = 20; matchday <= 37; matchday++) await playMatchday(page);
+  await playMatchday(page);
+  await expect(page.getByText("A Liga Nacional 2027 terminou")).toBeVisible();
+  await page.getByRole("link", { name: "Ver fim da temporada" }).click();
+  const winner = page.getByRole("heading", { level: 1, name: /é o campeão$/ });
   const champion = await winner.innerText();
-  await page.getByRole("link", { name: "Ver classificação final" }).click();
+  await expect(
+    page
+      .getByText("Seu artilheiro")
+      .or(page.getByText(/^Artilheiro da liga/))
+      .first(),
+  ).toBeVisible();
+  expect(await overflowing(page)).toEqual([]);
+  await page.getByRole("link", { name: "Histórico" }).click();
+  await expect(page.getByRole("link", { name: /^2027 · .* campeão/ })).toBeVisible();
+  await page.getByRole("link", { name: /^2027 · / }).click();
   await expect(winner).toHaveText(champion);
+  await page.getByRole("link", { name: "Ver completa" }).click();
 
   const final = await standings(page);
   const column = (index: number) => final.map((cells) => Number(cells[index]));
@@ -55,8 +67,13 @@ test("38 matchdays offline, closed halfway, end with a champion that survives re
   expect(sum(column(6))).toBeGreaterThan(0);
 
   await page.reload();
-  await expect(winner).toHaveText(champion);
+  await expect(page.getByText("Campeão de 2027")).toBeVisible();
   expect(await standings(page)).toEqual(final);
+  await page.getByRole("link", { name: "Artilheiros" }).click();
+  await expect(page.getByRole("table", { name: "Artilheiros" }).locator("tbody tr")).toHaveCount(
+    20,
+  );
+  expect(await overflowing(page)).toEqual([]);
 });
 
 test("the league fits every screen and is reached from Home, More and the calendar", async ({
@@ -64,14 +81,13 @@ test("the league fits every screen and is reached from Home, More and the calend
 }) => {
   await createCareer(page);
   expect(await overflowing(page)).toEqual([]);
-  const notice = await playMatchday(page, 1);
-  await expect(notice).toContainText(/(Vitória|Empate|Derrota)\. O clube está em \d+º lugar/);
-  expect(await overflowing(page)).toEqual([]);
-  await notice.getByRole("link", { name: "Ver rodada" }).click();
-  await expect(page.getByLabel("Rodada", { exact: true })).toHaveValue("1");
+  await playMatchday(page);
+  await page.getByRole("tab", { name: "Rodada" }).click();
+  await page.getByRole("link", { name: "Ver rodada" }).click();
+  await expect(page.getByRole("combobox", { name: "Rodada", exact: true })).toHaveValue("1");
   expect(await overflowing(page)).toEqual([]);
   await page.getByRole("button", { name: "Próxima rodada" }).click();
-  await expect(page.getByLabel("Rodada", { exact: true })).toHaveValue("2");
+  await expect(page.getByRole("combobox", { name: "Rodada", exact: true })).toHaveValue("2");
 
   await page.getByRole("link", { name: "Mais", exact: true }).click();
   await page.getByRole("link", { name: /^Liga Nacional/ }).click();
@@ -93,5 +109,62 @@ test("the league fits every screen and is reached from Home, More and the calend
 
   await page.goto("/calendario");
   await page.getByRole("link", { name: /Rodada 2(?!\d)/ }).click();
-  await expect(page.getByLabel("Rodada", { exact: true })).toHaveValue("2");
+  await expect(page.getByRole("combobox", { name: "Rodada", exact: true })).toHaveValue("2");
+});
+
+test("a match left halfway goes on from there, and ends as the instant result says", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120_000);
+  await createCareer(page);
+  await goToMatch(page);
+  for (const width of [320, 390, 844, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    expect(await overflowing(page), `${width} px`).toEqual([]);
+  }
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.getByRole("radio", { name: /^Narração/ }).check();
+  await page.getByRole("button", { name: "Jogar" }).click();
+  const screen = page.locator("body > div").last();
+  const clock = screen.locator("header b");
+  await page.getByLabel("Velocidade").selectOption("8", { timeout: 30_000 });
+  await expect(clock).toHaveText(/^2\d:/, { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Rodada" }).click();
+  await expect(page.getByRole("heading", { name: "Classificação neste momento" })).toBeVisible();
+  expect(await overflowing(page)).toEqual([]);
+
+  // Closed without leaving: the last minute that was shown is there.
+  await page.close();
+  page = await context.newPage();
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Continuar" })).toBeHidden();
+  await page.getByRole("banner").getByRole("link", { name: "Voltar" }).click();
+  await expect(page.getByRole("heading", { name: "Partida em andamento" })).toBeVisible();
+  await expect(page.getByText(/^[123]\d:\d\d/)).toBeVisible();
+  expect(await overflowing(page)).toEqual([]);
+  await page.getByRole("radio", { name: /^Narração/ }).check();
+  await page.getByRole("button", { name: "Voltar à partida" }).click();
+  const again = page.locator("body > div").last();
+  await page.getByLabel("Velocidade").selectOption("16", { timeout: 30_000 });
+  await expect(again.locator("header b")).toHaveText(/^[123]\d:/);
+  await again.getByRole("button", { name: "Continuar" }).click();
+  await expect(again.getByText("Intervalo", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await again.getByRole("button", { name: "Continuar" }).click();
+  const watched = await reportedScore(page);
+  await expect(page.getByText(/^Próximo jogo em .+ contra \p{Lu}/u)).toBeVisible();
+  for (const tab of [/^(Estatísticas|Números)$/, "Times", "Rodada", "Resumo"]) {
+    await page.getByRole("tab", { name: tab }).click();
+    for (const width of [320, 390, 844, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      expect(await overflowing(page), `${tab} ${width} px`).toEqual([]);
+    }
+  }
+
+  // Back to the kickoff, the same match without watching it.
+  await page.goto("/salvamentos");
+  await page.getByRole("button", { name: "Carregar" }).nth(1).click();
+  await expect(page.getByText(/^Você voltou a este ponto/)).toBeVisible();
+  await page.goto("/jogo");
+  expect(await askResult(page)).toBe(watched);
 });

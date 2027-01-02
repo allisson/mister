@@ -1,6 +1,6 @@
 import type { ClubCard } from "@mister/core";
 import type { PlayerRow } from "@mister/simulation";
-import { Avatar, Crest, Icon, textOn, useTranslation } from "@mister/ui";
+import { Avatar, Crest, Icon, textOn, useSeasonText, useTranslation } from "@mister/ui";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ageOn, localDate } from "../format";
@@ -80,6 +80,45 @@ export function PlayerFace({
       image={image}
       {...(className && { className })}
     />
+  );
+}
+
+/** How whole a player is, with a bar that turns red when he is tired. */
+export function Fitness({ value }: { value: number }) {
+  const { t } = useTranslation();
+  const isLow = value < 65;
+  return (
+    <span
+      className={`w-11 shrink-0 text-right text-sm font-bold tabular-nums ${isLow ? "text-danger" : ""}`}
+    >
+      <span className="sr-only">{t("player.fitness")}: </span>
+      {value}%
+      <span aria-hidden="true" className="mt-0.5 block h-1 overflow-hidden rounded-full bg-soft">
+        <span
+          className={`block h-full ${isLow ? "bg-danger" : "bg-accent"}`}
+          style={{ width: `${value}%` }}
+        />
+      </span>
+    </span>
+  );
+}
+
+const cardColors = { yellow: "bg-[#f2c230]", secondYellow: "bg-[#c1121f]", red: "bg-[#c1121f]" };
+/** Always beside a text that says the same. */
+export const Card = ({ card }: { card: keyof typeof cardColors }) => (
+  <span
+    aria-hidden="true"
+    className={`inline-block h-3.5 w-2.5 shrink-0 rounded-xs border border-black/50 ${cardColors[card]}`}
+  />
+);
+
+export function SuspendedMark() {
+  const ts = useSeasonText();
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-alert px-2 py-0.5 text-sm font-bold">
+      <Card card="red" />
+      {ts("suspended")}
+    </span>
   );
 }
 

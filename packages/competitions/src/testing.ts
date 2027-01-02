@@ -50,6 +50,8 @@ export function testRegulation(changes: Partial<Regulation> = {}): Regulation {
     seasonStart: "01-01",
     timeZone: "America/Sao_Paulo",
     stages: [testStage()],
+    cautionLimit: 3,
+    forfeitGoals: 3,
     outputs: [{ stageId: "liga", first: 1, last: 1, award: "champion" }],
     ...changes,
   });

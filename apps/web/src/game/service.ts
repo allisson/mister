@@ -6,7 +6,14 @@ import {
   type CommandResponse,
   careerIdSchema,
   clubCard,
+  engineVersion,
   type Lineup,
+  type LiveChange,
+  liveChangeSchema,
+  type MatchChanges,
+  type Moment,
+  momentSchema,
+  type OpenMatch,
   type Tactic,
   tacticSchema,
   type World,
@@ -36,35 +43,46 @@ import {
   clubList,
   clubView,
   competitionView,
-  type Exhibition,
   type ExhibitionChoice,
   exhibition,
+  fixLineup,
   gameHandlers,
+  hasReached,
+  historyView,
   type LeagueSummary,
-  type LiveChange,
   LiveMatch,
   type LiveResult,
   type LiveTeam,
   leagueSummary,
-  liveChangeSchema,
+  type MatchTeams,
   type MatchView,
   type MessageItem,
   type MessageView,
-  type Moment,
   matchdayView,
   messageList,
   messageView,
-  momentSchema,
   type NewCareer,
+  nextManagerMatch,
   type PlanView,
   type PlayerView,
+  type PreMatch,
   planView,
   playerView,
+  preMatchView,
   processCommand,
+  type ReportView,
+  type RoundView,
+  reportView,
+  roundView,
+  type Scorer,
+  type SeasonSummary,
+  scorersView,
   squadOf,
   startCareer,
   suggestLineup,
+  suspendedIn,
   tacticInUse,
+  watchPending,
 } from "@mister/simulation";
 import {
   type CareerSession,
@@ -140,6 +158,23 @@ export const previewLimit = 50;
 /** Steps of the match engine in one call: a minute of play. */
 const filmSteps = 1200;
 
+/** A season match that is ready to be watched. */
+export interface WatchedMatch {
+  teams: MatchTeams;
+  round: RoundView;
+  /** Where the manager left it. Null at kickoff. */
+  watched: Moment | null;
+  assistantSubstitutes: boolean;
+}
+
+interface PlayingMatch {
+  match: LiveMatch;
+  /** Changes of a match left halfway, still to be made again. */
+  due: MatchChanges;
+  /** Whether it belongs to the career. */
+  isStored: boolean;
+}
+
 const textFields = ["name", "primaryColor", "secondaryColor", "birthDate"];
 const numberFields = ["capacity", "supporters"];
 const imageFields = ["badge", "photo"];
@@ -157,7 +192,7 @@ function baseDatabase(): BaseDatabase {
  */
 export class GameService {
   private session: CareerSession | undefined;
-  private exhibition: LiveMatch | undefined;
+  private live: PlayingMatch | undefined;
   private staged: { pack: Pack; assets: Map<AssetId, Asset> } | undefined;
 
   constructor(
@@ -235,7 +270,9 @@ export class GameService {
     // A rejected command or a retry leaves the career as it was.
     if (career !== session.career) {
       await session.commit(career);
-      if (advancedDay(response)?.stopped) await session.autosave();
+      // At the kickoff, which comes before a match, and right after it.
+      const { type } = message as { type: string };
+      if (advancedDay(response)?.stopped || type === "PlayMatch") await session.autosave();
     }
     return response;
   }
@@ -273,7 +310,7 @@ export class GameService {
   // Queries about the open career
 
   async club(id: string): Promise<ClubView | null> {
-    return clubView(this.open().career.world, id);
+    return clubView(this.open().career, id);
   }
 
   async clubs(): Promise<ClubListItem[]> {
@@ -281,7 +318,7 @@ export class GameService {
   }
 
   async player(id: string): Promise<PlayerView | null> {
-    return playerView(this.open().career.world, id);
+    return playerView(this.open().career, id);
   }
 
   async messages(): Promise<MessageItem[]> {
@@ -289,12 +326,21 @@ export class GameService {
   }
 
   async plan(): Promise<PlanView> {
-    return planView(this.open().career);
+    const { career } = this.open();
+    return planView(career, suspendedIn(nextManagerMatch(career)?.edition));
+  }
+
+  /** The lineup with who cannot play replaced by the assistant. */
+  async fixLineup(): Promise<Lineup> {
+    return fixLineup(this.open().career);
   }
 
   /** Who the assistant would play with a tactic. */
   async suggestLineup(tactic: Tactic): Promise<Lineup> {
-    return suggestLineup(squadOf(this.open().career), tacticSchema.parse(tactic));
+    const { career } = this.open();
+    const suspended = suspendedIn(nextManagerMatch(career)?.edition);
+    const squad = squadOf(career).filter(({ personId }) => !suspended.has(personId));
+    return suggestLineup(squad, tacticSchema.parse(tactic));
   }
 
   async message(id: number): Promise<MessageView | null> {
@@ -317,37 +363,103 @@ export class GameService {
     return matchdayView(this.open().career, id, season, matchday);
   }
 
+  async scorers(id: string, season: number, by: "goals" | "assists"): Promise<Scorer[]> {
+    return scorersView(this.open().career, id, season, by);
+  }
+
+  async preMatch(): Promise<PreMatch | null> {
+    return preMatchView(this.open().career, engineVersion);
+  }
+
+  async report(id: string, season: number, matchday: number): Promise<ReportView | null> {
+    return reportView(this.open().career, id, season, matchday);
+  }
+
+  async history(): Promise<SeasonSummary[]> {
+    return historyView(this.open().career);
+  }
+
   async image(id: AssetId): Promise<Blob | undefined> {
     const asset = await this.storage.asset(id);
     return asset && new Blob([asset.bytes], { type: asset.type });
   }
 
-  // Exhibition match
+  // Matches being watched, one at a time
 
   /** Starts a match that is never stored, in the place of the last one. */
-  async startExhibition(choice: ExhibitionChoice): Promise<Exhibition> {
+  async startExhibition(choice: ExhibitionChoice): Promise<MatchTeams> {
     const { career } = this.open();
     const { input, teams } = exhibition(career, choice);
-    this.exhibition = new LiveMatch(input, teams.side, tacticInUse(career.plan));
+    const match = new LiveMatch(input, teams.side, tacticInUse(career.plan));
+    this.live = { match, due: [], isStored: false };
     return teams;
   }
 
+  /**
+   * Goes on with the match that StartMatch kicked off, from the kickoff: playing it again gives the
+   * same pictures until the moment where the manager left.
+   */
+  async watchMatch(): Promise<WatchedMatch | null> {
+    const { career } = this.open();
+    const found = watchPending(career);
+    const round = roundView(career);
+    if (!found || !round || !career.match) return null;
+    const { input, teams, plan } = found;
+    const { changes, watched } = career.match;
+    const match = new LiveMatch(input, teams.side, tacticInUse(plan));
+    this.live = { match, due: [...changes], isStored: true };
+    const { assistantSubstitutes } = changes.at(-1)?.change ?? plan;
+    return { teams, round, watched, assistantSubstitutes };
+  }
+
   /** Plays the next minute of it. */
-  async filmExhibition(): Promise<Film> {
-    const live = this.playing();
-    const film = filmMatch(live.match, filmSteps);
-    live.keep();
+  async film(): Promise<Film> {
+    const { match, due } = this.playing();
+    const [next] = due;
+    const film = filmMatch(match.match, filmSteps, (state) =>
+      next ? hasReached(state, next.moment) : false,
+    );
+    match.keep();
+    if (next && (film.isFinished || hasReached(match.match.state, next.moment))) {
+      due.shift();
+      const { ok } = match.change(next.moment, next.change);
+      if (!ok) throw new StorageError("damaged", "A change of the match is no longer possible");
+      return { ...film, isFinished: false };
+    }
     return film;
   }
 
   /** The team of the manager at the moment being watched. */
-  async exhibitionTeam(moment: Moment): Promise<LiveTeam> {
-    return this.playing().at(momentSchema.parse(moment));
+  async liveTeam(moment: Moment): Promise<LiveTeam> {
+    return this.playing().match.at(momentSchema.parse(moment));
   }
 
   /** Changes the team at a moment. What came after it is forgotten, and has to be filmed again. */
-  async changeExhibition(moment: Moment, change: LiveChange): Promise<LiveResult> {
-    return this.playing().change(momentSchema.parse(moment), liveChangeSchema.parse(change));
+  async changeTeam(given: Moment, change: LiveChange): Promise<LiveResult> {
+    const live = this.playing();
+    const moment = momentSchema.parse(given);
+    const made = { moment, change: liveChangeSchema.parse(change) };
+    const result = live.match.change(moment, made.change);
+    const session = this.open();
+    const { match } = session.career;
+    if (result.ok && live.isStored && match) {
+      await session.note({ ...match, watched: moment, changes: [...match.changes, made] });
+    }
+    return result;
+  }
+
+  /** Where the manager is, to go on from there another day. */
+  async keepMoment(moment: Moment, score: OpenMatch["score"]): Promise<void> {
+    const session = this.open();
+    const { match } = session.career;
+    // The last one can arrive after the match ended, or in a career that is only being read.
+    if (match && !session.readOnly) await session.note({ ...match, watched: moment, score });
+  }
+
+  /** What PlayMatch needs to end the match as it was watched. */
+  async matchChanges(): Promise<MatchChanges> {
+    const { career } = this.open();
+    return careerView(career).match === "open" ? (career.match?.changes ?? []) : [];
   }
 
   // Packs
@@ -440,9 +552,9 @@ export class GameService {
     return composition.ok ? { ok: true, value: null } : composition;
   }
 
-  private playing(): LiveMatch {
-    if (!this.exhibition) throw new StorageError("notFound", "No exhibition match");
-    return this.exhibition;
+  private playing(): PlayingMatch {
+    if (!this.live) throw new StorageError("notFound", "No match being watched");
+    return this.live;
   }
 
   private open(): CareerSession {

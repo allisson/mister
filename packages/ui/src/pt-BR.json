@@ -85,7 +85,9 @@
       "contractsRenewed": "Contratos renovados",
       "newYear": "Começou {{year}}",
       "leagueEnded": "Fim da {{name}} {{season}}",
-      "leagueNotHeld": "Temporada {{year}} sem Liga Nacional"
+      "leagueNotHeld": "Temporada {{year}} sem Liga Nacional",
+      "suspended_one": "Jogador suspenso",
+      "suspended_other": "Jogadores suspensos"
     },
     "summary": {
       "contractsEnding_zero": "Nenhum jogador do elenco",
@@ -94,7 +96,9 @@
       "contractsRenewed_zero": "Nenhum jogador do elenco",
       "contractsRenewed_one": "{{count}} jogador, por mais um ano",
       "contractsRenewed_other": "{{count}} jogadores, por mais um ano",
-      "leagueEnded": "Campeão: {{club}}"
+      "leagueEnded": "Campeão: {{club}}",
+      "suspended_one": "Fica fora do próximo jogo da liga",
+      "suspended_other": "Ficam fora do próximo jogo da liga"
     },
     "body": {
       "contractsEnding_zero": "Nenhum contrato do elenco termina neste ano.",
@@ -106,7 +110,9 @@
       "newYear": "Um novo ano começou no calendário.",
       "leagueEndedOwn": "O clube terminou em {{position}}º lugar, com {{points}}.",
       "leagueEnded": "A próxima edição começa em {{from}}, com os mesmos {{clubs}} clubes.",
-      "leagueNotHeld": "A Liga Nacional não acontece em {{year}}, porque não há datas para todos os jogos. A carreira continua sem ela.\n\nMais de um clube usa o mesmo estádio, e cada estádio recebe só um jogo por dia. Isso costuma vir de um pacote de dados instalado antes de criar a carreira."
+      "leagueNotHeld": "A Liga Nacional não acontece em {{year}}, porque não há datas para todos os jogos. A carreira continua sem ela.\n\nMais de um clube usa o mesmo estádio, e cada estádio recebe só um jogo por dia. Isso costuma vir de um pacote de dados instalado antes de criar a carreira.",
+      "suspended_one": "Este jogador levou o terceiro cartão amarelo ou foi expulso. Ele fica fora do próximo jogo da liga.",
+      "suspended_other": "Estes jogadores levaram o terceiro cartão amarelo ou foram expulsos. Eles ficam fora do próximo jogo da liga."
     }
   },
   "calendar": {
@@ -117,14 +123,15 @@
       "contractsRenewed": "Fim de contratos",
       "newYear": "Ano novo",
       "leagueEnded": "Fim da liga",
-      "leagueNotHeld": "Temporada sem liga"
+      "leagueNotHeld": "Temporada sem liga",
+      "suspended": "Suspensão"
     },
     "renewal": "Renovação por mais um ano",
     "showPast": "Mostrar meses anteriores"
   },
   "holiday": {
     "title": "Tirar férias",
-    "body": "O jogo avança até a data de volta sem parar nos avisos. As mensagens esperam por você.",
+    "body": "O jogo avança até a data de volta sem parar nos avisos. O auxiliar escala o time e joga as partidas. As mensagens esperam por você.",
     "until": "Voltar em",
     "limit": "Até um ano à frente.",
     "early": "Você volta antes se surgir uma decisão obrigatória.",
@@ -154,7 +161,6 @@
     "previousMatchday": "Rodada anterior",
     "nextMatchday": "Próxima rodada",
     "seeMatchday": "Ver rodada",
-    "seeFinal": "Ver classificação final",
     "season": "Temporada",
     "standings": "Classificação",
     "club": "Clube",
@@ -167,9 +173,6 @@
     "matches_other": "{{count}} jogos",
     "pointsIn": "{{points}} em {{matches}}",
     "champion": "Campeão de {{season}}",
-    "stop": "{{outcome}}. O clube está em {{position}}º lugar, com {{points}}.",
-    "stopEnded": "{{outcome}}. A {{name}} terminou. {{champion}} é o campeão, e o clube ficou em {{position}}º lugar.",
-    "stopWon": "{{outcome}}. A {{name}} terminou, e o clube é o campeão, com {{points}}.",
     "otherClubs": "O clube não participa desta competição.",
     "nextSeason": "Esta carreira já tinha passado do início da liga de {{season}}. Ela entra na edição de {{next}}.",
     "notHeld": "A {{name}} não acontece em {{season}}. A carreira continua sem ela.",
@@ -391,7 +394,7 @@
     "manual": "Seus salvamentos",
     "none": "Nenhum salvamento seu ainda.",
     "automatic": "Automáticos",
-    "automaticHint": "Ficam os três automáticos mais recentes. O jogo cria um a cada parada. Carregar um ponto antigo guarda o presente como automático.",
+    "automaticHint": "Ficam os três automáticos mais recentes. O jogo cria um a cada parada e depois de cada partida. Carregar um ponto antigo guarda o presente como automático.",
     "recovered": "Guardados por segurança",
     "recoveredHint": "Estados que o jogo substituiu ao recuperar ou atualizar a carreira.",
     "kind": {
@@ -590,7 +593,8 @@
     "incompatiblePacks": "Os pacotes instalados não combinam com esta versão do jogo. Remova ou atualize os pacotes.",
     "invalidArchive": "Este arquivo não é uma carreira do Mister ou está danificado.",
     "archiveTooLarge": "O arquivo é grande demais.",
-    "unexpected": "Aconteceu um erro inesperado. Sua carreira salva não foi alterada."
+    "unexpected": "Aconteceu um erro inesperado. Sua carreira salva não foi alterada.",
+    "matchPending": "Você tem uma partida para jogar antes de avançar."
   },
   "exhibition": {
     "title": "Partida de exibição",
@@ -695,7 +699,8 @@
       "offsides": "Impedimentos",
       "fouls": "Faltas",
       "yellowCards": "Cartões amarelos",
-      "percent": "{{value}}%"
+      "percent": "{{value}}%",
+      "expectedGoals": "Gols esperados"
     },
     "lineup": {
       "came": "Entraram",

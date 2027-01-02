@@ -1,5 +1,5 @@
 import { type Lineup, type Position, positionOf, type Tactic } from "@mister/core";
-import { textOn, useTacticsText, useTranslation } from "@mister/ui";
+import { textOn, useSeasonText, useTacticsText, useTranslation } from "@mister/ui";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -135,6 +135,7 @@ function Shirt({
   isMisplaced = false,
   isPicked = false,
   isEmpty = false,
+  isSuspended = false,
 }: {
   color: string;
   position: Position;
@@ -143,6 +144,7 @@ function Shirt({
   isMisplaced?: boolean;
   isPicked?: boolean;
   isEmpty?: boolean;
+  isSuspended?: boolean;
 }) {
   const { t } = useTranslation();
   const tt = useTacticsText();
@@ -159,6 +161,9 @@ function Shirt({
           <span className="absolute -top-1.5 -right-2 flex size-4.5 items-center justify-center rounded-full bg-[#f6d21c] text-xs text-navy">
             {tt("captainMark")}
           </span>
+        )}
+        {isSuspended && (
+          <span className="absolute -right-2 -bottom-1 h-5 w-3.5 rounded-xs border-2 border-white bg-[#c1121f]" />
         )}
         {isMisplaced && (
           <span className="absolute -top-1.5 -left-2 flex size-4.5 items-center justify-center rounded-full bg-white text-xs text-[#8a1c13]">
@@ -199,6 +204,7 @@ export function PitchEditor({
 }) {
   const { t } = useTranslation();
   const tt = useTacticsText();
+  const ts = useSeasonText();
   const { pitch, drag, isTap, start } = dragging;
   const arrows = (slot: number) => (event: KeyboardEvent) => {
     const step = {
@@ -242,6 +248,7 @@ export function PitchEditor({
           player && (level ? t(`positionLevel.${level}`) : tt("never")),
           place.role !== "standard" && tt(`role.${place.role}.name`),
           isCaptain && tt("captainSuffix"),
+          player?.isSuspended && ts("suspended"),
         ];
         return (
           <button
@@ -265,6 +272,7 @@ export function PitchEditor({
               isMisplaced={!!player && comfort(player, position) < 2}
               isPicked={isPicked}
               isEmpty={!id}
+              isSuspended={player?.isSuspended ?? false}
             />
           </button>
         );

@@ -12,7 +12,8 @@ import {
   weekday,
 } from "../format";
 import { useAnswer, useCareer, useGame } from "../game/GameProvider";
-import { matchdayPath, Score, useOpponent, useOutcome } from "./Competition";
+import { matchPath, Score, useOpponent, useOutcome } from "./Competition";
+import { matchDayPath } from "./season/paths";
 import { ClubCrest, Loading, Screen, Section, useToday } from "./shared";
 
 type Event =
@@ -21,11 +22,12 @@ type Event =
   | "contractsRenewed"
   | "newYear"
   | "leagueEnded"
-  | "leagueNotHeld";
+  | "leagueNotHeld"
+  | "suspended";
 
 export function Calendar() {
   const { t } = useTranslation();
-  const { timeZone, readOnly } = useCareer();
+  const { timeZone, readOnly, match } = useCareer();
   const { progress } = useGame();
   const { today } = useToday();
   const items = useAnswer((game) => game.calendar());
@@ -45,7 +47,7 @@ export function Calendar() {
       heading={
         <div className="flex min-h-11 items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">{t("nav.calendar")}</h1>
-          {!readOnly && !progress && (
+          {!readOnly && !progress && !match && (
             <Button look="line" size="sm" onClick={() => setLeaving(true)}>
               <Icon name="holiday" className="size-4.5" />
               {t("holiday.title")}
@@ -104,11 +106,12 @@ function Day({ at }: { at: number }) {
 
 function MatchRow({ match }: { match: MatchView }) {
   const { t } = useTranslation();
-  const { timeZone } = useCareer();
+  const { timeZone, clock } = useCareer();
+  const isNow = !match.score && match.kickoff <= clock;
   const outcomeOf = useOutcome();
   const { isHome, opponent } = useOpponent()(match);
   return (
-    <Link to={matchdayPath(match)} className="flex items-center gap-3 py-2.5">
+    <Link to={isNow ? matchDayPath : matchPath(match)} className="flex items-center gap-3 py-2.5">
       <Day at={match.kickoff} />
       <ClubCrest club={opponent} className="h-8" />
       <span className="min-w-0 flex-1">

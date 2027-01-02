@@ -19,6 +19,9 @@ export const scheduledEventSchema = z.strictObject({
 });
 export type ScheduledEvent = z.infer<typeof scheduledEventSchema>;
 
+/** Older messages leave when there are more. */
+export const messageLimit = 200;
+
 /** A notice to the manager. The interface writes the text from the type. */
 export const messageSchema = z.strictObject({
   id: z.int().positive(),
