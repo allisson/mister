@@ -6,6 +6,9 @@ import {
   type CommandResponse,
   careerIdSchema,
   clubCard,
+  type Lineup,
+  type Tactic,
+  tacticSchema,
   type World,
   worldAssets,
 } from "@mister/core";
@@ -19,7 +22,6 @@ import {
   readPack,
 } from "@mister/data-packs";
 import { demoCompetition, demoDatabase, generateWorld } from "@mister/generator";
-import { createMatch, type Match } from "@mister/match-engine";
 import { type Film, filmMatch } from "@mister/match-viewer/film";
 import {
   advancedDay,
@@ -39,18 +41,30 @@ import {
   exhibition,
   gameHandlers,
   type LeagueSummary,
+  type LiveChange,
+  LiveMatch,
+  type LiveResult,
+  type LiveTeam,
   leagueSummary,
+  liveChangeSchema,
   type MatchView,
   type MessageItem,
   type MessageView,
+  type Moment,
   matchdayView,
   messageList,
   messageView,
+  momentSchema,
   type NewCareer,
+  type PlanView,
   type PlayerView,
+  planView,
   playerView,
   processCommand,
+  squadOf,
   startCareer,
+  suggestLineup,
+  tacticInUse,
 } from "@mister/simulation";
 import {
   type CareerSession,
@@ -143,7 +157,7 @@ function baseDatabase(): BaseDatabase {
  */
 export class GameService {
   private session: CareerSession | undefined;
-  private exhibition: Match | undefined;
+  private exhibition: LiveMatch | undefined;
   private staged: { pack: Pack; assets: Map<AssetId, Asset> } | undefined;
 
   constructor(
@@ -274,6 +288,15 @@ export class GameService {
     return messageList(this.open().career);
   }
 
+  async plan(): Promise<PlanView> {
+    return planView(this.open().career);
+  }
+
+  /** Who the assistant would play with a tactic. */
+  async suggestLineup(tactic: Tactic): Promise<Lineup> {
+    return suggestLineup(squadOf(this.open().career), tacticSchema.parse(tactic));
+  }
+
   async message(id: number): Promise<MessageView | null> {
     return messageView(this.open().career, id);
   }
@@ -303,17 +326,28 @@ export class GameService {
 
   /** Starts a match that is never stored, in the place of the last one. */
   async startExhibition(choice: ExhibitionChoice): Promise<Exhibition> {
-    const { input, teams } = exhibition(this.open().career, choice);
-    this.exhibition = createMatch(input);
+    const { career } = this.open();
+    const { input, teams } = exhibition(career, choice);
+    this.exhibition = new LiveMatch(input, teams.side, tacticInUse(career.plan));
     return teams;
   }
 
   /** Plays the next minute of it. */
   async filmExhibition(): Promise<Film> {
-    if (!this.exhibition) throw new StorageError("notFound", "No exhibition match");
-    const film = filmMatch(this.exhibition, filmSteps);
-    if (film.isFinished) this.exhibition = undefined;
+    const live = this.playing();
+    const film = filmMatch(live.match, filmSteps);
+    live.keep();
     return film;
+  }
+
+  /** The team of the manager at the moment being watched. */
+  async exhibitionTeam(moment: Moment): Promise<LiveTeam> {
+    return this.playing().at(momentSchema.parse(moment));
+  }
+
+  /** Changes the team at a moment. What came after it is forgotten, and has to be filmed again. */
+  async changeExhibition(moment: Moment, change: LiveChange): Promise<LiveResult> {
+    return this.playing().change(momentSchema.parse(moment), liveChangeSchema.parse(change));
   }
 
   // Packs
@@ -404,6 +438,11 @@ export class GameService {
   private async setPacks(packs: Pack[], assets?: Map<AssetId, Asset>): Promise<PackResult<null>> {
     const composition = await this.storage.setPacks(baseDatabase(), packs, assets);
     return composition.ok ? { ok: true, value: null } : composition;
+  }
+
+  private playing(): LiveMatch {
+    if (!this.exhibition) throw new StorageError("notFound", "No exhibition match");
+    return this.exhibition;
   }
 
   private open(): CareerSession {

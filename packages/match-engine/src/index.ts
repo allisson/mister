@@ -4,4 +4,5 @@ export * from "./model";
 export * from "./quick";
 export { goalRate, type TeamStrength, teamStrength } from "./strength";
 export { askSubstitution, type SubstitutionProblem, suitability } from "./substitutions";
-export { chooseTeam, defaultFormation, formations } from "./team";
+export { changeTactics, type TacticalChange } from "./tactics";
+export { chooseTeam, pickPlayers, placesOf, sortLineup } from "./team";

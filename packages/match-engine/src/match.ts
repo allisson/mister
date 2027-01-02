@@ -13,6 +13,7 @@ import {
   stepMs,
   stepsPerSecond,
 } from "./model";
+import { ordersFrom } from "./tactics";
 
 /** A match being played. `state` changes in place, and everything else derives from `input`. */
 export interface Match {
@@ -93,7 +94,21 @@ export function createMatch(given: MatchInput): Match {
     addedMinutes: null,
     agents: [],
     bench: { home: [...input.home.bench], away: [...input.away.bench] },
-    substitutions: { used: { home: 0, away: 0 }, windows: { home: 0, away: 0 }, asked: [] },
+    orders: {
+      home: ordersFrom(input.home.instructions),
+      away: ordersFrom(input.away.instructions),
+    },
+    automatic: {
+      home: input.home.automaticSubstitutions,
+      away: input.away.automaticSubstitutions,
+    },
+    won: null,
+    substitutions: {
+      used: { home: 0, away: 0 },
+      windows: { home: 0, away: 0 },
+      opened: { home: false, away: false },
+      asked: [],
+    },
     ball: {
       x: input.pitch.length / 2,
       y: input.pitch.width / 2,
@@ -186,13 +201,23 @@ export function skill(match: Match, agent: Agent, attribute: Attribute): number 
   // Flatter than the attribute, so that the weaker team of a league still has a chance.
   const rating = 0.1 + (0.83 * (player.attributes[attribute] - 100)) / 1900;
   const tired = physical.has(attribute) ? 0.75 + 0.25 * agent.energy : 0.88 + 0.12 * agent.energy;
-  return rating * agent.form * tired * (isTense(match) ? nerve(player) : 1);
+  return (
+    rating * agent.form * tired * (isTense(match) ? nerve(player) * lead(match, agent.side) : 1)
+  );
 }
 
 export const hidden = (match: Match, agent: Agent, name: keyof Player["hidden"]) =>
   ((match.players.get(agent.playerId) as Player).hidden[name] - 100) / 1900;
 
 const nerve = (player: Player) => 0.88 + 0.12 * (player.hidden.pressureHandling / 2000);
+
+/** A captain on the pitch steadies the team in those moments, or unsettles it. */
+function lead({ input, state, players }: Match, side: Side): number {
+  const { captainId } = input[side];
+  const captain = captainId && players.get(captainId);
+  if (!captain || !state.agents.some(({ playerId }) => playerId === captainId)) return 1;
+  return 1 + ((captain.attributes.leadership - 1000) / 1000) * 0.03;
+}
 
 /** Penalties and the last minutes of a close match. */
 function isTense({ state, input }: Match): boolean {
@@ -207,7 +232,9 @@ function isTense({ state, input }: Match): boolean {
 export function refreshLegs(match: Match, agent: Agent) {
   agent.speed = 6.4 + 2.9 * skill(match, agent, "pace");
   agent.burst = 3.6 + 3.4 * skill(match, agent, "acceleration");
-  agent.drain = 0.05 / (0.65 + 0.7 * skill(match, agent, "stamina"));
+  const { tempo, pressing } = match.state.orders[agent.side];
+  const haste = 1 + 0.05 * tempo + 0.22 * pressing;
+  agent.drain = (0.05 / (0.65 + 0.7 * skill(match, agent, "stamina"))) * haste;
 }
 
 /** How closely opponents surround a point, from 0 to 1. */

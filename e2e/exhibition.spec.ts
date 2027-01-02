@@ -23,7 +23,11 @@ const match = (page: Page) => page.locator("body > div").last();
 const clock = (page: Page) => match(page).locator("header b");
 
 const choose = async (page: Page, mode: string) => {
-  await page.getByRole("button", { name: "Opções da partida" }).click();
+  // A narrow screen has no room for that button, and the one over the field does the same.
+  await page
+    .getByRole("button", { name: /^(Opções da partida|Lances ampliados)$/ })
+    .first()
+    .click();
   await page.getByRole("radio", { name: new RegExp(`^${mode}`) }).click();
 };
 

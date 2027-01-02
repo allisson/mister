@@ -40,7 +40,7 @@ export function ModePicker({
   );
 }
 
-function Switch({
+export function Switch({
   label,
   detail,
   isOn,

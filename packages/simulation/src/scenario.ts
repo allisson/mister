@@ -7,8 +7,11 @@ import {
   instantSchema,
   nextFraction,
   nextInteger,
+  type World,
 } from "@mister/core";
 import { z } from "zod";
+import { firstTactic } from "./new-career";
+import { firstPlan } from "./plan";
 import { type CommandHandlers, defineCommand, processCommand } from "./processor";
 
 // Synthetic commands for tests, apart from the game's own in commands.ts.
@@ -59,9 +62,21 @@ export const testHandlers: CommandHandlers = new Map([
   ],
 ]);
 
+const emptyWorld: World = {
+  countries: {},
+  regions: {},
+  cities: {},
+  stadiums: {},
+  clubs: {},
+  teams: {},
+  people: {},
+  players: {},
+  contracts: {},
+};
+
 export function createTestCareer(seed = "seed"): Career {
   return careerSchema.parse({
-    schemaVersion: 3,
+    schemaVersion: 4,
     engineVersion: 2,
     id: "00000000-0000-4000-8000-000000000001",
     seed,
@@ -69,6 +84,7 @@ export function createTestCareer(seed = "seed"): Career {
     packs: [],
     managerId: "TST-PERSON-1",
     teamId: null,
+    plan: firstPlan({ world: emptyWorld, teamId: null }, firstTactic),
     clock: 1_798_761_600_000, // 2027-01-01T00:00:00Z
     revision: 0,
     nextEntityNumber: 1,
@@ -79,17 +95,7 @@ export function createTestCareer(seed = "seed"): Career {
     receipts: [],
     competitions: [],
     editions: [],
-    world: {
-      countries: {},
-      regions: {},
-      cities: {},
-      stadiums: {},
-      clubs: {},
-      teams: {},
-      people: {},
-      players: {},
-      contracts: {},
-    },
+    world: emptyWorld,
   });
 }
 

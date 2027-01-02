@@ -14,7 +14,11 @@ import {
   skill,
 } from "./match";
 import { type Agent, stepsPerSecond } from "./model";
+import { finish } from "./periods";
 import { isReady, prepare, putInPlace, thinkEvery } from "./positioning";
+import { chooseTaker, isShort } from "./referee";
+import { applySubstitutions, isWaitingForChanges } from "./substitutions";
+import { ordersOf } from "./tactics";
 
 /** One step of a stoppage: everyone goes to their places, and then the taker plays the ball. */
 export function waitForRestart(match: Match) {
@@ -27,6 +31,17 @@ export function waitForRestart(match: Match) {
     if (state.clock < restart.ready + 12 * stepsPerSecond) return;
     prepare(match, restart);
     putInPlace(match);
+  }
+  if (isWaitingForChanges(match)) {
+    applySubstitutions(match, "restart");
+    if (isShort(match)) {
+      finish(match, "abandoned");
+      return;
+    }
+    // Whoever came on needs a moment to get there.
+    restart.takerId = chooseTaker(match, restart.kind, restart.side).playerId;
+    restart.ready = state.clock + 8 * stepsPerSecond;
+    return;
   }
   const taker = findAgent(match, restart.takerId) as Agent;
   takeRestart(match, taker);
@@ -67,7 +82,12 @@ function takeRestart(match: Match, taker: Agent) {
     }
   }
   const limits = kind === "throwIn" ? { reach: 24 } : kind === "kickOff" ? { reach: 30 } : {};
-  const plan = bestPass(match, taker, { ...limits, free }) ?? nearest(match, taker);
+  const { buildup } = ordersOf(match, side);
+  const asked =
+    kind === "goalKick" && buildup !== 0
+      ? bestPass(match, taker, { free, lofted: buildup < 0 })
+      : undefined;
+  const plan = asked ?? bestPass(match, taker, { ...limits, free }) ?? nearest(match, taker);
   if (plan) pass(match, taker, plan, { free, restart: true });
   else clear(match, taker);
 }

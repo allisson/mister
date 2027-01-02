@@ -1,9 +1,15 @@
 import {
+  attackingSpotSchema,
+  defendingSpotSchema,
   type EntityId,
   entityIdSchemas,
   playerSchema,
   positionSchema,
   randomStateSchema,
+  roleSchema,
+  takersSchema,
+  teamInstructionsSchema,
+  traitsSchema,
 } from "@mister/core";
 import { z } from "zod";
 
@@ -23,7 +29,19 @@ export type Side = z.infer<typeof sideSchema>;
  * A place in the formation, from the point of view of the team: `x` goes from its own goal (0) to
  * the other (1), and `y` from its left (0) to its right (1).
  */
-export const placeSchema = z.strictObject({ position: positionSchema, x: share, y: share });
+export const placeSchema = z.strictObject({
+  position: positionSchema,
+  x: share,
+  y: share,
+  role: roleSchema.optional(),
+  /** What the role and the manager ask for, already together. */
+  traits: traitsSchema.optional(),
+  /** Where the player goes in corners and free kicks near a goal. */
+  attacking: attackingSpotSchema.optional(),
+  defending: defendingSpotSchema.optional(),
+  /** Which one of the tactic it is, for whoever made the lineup from one. */
+  slot: z.int().min(0).max(10).optional(),
+});
 export type Place = z.infer<typeof placeSchema>;
 
 export const matchTeamSchema = z
@@ -33,6 +51,11 @@ export const matchTeamSchema = z
     bench: z.array(playerId),
     /** Without it, only the substitutions that the manager asks for happen. */
     automaticSubstitutions: z.boolean(),
+    /** Without them, the team plays in a neutral way. */
+    instructions: teamInstructionsSchema.optional(),
+    captainId: playerId.optional(),
+    /** Without one of them on the pitch, the best at it takes the set piece. */
+    takers: takersSchema.optional(),
   })
   .refine(({ lineup }) => lineup.filter((place) => place.position === "goalkeeper").length === 1, {
     path: ["lineup"],
@@ -313,9 +336,16 @@ export const matchStateSchema = z.strictObject({
   /** The players on the pitch, in a stable order. */
   agents: z.array(agentSchema),
   bench: perSide(z.array(playerId)),
+  /** How each team plays now, and whether it substitutes without orders. */
+  orders: perSide(teamInstructionsSchema),
+  automatic: perSide(z.boolean()),
+  /** Who won the ball in open play, and until when the other team is out of place. */
+  won: z.strictObject({ side: sideSchema, until: count }).nullable(),
   substitutions: z.strictObject({
     used: perSide(count),
     windows: perSide(count),
+    /** Whether the current stoppage already counts as a window. */
+    opened: perSide(z.boolean()),
     asked: z.array(substitutionSchema),
   }),
   ball: z.strictObject({

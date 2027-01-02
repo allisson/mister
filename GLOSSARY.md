@@ -9,8 +9,44 @@ The players belonging to one team.
 _Avoid_: Roster, plantel
 
 **Tactics** (pt-BR: Tática):
-How a team is set up to play: its formation, roles and instructions.
-_Avoid_: Strategy, esquema
+How a team is set up to play: its formation, roles, instructions and set pieces. It names no players, so any team can use it. A career keeps several, and one is in use.
+_Avoid_: Strategy, esquema, lineup
+
+**Formation** (pt-BR: Formação):
+The eleven places of a team on the pitch. The place on the pitch decides the position it asks for.
+_Avoid_: Lineup, tactics
+
+**Role** (pt-BR: Função):
+What a place asks of whoever plays there, beyond the position, such as target forward or deep-lying playmaker.
+_Avoid_: Position, duty
+
+**Team Instruction** (pt-BR: Instrução da equipe):
+A choice about how the whole team plays, such as its width or its pressing.
+_Avoid_: Order, setting
+
+**Player Instruction** (pt-BR: Instrução individual):
+A choice for one place that takes the lead over its role and over the team instructions.
+_Avoid_: Role, order
+
+**Familiarity** (pt-BR: Familiaridade):
+How used a player is to a position.
+_Avoid_: Ability, proficiency
+
+**Role Proficiency** (pt-BR: Domínio da função):
+How well the visible attributes of a player serve a role.
+_Avoid_: Ability, familiarity
+
+**Set Piece** (pt-BR: Bola parada):
+A penalty, free kick or corner, with its takers in order and the spots of the others.
+_Avoid_: Restart (every way of putting the ball back in play)
+
+**Captain** (pt-BR: Capitão):
+The player in the lineup who leads the team on the pitch.
+_Avoid_: Leader
+
+**Assistant** (pt-BR: Auxiliar):
+Who suggests the lineup, and makes substitutions when the manager delegates them.
+_Avoid_: AI, helper
 
 **Calendar** (pt-BR: Calendário):
 The dated sequence of matches, deadlines and events in the game world.
@@ -129,8 +165,8 @@ One contest between two teams in an edition.
 _Avoid_: Game, fixture
 
 **Lineup** (pt-BR: Escalação):
-The eleven who start a match for a team, each with a place on the pitch, and its bench.
-_Avoid_: Squad, formation
+The eleven who start a match for a team, each in a place of the formation, with the bench, the captain and the set-piece takers.
+_Avoid_: Squad, formation, tactics
 
 **Bench** (pt-BR: Banco de reservas):
 The players who can come on during a match.

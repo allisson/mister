@@ -21,6 +21,7 @@ import {
 } from "./match";
 import { type Agent, type MatchState, type Side, stepsPerSecond } from "./model";
 import { tryTackle } from "./referee";
+import { movementOf, noticeTurnover, ordersOf, trait, transition } from "./tactics";
 
 const dt = 1 / stepsPerSecond;
 /** Players look at the pitch again every this many steps: four times per second. */
@@ -59,14 +60,28 @@ function shape(match: Match, agent: Agent, attacking: boolean) {
   const { x, y } = playSpot(match);
   const ballAhead = forward(match, side, x);
   const ballAcross = across(match, side, y);
+  const orders = ordersOf(match, side);
+  const [forwards, outwards, behind] = movementOf(agent);
   const line =
-    (attacking ? clamp(ballAhead - 30, 20, 50) : clamp(ballAhead - 17, 8, 42)) + urge(match, side);
-  const depth = attacking ? 46 : 27;
-  const spread = attacking ? 0.9 : 0.56;
-  const shift = attacking ? 0.18 : 0.5;
-  const ahead = line + ((agent.place.x - 0.2) / 0.6) * depth;
+    (attacking ? clamp(ballAhead - 30, 20, 50) : clamp(ballAhead - 17, 8, 42)) +
+    urge(match, side) +
+    (attacking ? 2 : 0.7) * orders.mentality +
+    (attacking ? 2.5 : 4.5) * orders.line +
+    (attacking ? 4 * transition(match, side) : 1.5 * orders.offsideTrap);
+  const depth = (attacking ? 46 : 27) * (1 + (attacking ? 0.04 : 0.08) * orders.mentality);
+  const spread = attacking
+    ? 0.9 * (1 + 0.16 * orders.width)
+    : 0.56 * (1 + 0.1 * orders.width) * (1 + 0.05 * orders.mentality);
+  const shift = attacking ? 0.18 + 0.08 * orders.freedom : 0.5;
+  const own = isKeeper(agent)
+    ? 0
+    : attacking
+      ? forwards + 3 * trait(agent, "runs") - 4 * trait(agent, "cover")
+      : behind - 1.5 * trait(agent, "cover");
+  const ahead = line + ((agent.place.x - 0.2) / 0.6) * depth + own;
+  const out = attacking ? Math.sign(agent.place.y - 0.5) * outwards : 0;
   const sideways =
-    width / 2 + (agent.place.y - 0.5) * width * spread + (ballAcross - width / 2) * shift;
+    width / 2 + (agent.place.y - 0.5) * width * spread + (ballAcross - width / 2) * shift + out;
   return { ahead: clamp(ahead, 3, length - 7), sideways: clamp(sideways, 3, width - 3) };
 }
 
@@ -76,6 +91,7 @@ export function think(match: Match) {
   for (const agent of agents) refreshLegs(match, agent);
   const owner = findAgent(match, ball.ownerId);
   const attacking = owner?.side ?? ball.kick?.side ?? ball.lastSide;
+  noticeTurnover(match, attacking);
   const path = owner ? undefined : predict(match);
   const busy = new Set<Agent>();
   if (owner) busy.add(owner);
@@ -143,8 +159,9 @@ function press(match: Match, side: Side, owner: Agent, busy: Set<Agent>) {
   const size = Math.max(1, distance(owner.x, owner.y, goal, middle));
   const ux = (goal - owner.x) / size;
   const uy = (middle - owner.y) / size;
+  const { pressing } = ordersOf(match, side);
   // High up the pitch, a team waits instead of chasing defenders around.
-  if (first && first.away < (deep > 75 ? 9 : 24)) {
+  if (first && first.away < (deep > 75 ? 9 + 6 * pressing : 24 + 5 * pressing)) {
     const { agent, away } = first;
     agent.intent = "press";
     const gap = Math.min(1, away * 0.3);
@@ -157,7 +174,7 @@ function press(match: Match, side: Side, owner: Agent, busy: Set<Agent>) {
     );
     busy.add(agent);
   }
-  if (second && second.away < 16 && deep < 60) {
+  if (second && second.away < 16 + 4 * pressing && deep < 60 + 20 * pressing) {
     const { agent, away } = second;
     agent.intent = away < 1.8 ? "press" : "cover";
     aim(match, agent, owner.x + ux * 4, owner.y + uy * 4, 0.8);
@@ -171,7 +188,8 @@ function defend(match: Match, agent: Agent) {
   const { ahead, sideways } = shape(match, agent, false);
   const { x, y } = place(match, side, ahead, sideways);
   let rival: Agent | undefined;
-  let nearest = 11;
+  const { marking, offsideTrap, mentality } = ordersOf(match, side);
+  let nearest = 11 + 4 * marking;
   for (const found of match.state.agents) {
     if (found.side === side || isKeeper(found)) continue;
     const away = distance(found.x, found.y, x, y);
@@ -180,23 +198,31 @@ function defend(match: Match, agent: Agent) {
       rival = found;
     }
   }
-  const effort = forward(match, side, match.state.ball.x) < 40 ? 0.55 : 0.35;
+  const effort =
+    (forward(match, side, match.state.ball.x) < 40 ? 0.55 : 0.35) - 0.1 * Math.min(0, mentality);
   agent.intent = rival ? "mark" : "shape";
   if (!rival) {
     aim(match, agent, x, y, jog(agent, x, y, effort));
     return;
   }
   const deep = forward(match, side, rival.x);
-  const weight = clamp(1.15 - deep / 55, 0.25, 0.9) * (0.7 + 0.3 * skill(match, agent, "marking"));
+  const tight = clamp(1.15 - deep / 55 + 0.3 * marking, 0.1, 0.95);
+  const weight =
+    (marking === 0 ? clamp(1.15 - deep / 55, 0.25, 0.9) : tight) *
+    (0.7 + 0.3 * skill(match, agent, "marking"));
   const goal = goalX(match, other(side));
   const middle = match.input.pitch.width / 2;
   const size = Math.max(1, distance(rival.x, rival.y, goal, middle));
   const markX = rival.x + rival.vx * 0.4 + ((goal - rival.x) / size) * 1.3;
   const markY = rival.y + rival.vy * 0.4 + ((middle - rival.y) / size) * 1.3;
-  const toX = x + (markX - x) * weight;
+  // With the trap, a defender does not go back with whoever runs behind the line.
+  const steps = offsideTrap > 0 && agent.place.x < 0.31 && ahead > 14;
+  const isBehind = (markX - x) * direction(match, side) < 0;
+  const toX = x + (markX - x) * (steps && isBehind ? weight * 0.25 : weight);
   const toY = y + (markY - y) * weight;
   // Nobody follows a run with a lazy step.
-  const chasing = rival.intent === "run" && deep < 45 ? 0.95 : effort;
+  const chasing =
+    rival.intent === "run" && deep < 45 - 10 * Math.min(0, offsideTrap) ? 0.95 : effort;
   aim(match, agent, toX, toY, jog(agent, toX, toY, chasing));
 }
 
@@ -215,17 +241,21 @@ function support(match: Match, agent: Agent, owner: Agent | undefined, line: num
     aim(match, agent, x, y, 1);
     return;
   }
-  const attacker = role.x > 0.45;
+  const runs = trait(agent, "runs");
+  const attacker = role.x > 0.45 || (runs > 0 && role.x > 0.22);
   const ready = owner && owner.wait <= 8 && pressure(match, side, owner.x, owner.y) < 0.6;
   if (attacker && ready && own < line && own > line - 9 && ballAhead > 25 && length - line > 14) {
-    if (random(match) < 0.03 + 0.16 * skill(match, agent, "offTheBall") * (role.x - 0.2)) {
+    const { mentality, freedom } = ordersOf(match, side);
+    const will = 1 + 0.6 * runs + 0.15 * mentality + 0.2 * freedom + 0.8 * transition(match, side);
+    const chance = 0.03 + 0.16 * skill(match, agent, "offTheBall") * (role.x - 0.2);
+    if (random(match) < chance * will) {
       agent.run = 2 * stepsPerSecond;
       agent.intent = "run";
       return;
     }
   }
   let { ahead, sideways } = shape(match, agent, true);
-  let effort = 0.35;
+  let effort = transition(match, side) > 0 ? 0.75 : 0.35;
   if (ballAhead > length - 32 && role.x > 0.45) {
     // The ball is near the goal: fill the box, away from the side it comes from.
     const from = ballAcross < width / 2 ? 1 : -1;
@@ -264,7 +294,8 @@ function guard(match: Match, agent: Agent, owner: Agent | undefined) {
   const middle = match.input.pitch.width / 2;
   const away = Math.max(0.5, distance(ball.x, ball.y, goal, middle));
   const threatens = owner && owner.side !== side;
-  let out = clamp(away * 0.13, 1.2, 14);
+  const isSweeper = agent.place.role === "sweeperKeeper";
+  let out = clamp(away * 0.13, 1.2, 14) * (isSweeper && away > 30 ? 1.5 : 1);
   agent.intent = "shape";
   let effort = 0.5;
   if (threatens && away < 22 && away > 6) {
@@ -335,11 +366,16 @@ export function prepare(match: Match, restart: Restart) {
   const middle = width / 2;
   const goal = goalX(match, side);
   const inDanger = kind === "corner" || (kind === "freeKick" && ahead > length - 32);
-  const headers = inDanger ? boxPlayers(match, side, restart) : [];
+  const spots = inDanger ? boxPlayers(match, side, restart) : new Map<Agent, BoxSpot>();
+  const headers = [...spots.keys()];
   const wall =
     kind === "freeKick" && ahead > length - 30 && Math.abs(y - middle) < 20
       ? agents
-          .filter((agent) => agent.side === rivals && !isKeeper(agent) && agent.place.x > 0.4)
+          .filter((agent) => agent.side === rivals && !isKeeper(agent))
+          .filter(({ place: { x, defending } }) =>
+            defending && defending !== "standard" ? defending === "wall" : x > 0.4,
+          )
+          .sort((a, b) => Number(isInWall(b)) - Number(isInWall(a)))
           .slice(0, 4)
       : [];
   let marked = 0;
@@ -378,15 +414,25 @@ export function prepare(match: Match, restart: Restart) {
       const uy = (middle - y) / size;
       const off = (wall.indexOf(agent) - (wall.length - 1) / 2) * 0.6;
       to = { x: x + ux * 9.4 - uy * off, y: y + uy * 9.4 + ux * off };
-    } else if (headers.includes(agent)) {
-      const spot = boxSpots[headers.indexOf(agent)] as readonly [number, number];
+    } else if (spots.has(agent)) {
+      const spot = spots.get(agent) as BoxSpot;
       to = place(
         match,
         side,
         length - spot[0],
         width / 2 + spot[1] * (across(match, side, y) < middle ? 1 : -1),
       );
-    } else if (inDanger && agent.side === rivals && agent.place.x < 0.7) {
+    } else if (inDanger && agent.side === rivals && agent.place.defending === "counter") {
+      to = place(match, rivals, length / 2 - 4, agent.place.y * width);
+    } else if (inDanger && agent.side === rivals && agent.place.defending === "nearPost") {
+      to = { x: goal - Math.sign(goal - length / 2), y: middle + Math.sign(y - middle) * 3.4 };
+    } else if (inDanger && agent.side === side && agent.place.attacking === "back") {
+      to = place(match, side, length / 2 - 6, width / 2 + (agent.place.y - 0.5) * 24);
+    } else if (
+      inDanger &&
+      agent.side === rivals &&
+      (agent.place.x < 0.7 || agent.place.defending === "mark")
+    ) {
       const target = headers[marked++];
       to = target
         ? { x: target.targetX + Math.sign(goal - length / 2) * 1, y: target.targetY }
@@ -411,26 +457,44 @@ export function prepare(match: Match, restart: Restart) {
     aim(match, agent, to.x, to.y, jog(agent, to.x, to.y, kind === "kickOff" ? 0.5 : 0.45));
   }
 }
+const isInWall = ({ place }: Agent) => place.defending === "wall";
+
 /** Meters from the goal line, and from the middle, away from the side of the ball. */
-const boxSpots = [
+type BoxSpot = readonly [number, number];
+const askedSpots = { nearPost: [5, -4.5], farPost: [6, 5.5], edge: [18.5, 0] } as const;
+const boxSpots: readonly BoxSpot[] = [
   [6, -2.5],
   [7, 3],
   [9.5, 0],
   [11, 5.5],
   [12, -5],
-] as const;
+];
 
-/** The best headers go up for corners and crossed free kicks. */
-function boxPlayers(match: Match, side: Side, { takerId }: Restart): Agent[] {
-  return match.state.agents
-    .filter((agent) => agent.side === side && !isKeeper(agent) && agent.playerId !== takerId)
+/** Who the manager sends goes up for corners and crossed free kicks, and then the best headers. */
+function boxPlayers(match: Match, side: Side, { takerId }: Restart): Map<Agent, BoxSpot> {
+  const team = match.state.agents.filter(
+    (agent) => agent.side === side && !isKeeper(agent) && agent.playerId !== takerId,
+  );
+  const spots = new Map<Agent, BoxSpot>();
+  for (const agent of team) {
+    const { attacking } = agent.place;
+    if (attacking === "nearPost" || attacking === "farPost" || attacking === "edge") {
+      spots.set(agent, askedSpots[attacking]);
+    }
+  }
+  const free = team.filter((agent) => !spots.has(agent) && agent.place.attacking !== "back");
+  const isSent = (agent: Agent) => Number(agent.place.attacking === "box");
+  free
     .map((agent) => ({
       agent,
       value: skill(match, agent, "heading") + 0.6 * skill(match, agent, "jumping"),
     }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, boxSpots.length)
-    .map(({ agent }) => agent);
+    .sort((a, b) => isSent(b.agent) - isSent(a.agent) || b.value - a.value)
+    .slice(0, Math.max(0, boxSpots.length - spots.size))
+    .forEach(({ agent }, index) => {
+      spots.set(agent, boxSpots[index] as BoxSpot);
+    });
+  return spots;
 }
 
 /** Whether the taker is at the ball and opponents are where the laws want them. */

@@ -26,6 +26,7 @@ import { Packs } from "./screens/Packs";
 import { Player, Squad } from "./screens/Players";
 import { Saves } from "./screens/Saves";
 import { ClubCrest, Loading, NotFound, Screen } from "./screens/shared";
+import { Tactics } from "./screens/tactics/Tactics";
 
 // `under` lists the addresses that belong to a destination without being inside its path. The first
 // destination that matches wins.
@@ -348,20 +349,13 @@ function Screens() {
   const withCareer = (title: string, screen: ReactNode) => (
     <NeedsCareer title={title}>{screen}</NeedsCareer>
   );
-  const notYet = (title: string) =>
-    withCareer(
-      title,
-      <Screen title={title}>
-        <p className="text-muted">{t("screen.notYet")}</p>
-      </Screen>,
-    );
   return (
     // Each club and player starts clean, instead of showing the previous one while it loads.
     <Routes key={pathname}>
       <Route path="/" element={career ? <Home /> : <Start />} />
       <Route path="/elenco" element={withCareer(t("squad.title"), <Squad />)} />
       <Route path="/jogadores/:id" element={withCareer(t("home.players"), <Player />)} />
-      <Route path="/tatica" element={notYet(t("nav.tactics"))} />
+      <Route path="/tatica" element={withCareer(t("nav.tactics"), <Tactics />)} />
       <Route path="/calendario" element={withCareer(t("nav.calendar"), <Calendar />)} />
       <Route path="/mensagens" element={withCareer(t("message.title"), <Messages />)} />
       <Route path="/mensagens/:id" element={withCareer(t("message.title"), <Message />)} />
