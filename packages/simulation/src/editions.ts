@@ -82,8 +82,10 @@ function withStage(
   // Every club of the list was found above.
   const stadiumOf = (clubId: Club["id"]) => (world.clubs[clubId] as Club).stadiumId;
   let scheduled = schedule(stadiumOf);
-  if (!scheduled.ok && !isFirst) {
-    // An edition that started has to go on, even if two clubs that share a stadium play on one day.
+  const isNeeded = !isFirst || regulation.outputs.some(({ to }) => to);
+  if (!scheduled.ok && isNeeded) {
+    // An edition that started has to go on, and the divisions depend on one another. Clubs of a pack
+    // that share a stadium then play there on the same day.
     scheduled = schedule((clubId) => entityIdSchemas.stadium.parse(clubId));
   }
   if (!scheduled.ok) return undefined;

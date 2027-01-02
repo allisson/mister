@@ -155,6 +155,26 @@ describe("the Brazilian pyramid", () => {
     expect(range(D)).toEqual(["2027-04-03", "2027-09-12"]);
   });
 
+  it("is held even when a pack gives every club the same stadium", () => {
+    const [stadiumId] = Object.values(world.clubs).map((club) => club.stadiumId);
+    const clubs = Object.fromEntries(
+      Object.entries(world.clubs).map(([id, club]) => [id, { ...club, stadiumId }]),
+    );
+    const shared = { ...world, clubs } as typeof world;
+    for (const competition of pyramid) {
+      const regulation = regulationFor(competition.regulations, 2027);
+      if (!regulation) throw new Error("No regulation");
+      const edition = createEdition(
+        { seed: "s", world: shared },
+        competition,
+        regulation,
+        2027,
+        [],
+      );
+      expect(edition?.matches.every((match) => match.stadiumId === stadiumId)).toBe(true);
+    }
+  });
+
   it("gives a club matchdays of its own, one after the other", () => {
     for (const edition of seasons.get(2027)?.values() ?? []) {
       const seen = new Set<string>();

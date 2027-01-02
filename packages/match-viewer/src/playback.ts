@@ -11,6 +11,8 @@ export type Injury = Extract<MatchEvent, { type: "injury" }>;
 const skipLength = 2.4;
 /** In commentary alone, a minute of the match takes a second. */
 const textPace = 60_000;
+/** A shootout takes only a few minutes, and every kick has to be read. */
+const shootoutPace = 10_000;
 const rewind = 15_000;
 
 interface Replay {
@@ -148,7 +150,8 @@ export class Playback {
       replay.time += seconds * 1000 * replay.rate;
       if (replay.time >= replay.to) this.endReplay();
     } else if (this.isText) {
-      this.time = Math.min(end, this.time + seconds * textPace * this.speed);
+      const pace = this.period === "shootout" ? shootoutPace : textPace;
+      this.time = Math.min(end, this.time + seconds * pace * this.speed);
       if (this.time >= end) this.reachEnd(injury);
     } else if (current) {
       const next = Math.min(current.to, end, this.time + seconds * 1000 * this.speed);
@@ -177,9 +180,13 @@ export class Playback {
     this.isPlaying = false;
   }
 
-  startNextPeriod() {
+  get nextPeriod(): Period | undefined {
     const { periods } = this.footage;
-    this.startPeriod(periods[periods.indexOf(this.period) + 1] ?? this.period);
+    return periods[periods.indexOf(this.period) + 1];
+  }
+
+  startNextPeriod() {
+    this.startPeriod(this.nextPeriod ?? this.period);
     this.isPlaying = true;
   }
 

@@ -155,13 +155,13 @@ const serieA = (berths: BerthDraft[], breaks: StageCalendar["breaks"]): Rules =>
   ],
 });
 
-const serieB = (berths: BerthDraft[]): Rules => ({
+const serieB = (berths: BerthDraft[], until = "11-28"): Rules => ({
   stages: [
     league({ id: "league", clubs: 20, berths, calendar: window("03-20", "11-13") }),
     knockout({
       id: "playoffs",
       berths: [stage("league", 3, 6)],
-      calendar: legs("11-14", "11-28"),
+      calendar: legs("11-14", until),
       ties: [
         [1, 4],
         [2, 3],
@@ -238,14 +238,14 @@ const bracket = (ties: number) =>
     ).map(([a, b]): [number, number] => [block * 8 + a, block * 8 + b]),
   ).flat();
 
-const serieD = (berths: BerthDraft[]): Rules => ({
+const serieD = (berths: BerthDraft[], from = "04-01"): Rules => ({
   stages: [
     league({
       id: "groups",
       clubs: 96,
       berths,
       groups: neighbors(16),
-      calendar: window("04-01", "05-30"),
+      calendar: window(from, "05-30"),
     }),
     knockout({
       id: "second",
@@ -423,7 +423,7 @@ export const pyramid: readonly Competition[] = [
     ],
   ]),
   competition(B, "Liga Nacional Série B", "Série B", [
-    [2027, { ...serieB([list(21, 40)]), sources: sourcesOfB }],
+    [2027, { ...serieB([list(21, 40)], "11-27"), sources: sourcesOfB }],
     [
       2028,
       {
@@ -446,7 +446,7 @@ export const pyramid: readonly Competition[] = [
             clubs: 24,
             berths: [list(41, 64)],
             legs: 1,
-            calendar: window("04-01", "09-05"),
+            calendar: window("04-03", "09-05"),
           }),
           [
             [1, 4, 5, 8],
@@ -462,7 +462,7 @@ export const pyramid: readonly Competition[] = [
     [2029, secondVersionOfC([stayInC(11), prior(B, "league", 17, 20), ...promotedFromD])],
   ]),
   competition(D, "Liga Nacional Série D", "Série D", [
-    [2027, { ...serieD([list(65, 160)]), sources: sourcesOfD }],
+    [2027, { ...serieD([list(65, 160)], "04-03"), sources: sourcesOfD }],
     [
       2028,
       {

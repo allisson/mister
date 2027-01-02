@@ -81,7 +81,7 @@ A loaned player keeps the parent contract and may appear only for the eligible t
 
 Ship only fictional clubs, players, badges and kits. Use cities, palettes and strength ranges consistent with each region, with original visual identities. Real cities and states host invented clubs. Exclude real-world packs, automatic download links and imported data from telemetry, public tests and builds.
 
-The demo database, mister-br-2027, is generated on the device from a fixed seed, so every career starts from the same world and packs can rely on its IDs. The career seed decides only what happens afterwards. It has 20 clubs in four strength tiers, each with a stadium and a senior squad of 26 Brazilian players who can fill every formation in section 6 from their main positions and leave at least 12 on the bench. Wages, cash and debt are provisional until phases 14 and 15. A change to the generated world raises the database version. Existing careers keep their snapshot.
+The demo database, mister-br-2027, is generated on the device from a fixed seed, so every career starts from the same world and packs can rely on its IDs. The career seed decides only what happens afterwards. It has 196 clubs in the 27 states, 20 each in the Série A and the B, 24 in the C, 96 in the D and 36 in the regional league, weaker from one division to the next. Cities with a local rivalry have two to four clubs. Each club has a stadium and a senior squad of 26 Brazilian players who can fill every formation in section 6 from their main positions and leave at least 12 on the bench. Wages, cash and debt are provisional until phases 14 and 15. A change to the generated world raises the database version. Existing careers keep their snapshot.
 
 Accept one JSON file or ZIP through the file picker or drag and drop. Minimal JSON override for an existing test club:
 
@@ -137,7 +137,7 @@ Use timestamps and competition time zones. Model seasons by start and end dates,
 
 Each version defines effective dates, entries, stages, transitions, dates, priorities, squad restrictions, discipline, substitutions, prizes and outputs. Resolve the applicable version when an edition begins. Future changes preserve earlier results. Implement typed operators in code with JSON parameters. Never execute pack code or branch on country names.
 
-The demo league, which the game calls Liga Nacional, with its club IDs filled in by the generator:
+The league of the careers from before phase 13, which the game calls Liga Nacional and which they go on with, its club IDs filled in by the generator:
 
 ```json
 {
@@ -176,31 +176,33 @@ The demo league, which the game calls Liga Nacional, with its club IDs filled in
 
 The rules in code today, in packages/competitions:
 
-- **Format.** Round robin with 2 to 64 clubs and up to 8 legs. Any other format is refused with a message. Groups and knockouts arrive in phase 13.
-- **Berths.** A stage takes clubs from a list, from the final standings of the season before or from another stage of the edition. Berths are in order of priority. A club with two of them keeps the first, and the next club in the same standings takes the other when the berth allows it. A berth left without a club stops the edition and is reported.
+- **Format.** An edition has stages, each of 2 to 128 clubs: a round robin of up to 8 legs, or ties of two legs. Any other format is refused. A stage starts as soon as the ones it takes clubs from have ended.
+- **Groups.** A round robin can have groups of the same size, by position among its clubs or by neighborhood: clubs follow an order of regions, and each group takes the next ones. Places count inside each group.
+- **Ties.** The regulation pairs numbered clubs, by the order of their berths or by everything they did in the edition. It says who plays the second leg at home, the first of the pair or the best campaign, and what settles a level tie: kicks, or the host of the second leg. There is no extra time and away goals are not worth more. Goals of a shootout count neither in the score nor for the scorers.
+- **Berths.** A stage takes clubs from a list, from the final order of a stage of the season before, in any competition and without who left for another division, or from another stage of the edition. Berths are in order of priority. A club with two of them keeps the first, and the next club in the same standings takes the other when the berth allows it. A berth left without a club stops the edition and is reported.
 - **Order of matches.** Clubs are drawn with the seed. Each leg repeats the order of the first, with home and away exchanged in the even ones. No club has more than two matches in a row at home or away, except with four clubs in two or more legs, where it can be three.
-- **Ties.** Points come first. Clubs still tied go on to the next criterion and never back to an earlier one. Head to head counts points and then goal difference, only in matches among the clubs still tied. Lots are drawn once per edition and always come last. Cards arrive with the matches that have them.
-- **Dates.** One matchday a week, in the time zone of the competition, with the matches spread over the moments of the regulation and the last matchday all at once. The demo league runs from March 13 to November 28, 2027. Its dates are fictional.
+- **Ties.** Points come first. Clubs still tied go on to the next criterion and never back to an earlier one. Head to head counts points and then goal difference, only in matches among the clubs still tied, and a regulation can skip it for more than two. Fewer red and then fewer yellow cards can also decide. Lots are drawn once per edition and always come last.
+- **Dates.** One matchday a week, in the time zone of the competition, with the matches spread over the moments of the regulation and the last matchday all at once. A regulation can have breaks, spread the free weeks, and use the middle of some weeks when weekends are not enough. The old league runs from March 13 to November 28, 2027. Its dates are fictional.
 - **Limits.** 66 hours from the planned end of a match, two hours after kickoff, to the next kickoff of the same club, and one match per stadium per day. A match that does not fit goes to the next free moment, up to a number of attempts and the last day of the stage. An impossible calendar returns no match at all and lists each one that did not fit, with the rule in the way. The 66 hours come from article 25 of the [2022 general regulations of the CBF](https://fpfpara.com.br/images/blog/RGC%202022.pdf). In 2026 the CBF [announced a manual](https://www.cbf.com.br/a-cbf/noticias/noticias-institucionais/a/cbf-divulga-manual-de-competicoes-documento-que-substituira-o-regulamento-geral-das-competicoes) to replace them, and its number was not checked.
 
-How the demo league runs in a career:
+How competitions run in a career:
 
-- **Editions.** A new one starts every January 1, with the same 20 clubs and new draws from the seed of the career. Promotion and relegation arrive in phase 13. A career that is already past the first match of the year waits for the next one, because results are never invented. The competition is frozen when the career starts, and packs cannot change it yet. A club added by a pack does not play in it.
+- **Editions.** New ones start every January 1, with new draws from the seed of the career. Careers that started before phase 13 go on with their single league of 20 clubs. The others have the five divisions below, and every club is in exactly one of them. A career that is already past the first match of the year waits for the next one, because results are never invented. The competition is frozen when the career starts, and packs cannot change it yet. A club added by a pack does not play in it.
 - **Impossible calendar.** When packs leave no date for every match, the career goes on without that edition, and a message explains it.
-- **Results.** All the matches that end at the same moment, two hours after kickoff, get their scores in one event. A score never changes. After the last match, the champion and the final standings are written once and never computed again. Until phase 23 decides what to compact, every score is kept.
-- **Stops.** The game stops at the kickoff of each match of the manager's club and does not advance until it is played. On holiday the assistant picks the team for the tactic in use, and the match is played without stopping. The end of the league is a message, with the champion and the position of the club.
+- **Results.** All the matches that end at the same moment, two hours after kickoff, get their scores in one event. A score never changes. After the last match of a stage its final order is written once, and after the last one of the edition its champion. Neither is ever computed again. When an edition without the club of the manager closes, it forgets who scored and was booked in each match, and keeps every score, final order, champion and the numbers of each player. Phase 23 decides what else to compact.
+- **Stops.** The game stops at the kickoff of each match of the manager's club and does not advance until it is played. On holiday the assistant picks the team for the tactic in use, and the match is played without stopping. The end of the competition of the club is a message. The other divisions close without one.
 - **The manager's match.** `StartMatch` keeps the plan, and `PlayMatch` carries every change with its moment. `PlayMatch` alone is the instant result. Both play the match in the full engine from the kickoff, so the same changes give the same score. The command leaves the clock two hours after kickoff, with everything that happened until then. With the assistant off, an injury of the manager's team stops the instant result too.
-- **The others.** They play in the reduced engine. The ones that kick off together are shown minute by minute beside the manager's match, with the table they make.
+- **The others.** They play in the reduced engine. The ones that kick off together are shown minute by minute beside the manager's match, with the table they make. In groups, only the ones of the same group.
 - **Lineups.** A suspended player, an empty place or a full bench keeps the match from starting. The assistant can replace only who cannot play. A squad with fewer than eleven available goes on with the ones it has. With fewer than seven, before or during the match, the other club wins 3–0, or keeps its score when the lead is larger. If neither can play, it ends 0–0. The regulation has the number of goals.
-- **Cards.** Every third yellow card and every expulsion suspend for one match of the same edition. Two yellow cards in a match are one expulsion, and do not count for the series. The regulation has the number of cards. Nothing goes on to the next edition.
-- **Fitness.** The energy at the end of a match is the fitness of the player, and the next match starts from it. Players of the reduced engine lose what the full one takes on average for the same minutes and stamina. Each night gives back 2.5 points of 100 and up to 3 more with the recovery attribute. A starter loses about 27, so a week is enough for most and three days are not. A minor injury leaves a player at 60% at most and a serious one at 25%. They may play. How long an injury lasts comes in phase 16.
-- **Records.** Every match keeps its score, goals with author and assist, and cards. The ones of the manager also keep lineups, substitutions, injuries, statistics and the fitness at the end. Each edition counts matches, goals, assists and cards by player. A season adds about 0.5 MB to the career, measured in one. Results from before career format 5 have no authors.
+- **Cards.** Every third yellow card and every expulsion suspend for one match of the same edition. Two yellow cards in a match are one expulsion, and do not count for the series. The regulation has the number of cards. A stage can clear the yellow cards from before it. Nothing goes on to the next edition.
+- **Fitness.** The energy at the end of a match is the fitness of the player, and the next match starts from it. Players of the reduced engine lose what the full one takes on average for the same minutes and stamina. Each night gives back 2 points of 100, up to 3 more with the recovery attribute and a sixteenth of what is missing. A starter loses about 27 in the first division and 34 in the regional league, so at every level a week is enough for most and three days are not. A minor injury leaves a player at 60% at most and a serious one at 25%. They may play. How long an injury lasts comes in phase 16.
+- **Records.** Every match keeps its score, goals with author and assist, and cards. The ones of the manager also keep lineups, substitutions, injuries, statistics and the fitness at the end. Each edition counts matches, goals, assists and cards by player. A season of the five divisions adds about 1.4 MB to a career of 7.8 MB, measured in one. Results from before career format 5 have no authors.
 
 The full scope, delivered over the next phases:
 
 - Stages form an acyclic graph within each edition. Support multiple round-robin cycles, byes, groups, four-team pools, table splits, carried points and knockout rounds. Swiss formats and opening and closing tournaments follow in expansion.
 - Accept entries by list, prior standings, region, ranking, champion or stage outcome. Draw using pots, seeds and geographical constraints. Provide explicit comparison rules for the best teams across unequal groups.
-- Knockouts support single matches, two legs, home advantage, neutral venues, aggregate scores, seeded advantages, optional away goals, extra time, penalties and second-chance playoffs. Keep shootout scores separate.
+- Knockouts support single matches, neutral venues, optional away goals and extra time, besides what ties do today. Keep shootout scores separate.
 - Ordered tie-breakers may use head-to-head mini-tables, disciplinary records and reproducible draws. Specify whether criteria restart after a partial tie is resolved.
 - Outputs grant titles, prizes or places in stages, editions or competitions. Resolve duplicate qualification using configured priorities and replacements. Report the source of any shortfall or excess and stop before committing the transition.
 - Reserve windows by priority and check rest, travel, venue, international breaks and postponements. Limit rescheduling attempts and diagnose impossible calendars. A club cannot play simultaneous games.
@@ -208,17 +210,31 @@ The full scope, delivered over the next phases:
 
 ### Brazil and expansion
 
-The demo league has 20 teams, 38 matchdays and 380 games. The alpha includes A, B, C and D plus regional clubs. Until full state competitions arrive, use a documented fictional ranking and simplified regional schedule. Managers who lose national qualification keep their jobs if the board allows it and can qualify again through state competitions.
+The national divisions, in `packages/generator/src/pyramid.ts`. All the clubs are invented, and the formats follow the real ones as far as they are known. The regulation screen shows the status and the source of each rule.
+
+| Division | Format | Up and down | Status |
+|---|---|---|---|
+| Série A | 20 clubs, 38 matchdays, January 27 to December 1. In 2027 it stops from June 24 to July 25. | The last four go down. | Format and dates of 2027 announced |
+| Série B | 20 clubs, 38 matchdays and playoffs of 3rd × 6th and 4th × 5th, March 20 to November 27. | The first two and the two winners go up. A level tie is for the best campaign. Four go down. | Announced. The rule for level ties comes from the press. |
+| Série C 2027 | 24 clubs in a single leg, two groups of four (1, 4, 5, 8 and 2, 3, 6, 7) and a final, April 3 to October 31. | Two of each group go up. Two go down. | Announced. Kicks in the final are an approximation. |
+| Série C from 2028 | 28 clubs in two groups of 14, home and away, then the same second stage with four of each group. | Four go up. The last three of each group go down. | 28 clubs, groups and six relegations announced. The rest repeats 2027. |
+| Série D | 96 clubs in 16 groups of six, four go on, then ties up to the final, April 3 to September 12. | The four semifinalists and two winners of playoffs among the ones they beat go up. The last of each group goes down. | Format, bracket, kicks and tie-breakers of the official 2026 regulation, repeated. In the playoffs a level tie is for the best campaign, as its article 21 says. Relegation, groups by neighborhood and the dates of each stage are approximations. |
+| Liga Regional | 36 clubs in four groups of nine in 2027, and 32 in groups of eight later, April 1 to August 15. It has no champion. | Five of each group go up in 2027 and four later. | Invented, until the state championships of phase 21 |
+
+- From 2028 on, a season without published rules repeats the last ones known.
+- The numbers close every year: the Série C of 2028 has 18 clubs that stay, four from the B and six from the D. The Série D has 74 that stay, two from the C and 20 from the regional league, and from 2029 on six and 16.
+- The real places in the Série D come from state championships and rankings, which do not exist yet.
+- The manager keeps the job whatever happens, and can start at any of the 196 clubs.
 
 | Reference | Application |
 |---|---|
-| A and B | Prepare 20-club scenarios per division. Verify promotion, playoffs, dates and tie-breakers for each edition before claiming fidelity. |
-| C | The CBF announced 24 participants in 2027, two relegations and three stages. Plan for 28 in 2028. Test capacity changes between editions. |
+| A and B | Verify promotion, playoffs, dates and tie-breakers for each edition before claiming fidelity. |
+| C | The CBF announced 24 participants in 2027, two relegations and three stages. It has 28 in 2028. Test capacity changes between editions. |
 | D | The 2026 regression scenario has 96 teams, 16 groups of six, four qualifiers per group and six promotions including playoffs. Validate 2027 separately. |
 | Cups | Prioritize the national cup, state competitions, super cup and Northeast regional cup. Then add primary and secondary continental tournaments with neighboring countries in simplified mode. |
 | Expansion | Other regional cups, continental super cup, club world tournament, youth competitions, national teams and additional playable countries. |
 
-Record sources, dates, versions, differences and tests per edition. Published competition regulations take precedence over announcements. Label unverified rules as approximations. CBF references accessed 2027-01-01 — [Série C transition](https://www.cbf.com.br/futebol-brasileiro/noticias/campeonato-brasileiro/campeonato-brasileiro-serie-c/titulo-do-maringa-encerra-ultima-serie-c-com-20-clubes) and [2026 Série D format](https://www.cbf.com.br/futebol-brasileiro/noticias/PaysanduxManaus/827456/com-aumento-nas-cotas-de-participacao-cbf-realiza-conselho-tecnico-da-nova-serie-d).
+Record sources, dates, versions, differences and tests per edition. Published competition regulations take precedence over announcements. Label unverified rules as approximations. References accessed 2027-01-02 — [Série D regulation of 2026](https://stcbfsiteprdimgbrs.blob.core.windows.net/img-site/cdn/REC_Brasileiro_Serie_D_2026_2def4ff8f2.pdf), [Série C transition](https://www.cbf.com.br/futebol-brasileiro/noticias/campeonato-brasileiro/campeonato-brasileiro-serie-c/titulo-do-maringa-encerra-ultima-serie-c-com-20-clubes) and [2026 Série D format](https://www.cbf.com.br/futebol-brasileiro/noticias/PaysanduxManaus/827456/com-aumento-nas-cotas-de-participacao-cbf-realiza-conselho-tecnico-da-nova-serie-d).
 
 ## 6. Players, tactics and preparation
 

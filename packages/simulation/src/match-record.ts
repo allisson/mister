@@ -84,7 +84,10 @@ export function matchStats(
 ): MatchStats {
   const count = (test: (event: MatchEvent) => number | boolean) => {
     const total = { home: 0, away: 0 };
-    for (const event of events) if ("side" in event) total[event.side] += Number(test(event));
+    for (const event of events) {
+      // The kicks of a shootout are not part of the match.
+      if ("side" in event && event.period !== "shootout") total[event.side] += Number(test(event));
+    }
     return total;
   };
   const goals = count((event) => event.type === "goal" && !event.ownGoal);

@@ -236,7 +236,11 @@ export function MatchDay() {
               <span className="text-sm text-muted">
                 {clockText(open.moment.period, open.moment.time)}
                 <br />
-                {t(open.moment.isBreak ? "viewer.break" : `viewer.period.${open.moment.period}`)}
+                {t(
+                  open.moment.isBreak && open.moment.period === "firstHalf"
+                    ? "viewer.break"
+                    : `viewer.period.${open.moment.period}`,
+                )}
               </span>
             )}
           </Versus>

@@ -58,7 +58,7 @@ describe("a career in the pyramid", () => {
   it("starts every division, and shows the one of the manager", () => {
     expect(first.editions.map(({ lots }) => lots.length)).toEqual([20, 20, 24, 96, 36]);
     expect(competitionList(first, 2027).filter(({ isOwn }) => isOwn)).toMatchObject([
-      { id: D, shortName: "Série D", clubs: 96, from: "04-01", until: "09-12" },
+      { id: D, shortName: "Série D", clubs: 96, from: "04-03", until: "09-12" },
     ]);
     expect(leagueSummary(first)).toMatchObject({ id: D, state: "held", run: { status: "open" } });
     expect(competitionView(first, D)?.edition?.stages.map(({ isStarted }) => isStarted)).toEqual([
