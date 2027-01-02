@@ -185,6 +185,15 @@ describe("single writer", () => {
     expect((await open(careerId)).readOnly).toBe(false);
   });
 
+  it("waits for a session that is closing, as after a reload", async () => {
+    const careerId = await newCareer();
+    const writer = await open(careerId);
+    const next = open(careerId, new MisterStorage(name));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await writer.close();
+    expect((await next).readOnly).toBe(false);
+  });
+
   it("refuses a writer whose revision is no longer the stored one", async () => {
     const careerId = await newCareer();
     const session = await open(careerId);

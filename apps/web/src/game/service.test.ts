@@ -96,7 +96,8 @@ describe("the open career", () => {
     expect(await reasonOf(second.deleteCareer(id))).toBe("careerInUse");
     await game.close();
     expect(await second.openCareer(id)).toMatchObject({ readOnly: false });
-  });
+    // The second tab waits for the first twice.
+  }, 15_000);
 
   it("goes back to a save and keeps the present as an automatic one", async () => {
     const id = await game.createCareer(choice);
