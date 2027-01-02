@@ -39,6 +39,8 @@ export const demoCompetition: Competition = competitionSchema.parse({
           },
         },
       ],
+      cautionLimit: 3,
+      forfeitGoals: 3,
       outputs: [{ stageId: "liga", first: 1, last: 1, award: "champion" }],
     },
   ],

@@ -97,6 +97,17 @@ export class CareerSession {
     this.state = next;
   }
 
+  /**
+   * Stores where the manager is in a match, in the place of the same revision. It is not a command,
+   * because watching changes nothing in the world.
+   */
+  async note(match: NonNullable<Career["match"]>): Promise<void> {
+    if (!this.state.match) throw new RangeError("No open match");
+    const next = { ...this.state, match };
+    await this.write(() => putCurrent(this.database, next, this.branch));
+    this.state = next;
+  }
+
   /** Keeps the stored revision under a name until the user deletes it. */
   saveAs(name: string): Promise<Save> {
     return this.write((current) => copySave(this.database, current, "manual", name));

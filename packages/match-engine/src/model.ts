@@ -3,10 +3,14 @@ import {
   defendingSpotSchema,
   type EntityId,
   entityIdSchemas,
+  type Period,
+  periodSchema,
   playerSchema,
   positionSchema,
   randomStateSchema,
   roleSchema,
+  type Side,
+  sideSchema,
   takersSchema,
   teamInstructionsSchema,
   traitsSchema,
@@ -22,8 +26,7 @@ export type PersonId = EntityId<"person">;
 const count = z.int().nonnegative();
 const share = z.number().min(0).max(1);
 
-export const sideSchema = z.enum(["home", "away"]);
-export type Side = z.infer<typeof sideSchema>;
+export { type Period, periodSchema, type Side, sideSchema };
 
 /**
  * A place in the formation, from the point of view of the team: `x` goes from its own goal (0) to
@@ -122,15 +125,6 @@ export const matchInputSchema = z
     "Not enough players",
   );
 export type MatchInput = z.infer<typeof matchInputSchema>;
-
-export const periodSchema = z.enum([
-  "firstHalf",
-  "secondHalf",
-  "extraFirstHalf",
-  "extraSecondHalf",
-  "shootout",
-]);
-export type Period = z.infer<typeof periodSchema>;
 
 export const restartKindSchema = z.enum([
   "kickOff",

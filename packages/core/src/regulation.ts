@@ -118,6 +118,10 @@ export const regulationSchema = z.strictObject({
   seasonStart: monthDaySchema,
   timeZone: timeZoneSchema,
   stages: z.array(stageSchema).min(1),
+  /** Yellow cards that suspend a player for one match. An expulsion always does. */
+  cautionLimit: z.int().positive(),
+  /** Goals of the winner when the other club has too few players to go on. */
+  forfeitGoals: z.int().positive(),
   outputs: z.array(
     z
       .strictObject({ stageId: stageIdSchema, ...places, award: z.enum(["champion"]) })

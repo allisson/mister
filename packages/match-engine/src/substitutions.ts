@@ -119,6 +119,9 @@ const keeperPlace: Place = { position: "goalkeeper", x: 0, y: 0.5 };
 export function suitability(player: Player, position: Position): number {
   return (playerAbility(player.attributes, position) * (player.positions[position] ?? 400)) / 2000;
 }
+
+/** How much a tired player loses a place to one of a similar level. */
+export const readiness = ({ fitness }: Player) => 0.6 + (0.4 * fitness) / 10_000;
 const fit = (match: Match, id: PersonId, position: Position) =>
   suitability(match.players.get(id) as Player, position);
 

@@ -10,18 +10,21 @@ import {
   clubCard,
   type Edition,
   type EditionMatch,
+  engineVersion,
   type Instant,
   type Message,
   type Person,
   type Player,
   type Position,
+  type SeasonPlayer,
   type StandingsRow,
   type World,
 } from "@mister/core";
-import { matchEnd, stageOf, standingsOf } from "./editions";
+import { stageOf, standingsOf } from "./editions";
 import { endingContracts, gameEvents, yearOf } from "./events";
 import { careerStart } from "./new-career";
 import { familiarity } from "./plan";
+import { managerClubId, nextManagerMatch, pendingMatch, suspendedIn } from "./season-match";
 import { seniorTeam } from "./teams";
 
 // What the interface may see. Ability, potential and hidden attributes never leave here, and
@@ -38,6 +41,8 @@ export interface PlayerRow {
   /** From 0 to 100. */
   fitness: number;
   morale: "low" | "fair" | "good" | "excellent";
+  /** Misses the next match of the league. */
+  isSuspended: boolean;
   /** Null for a free player. */
   contract: Pick<Contract, "end" | "monthlyWage"> | null;
 }
@@ -48,6 +53,8 @@ export interface CareerView extends CareerTitle {
   revision: number;
   /** When Continue will stop, as far as the queue knows. */
   nextStop: Instant | null;
+  /** A match that has to be played before anything else: not started, or left halfway. */
+  match: "ready" | "open" | null;
 }
 
 export interface MatchView {
@@ -59,6 +66,8 @@ export interface MatchView {
   away: ClubCard;
   /** Null until the match ends. */
   score: { home: number; away: number } | null;
+  /** Only the matches of the manager have one, and not in the oldest seasons. */
+  hasReport: boolean;
 }
 
 /** How the club of the manager is doing. */
@@ -138,6 +147,13 @@ export interface PlayerView extends PlayerRow {
   leftFoot: number;
   rightFoot: number;
   attributes: { group: keyof typeof attributeGroups; values: [Attribute, number][] }[];
+  /** Newest first. */
+  seasons: (Omit<SeasonPlayer, "clubId" | "cautions" | "ban"> & {
+    season: number;
+    club: ClubCard;
+  })[];
+  /** What the cards of the open season cost. Null before the first one. */
+  discipline: { name: string; season: number; ban: number; cautions: number; limit: number } | null;
 }
 
 const scale = (rating: number) => Math.round(rating / 100);
@@ -145,23 +161,34 @@ const scale = (rating: number) => Math.round(rating / 100);
 export function careerView(career: Career): CareerView {
   const { id, clock, revision } = career;
   const stops = career.queue.filter(isStop).map(({ at }) => at);
-  const nextMatch = managerMatches(career).find(({ score }) => !score);
-  if (nextMatch) stops.push(matchEnd(nextMatch));
   const nextStop = stops.sort((a, b) => a - b)[0] ?? null;
-  return { id, clock, revision, nextStop, ...careerTitle(career) };
+  const isPending = pendingMatch(career) !== undefined;
+  const match = !isPending
+    ? null
+    : career.match?.engineVersion === engineVersion
+      ? "open"
+      : "ready";
+  return { id, clock, revision, nextStop, match, ...careerTitle(career) };
 }
 
 const isStop = ({ type }: { type: string }) => gameEvents.get(type)?.stop !== undefined;
 
-const managerClubId = ({ world, teamId }: Career) => teamId && world.teams[teamId]?.clubId;
+/** The names of a club and its marks. Whoever creates an edition checks that its clubs exist. */
+export const cardOf = (world: World, id: Club["id"]) => clubCard(world, world.clubs[id] as Club);
 
-function matchView(world: World, edition: Edition, match: EditionMatch): MatchView {
-  // Whoever creates or imports an edition checks that its clubs exist.
-  const card = (id: Club["id"]) => clubCard(world, world.clubs[id] as Club);
+export function matchView(world: World, edition: Edition, match: EditionMatch): MatchView {
   const { competitionId, season } = edition;
-  const { matchday, kickoff, homeId, awayId, score } = match;
-  const [home, away] = [card(homeId), card(awayId)];
-  return { competitionId, season, matchday, kickoff, home, away, score: score ?? null };
+  const { matchday, kickoff, homeId, awayId, score, report } = match;
+  return {
+    competitionId,
+    season,
+    matchday,
+    kickoff,
+    home: cardOf(world, homeId),
+    away: cardOf(world, awayId),
+    score: score ?? null,
+    hasReport: report !== undefined,
+  };
 }
 
 /** Every match of the manager's club, in order. */
@@ -174,7 +201,7 @@ function managerMatches(career: Career): MatchView[] {
   );
 }
 
-function clubStanding(standings: StandingsRow[], clubId: string | null | undefined) {
+export function clubStanding(standings: StandingsRow[], clubId: string | null | undefined) {
   const index = standings.findIndex((row) => row.clubId === clubId);
   const row = standings[index];
   return row ? { position: index + 1, points: row.points, played: row.played } : null;
@@ -291,7 +318,7 @@ export function messageView(career: Career, id: number): MessageView | null {
   const found = career.messages.find((message) => message.id === id);
   if (!found) return null;
   const { personIds, editionId, ...message } = found;
-  const players = playerRows(career.world, personIds);
+  const players = playerRows(career.world, personIds, suspendedNow(career));
   return { ...message, players, result: editionResult(career, editionId) };
 }
 
@@ -309,7 +336,9 @@ export function calendarView(career: Career): CalendarItem[] {
     count: 0,
     match,
   }));
-  const future = career.queue.filter(isStop).map(({ at, type }) => ({
+  // The next match is already in the list.
+  const isShown = (event: { type: string }) => isStop(event) && event.type !== "kickoff";
+  const future = career.queue.filter(isShown).map(({ at, type }) => ({
     at,
     type,
     count:
@@ -334,7 +363,11 @@ export function clubList(world: World): ClubListItem[] {
   }));
 }
 
-export function clubView(world: World, clubId: string): ClubView | null {
+/** Who misses the next match of the manager's league. */
+const suspendedNow = (career: Career) => suspendedIn(nextManagerMatch(career)?.edition);
+
+export function clubView(career: Career, clubId: string): ClubView | null {
+  const { world } = career;
   const club = Object.values(world.clubs).find(({ id }) => id === clubId);
   const stadium = club && world.stadiums[club.stadiumId];
   if (!club || !stadium) return null;
@@ -354,25 +387,39 @@ export function clubView(world: World, clubId: string): ClubView | null {
       const rival = world.clubs[id];
       return rival ? [clubCard(world, rival)] : [];
     }),
-    squad: playerRows(world, seniorTeam(world, clubId)?.squad ?? []),
+    squad: playerRows(world, seniorTeam(world, clubId)?.squad ?? [], suspendedNow(career)),
   };
 }
 
-function playerRows(world: World, ids: readonly Person["id"][]): PlayerRow[] {
+function playerRows(
+  world: World,
+  ids: readonly Person["id"][],
+  suspended: ReadonlySet<string>,
+): PlayerRow[] {
   const contracts = contractsByPerson(world);
   return ids.flatMap((id) => {
     const [person, player] = [world.people[id], world.players[id]];
-    return person && player ? [playerRow(person, player, contracts.get(id))] : [];
+    return person && player
+      ? [playerRow(person, player, contracts.get(id), suspended.has(id))]
+      : [];
   });
 }
 
-export function playerView(world: World, playerId: string): PlayerView | null {
+export function playerView(career: Career, playerId: string): PlayerView | null {
+  const { world } = career;
   const player = Object.values(world.players).find(({ personId }) => personId === playerId);
   const person = player && world.people[player.personId];
   if (!player || !person) return null;
   const contract = contractsByPerson(world).get(playerId);
   const club = contract && world.clubs[contract.clubId];
-  const row = playerRow(person, player, contract);
+  const row = playerRow(person, player, contract, suspendedNow(career).has(playerId));
+  const editions = career.editions
+    .flatMap((edition) => {
+      const found = edition.players[person.id];
+      return found ? [{ edition, found }] : [];
+    })
+    .reverse();
+  const open = editions.find(({ edition }) => !edition.final);
   const isGoalkeeper = player.positions.goalkeeper !== undefined;
   const groups = Object.entries(attributeGroups) as [
     keyof typeof attributeGroups,
@@ -395,6 +442,20 @@ export function playerView(world: World, playerId: string): PlayerView | null {
         group,
         values: keys.map((key) => [key, scale(player.attributes[key])]),
       })),
+    seasons: editions.map(({ edition, found: { clubId, cautions: _, ban: __, ...numbers } }) => ({
+      ...numbers,
+      season: edition.season,
+      club: cardOf(world, clubId),
+    })),
+    discipline: open
+      ? {
+          name: career.competitions.find(({ id }) => id === open.edition.competitionId)?.name ?? "",
+          season: open.edition.season,
+          ban: open.found.ban,
+          cautions: open.found.cautions,
+          limit: open.edition.regulation.cautionLimit,
+        }
+      : null,
   };
 }
 
@@ -402,7 +463,12 @@ function contractsByPerson(world: World): Map<string, Contract> {
   return new Map(Object.values(world.contracts).map((contract) => [contract.personId, contract]));
 }
 
-function playerRow(person: Person, player: Player, contract: Contract | undefined): PlayerRow {
+function playerRow(
+  person: Person,
+  player: Player,
+  contract: Contract | undefined,
+  isSuspended: boolean,
+): PlayerRow {
   const { morale } = player;
   return {
     id: person.id,
@@ -417,6 +483,7 @@ function playerRow(person: Person, player: Player, contract: Contract | undefine
     fitness: Math.round(player.fitness / 100),
     morale:
       morale >= 7500 ? "excellent" : morale >= 6500 ? "good" : morale >= 4000 ? "fair" : "low",
+    isSuspended,
     contract: contract ? { end: contract.end, monthlyWage: contract.monthlyWage } : null,
   };
 }

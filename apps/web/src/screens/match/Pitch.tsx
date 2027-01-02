@@ -1,6 +1,6 @@
 import { actsAround, type Playback, type Quality, QualityControl } from "@mister/match-viewer";
 import type { CameraName, MatchScene } from "@mister/match-viewer/scene";
-import type { Exhibition } from "@mister/simulation";
+import type { MatchTeams } from "@mister/simulation";
 import { useTranslation } from "@mister/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
@@ -20,7 +20,7 @@ export function Pitch({
   onLost,
 }: {
   playback: Playback;
-  teams: Exhibition;
+  teams: MatchTeams;
   camera: CameraName;
   hasNames: boolean;
   quality: Quality;

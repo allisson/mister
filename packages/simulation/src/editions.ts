@@ -22,9 +22,12 @@ import {
   type Regulation,
   type Stage,
   type StandingsRow,
+  type World,
 } from "@mister/core";
+import { withFitness } from "./condition";
+import { countMatch } from "./match-record";
 import type { CommandContext } from "./processor";
-import { provisionalScore } from "./provisional-match";
+import { managerClubId, nextManagerMatch, playOther, playOwn } from "./season-match";
 
 /** The parts of a career that change while editions are played. */
 export type EditionContext = Pick<CommandContext, "newNumber" | "queue" | "messages" | "editions">;
@@ -79,11 +82,19 @@ function createEdition(
   );
   if (!schedule.ok) return undefined;
   const lots = shuffled(random, clubIds);
-  return { id, competitionId, season, regulation, lots, matches: schedule.matches };
+  return { id, competitionId, season, regulation, lots, matches: schedule.matches, players: {} };
 }
 
-/** Puts the next matches in the queue. There is one event at a time, for all that end together. */
-function queueMatches({ editions, queue, newNumber }: EditionContext) {
+/**
+ * Puts the next matches in the queue. There is one event at a time for all that end together, and
+ * another for the next kickoff of the manager.
+ */
+function queueMatches(career: Career, { editions, queue, newNumber }: EditionContext) {
+  const next = nextManagerMatch({ ...career, editions });
+  const isQueued = queue.some(({ type }) => type === "kickoff");
+  if (next && !isQueued && next.match.kickoff > career.clock) {
+    queue.push({ id: newNumber(), at: next.match.kickoff, type: "kickoff" });
+  }
   const index = queue.findIndex(({ type }) => type === "matches");
   if (index >= 0) queue.splice(index, 1);
   const ends = editions.flatMap(({ matches }) =>
@@ -118,11 +129,16 @@ export function startEditions(career: Career, context: EditionContext): void {
       });
     } else if (edition.matches.every(({ kickoff }) => kickoff > clock)) editions.push(edition);
   }
-  queueMatches(context);
+  queueMatches(career, context);
 }
 
 /** `startEditions` for a career outside a command, such as a new or a migrated one. */
-export function withEditions(career: Career): Career {
+export const withEditions = (career: Career): Career => outside(career, startEditions);
+
+/** For a career from before the manager's matches stopped the calendar. */
+export const withKickoff = (career: Career): Career => outside(career, queueMatches);
+
+function outside(career: Career, change: (career: Career, context: EditionContext) => void) {
   let { nextEntityNumber } = career;
   const context: EditionContext = {
     newNumber: () => nextEntityNumber++,
@@ -130,30 +146,65 @@ export function withEditions(career: Career): Career {
     messages: [...career.messages],
     editions: [...career.editions],
   };
-  startEditions(career, context);
+  change(career, context);
   const { queue, messages, editions } = context;
   return { ...career, queue, messages, editions, nextEntityNumber };
 }
 
-/** Plays every match that has ended by now and has no score yet, so none is ever played twice. */
-export function playMatches({ seed, world, clock, teamId }: Career, context: EditionContext): void {
-  const { editions, queue, newNumber } = context;
-  const clubId = teamId && world.teams[teamId]?.clubId;
-  let isManagers = false;
+/**
+ * Plays every match that has ended by now and has no score yet, so none is ever played twice.
+ * Returns the world with what the matches took from the players.
+ */
+export function playMatches(
+  career: Career,
+  context: EditionContext & Pick<CommandContext, "own">,
+): World {
+  const { clock } = career;
+  const { editions, queue, messages, newNumber } = context;
+  const clubId = managerClubId(career);
+  const fitness: Parameters<typeof withFitness>[1][] = [];
   let isLast = false;
   for (const [index, edition] of editions.entries()) {
     if (edition.final) continue;
+    let { players } = edition;
     const matches = edition.matches.map((match) => {
       if (match.score || matchEnd(match) > clock) return match;
-      if (match.homeId === clubId || match.awayId === clubId) isManagers = true;
-      return { ...match, score: provisionalScore(world, seed, edition, match) };
+      const isHome = match.homeId === clubId;
+      const isOwn = isHome || match.awayId === clubId;
+      const side = isHome ? "home" : "away";
+      const played = isOwn
+        ? // Without one, the manager is on holiday. A team without changes can always play.
+          (context.own ?? playOwn(career, { edition, match, side }))
+        : playOther(career, edition, match);
+      if (!played) throw new Error("The match could not be played");
+      const counted = countMatch(players, match, played, edition.regulation.cautionLimit);
+      players = counted.players;
+      fitness.push(played.fitness);
+      const { report, ...record } = played.record;
+      if (!isOwn) return { ...match, ...record };
+      const isMine = (id: string) => players[id as keyof typeof players]?.clubId === clubId;
+      const suspended = [...counted.suspended].filter(isMine);
+      if (suspended.length > 0) {
+        messages.push({
+          id: newNumber(),
+          at: clock,
+          type: "suspended",
+          personIds: suspended,
+          editionId: edition.id,
+          read: false,
+        });
+      }
+      if (!report) return { ...match, ...record };
+      const after = [...played.fitness].map(([id, fitness]) => ({ id, fitness }));
+      const own = after.filter(({ id }) => isMine(id));
+      return { ...match, ...record, report: { ...report, fitness: own, suspended } };
     });
-    editions[index] = { ...edition, matches };
+    editions[index] = { ...edition, matches, players };
     if (matches.every(({ score }) => score)) isLast = true;
   }
   if (isLast) queue.push({ id: newNumber(), at: clock, type: "editionEnd" });
-  if (isManagers) queue.push({ id: newNumber(), at: clock, type: "managerMatch" });
-  queueMatches(context);
+  queueMatches(career, context);
+  return withFitness(career.world, new Map(fitness.flatMap((changes) => [...changes])));
 }
 
 /** Writes the champion and the final standings of the editions that have just ended. */

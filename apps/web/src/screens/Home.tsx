@@ -1,11 +1,12 @@
-import { buttonClass, Facts, Icon, List, useTranslation } from "@mister/ui";
+import { buttonClass, Facts, Icon, List, useSeasonText, useTranslation } from "@mister/ui";
 import { Link } from "react-router";
-import { money } from "../format";
+import { money, shortName } from "../format";
 import { useAnswer, useCareer } from "../game/GameProvider";
 import { usePwa } from "../pwa";
 import { ImportCareer } from "./Careers";
 import { League } from "./Competition";
 import { NewMessages } from "./Messages";
+import { matchDayPath } from "./season/paths";
 import { ClubBand, PlayerFace, RowLink, Screen, Section, useToday } from "./shared";
 
 /** Without a career: how to get one. */
@@ -64,7 +65,8 @@ function Pitch() {
 /** With a career: the club, and what the manager should look at. */
 export function Home() {
   const { t } = useTranslation();
-  const { manager, club } = useCareer();
+  const ts = useSeasonText();
+  const { manager, club, match } = useCareer();
   const { today, age } = useToday();
   const view = useAnswer((game) => game.club(club?.id ?? ""), club?.id);
   const league = useAnswer((game) => game.league());
@@ -89,6 +91,23 @@ export function Home() {
         </ClubBand>
       }
     >
+      {match && league?.next && (
+        <Link
+          to={matchDayPath}
+          className="flex items-center gap-3 rounded-xl bg-info px-4 py-3.5 text-ink"
+        >
+          <span className="min-w-0 flex-1">
+            <b className="block text-lg">{ts(match === "open" ? "day.open" : "day.title")}</b>
+            {ts("day.waits", {
+              home: shortName(league.next.home.name),
+              away: shortName(league.next.away.name),
+            })}
+          </span>
+          <span className={buttonClass()}>
+            {ts(match === "open" ? "day.backShort" : "day.play")}
+          </span>
+        </Link>
+      )}
       {view && league !== undefined && (
         <div className="grid gap-5 md:grid-cols-2 md:gap-8">
           <div className="flex min-w-0 flex-col gap-5">

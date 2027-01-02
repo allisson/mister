@@ -43,33 +43,34 @@ describe("starting a career", () => {
 });
 
 describe("queries", () => {
+  const career = start();
   it("lists every club and its squad", () => {
     const clubs = clubList(world);
     expect(clubs).toHaveLength(20);
     expect(clubs.every(({ playable }) => playable)).toBe(true);
-    for (const club of clubs) expect(clubView(world, club.id)?.squad).toHaveLength(26);
+    for (const club of clubs) expect(clubView(career, club.id)?.squad).toHaveLength(26);
   });
 
   it("shows ratings from 1 to 20 and nothing hidden", () => {
     for (const playerId of Object.keys(world.players)) {
-      const player = playerView(world, playerId);
+      const player = playerView(career, playerId);
       const values = player?.attributes.flatMap(({ values }) => values.map(([, value]) => value));
       expect(values?.every((value) => value >= 1 && value <= 20)).toBe(true);
       const text = JSON.stringify(player);
       for (const name of [...hiddenAttributes, "hidden"]) expect(text).not.toContain(`"${name}"`);
     }
-    expect(JSON.stringify(clubView(world, "BRA-CLUB-0001"))).not.toContain("potential");
+    expect(JSON.stringify(clubView(career, "BRA-CLUB-0001"))).not.toContain("potential");
   });
 
   it("shows goalkeeping only for goalkeepers", () => {
     const groups = (playerId: string) =>
-      playerView(world, playerId)?.attributes.map(({ group }) => group);
+      playerView(career, playerId)?.attributes.map(({ group }) => group);
     expect(groups("BRA-PERSON-00001")).toContain("goalkeeping");
     expect(groups("BRA-PERSON-00026")).toEqual(["technical", "mental", "physical"]);
   });
 
   it("finds nothing for an unknown ID", () => {
-    expect(playerView(world, "constructor")).toBeNull();
-    expect(clubView(world, "constructor")).toBeNull();
+    expect(playerView(career, "constructor")).toBeNull();
+    expect(clubView(career, "constructor")).toBeNull();
   });
 });

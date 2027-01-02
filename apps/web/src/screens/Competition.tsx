@@ -7,11 +7,14 @@ import {
   Panel,
   SelectField,
   textOn,
+  useSeasonText,
   useTranslation,
 } from "@mister/ui";
 import { Link, useParams, useSearchParams } from "react-router";
 import { matchDate, matchDay, number, shortName, timeOfDay } from "../format";
 import { useAnswer, useCareer } from "../game/GameProvider";
+import { reportPath } from "./season/paths";
+import { Scorers } from "./season/Scorers";
 import { ClubCrest, Loading, NotFound, RowLink, Screen, Section } from "./shared";
 
 /** How a match ended for the club of the manager. Undefined while it has no score. */
@@ -37,6 +40,10 @@ export function useOpponent() {
 export const competitionPath = (id: string) => `/competicoes/${id}`;
 export const matchdayPath = ({ competitionId, season, matchday }: MatchView) =>
   `${competitionPath(competitionId)}?temporada=${season}&rodada=${matchday}`;
+
+/** Where a match of the manager opens: what was kept about it, or the others of the matchday. */
+export const matchPath = (match: MatchView) =>
+  match.hasReport ? reportPath(match) : matchdayPath(match);
 
 export function Score({ score }: { score: NonNullable<MatchView["score"]> }) {
   return (
@@ -123,7 +130,7 @@ export function League({ league }: { league: LeagueSummary }) {
             return (
               <li key={label}>
                 <RowLink
-                  to={matchdayPath(match)}
+                  to={matchPath(match)}
                   icon={<ClubCrest club={opponent} className="h-9" />}
                   above={`${t(label)} · ${t("league.matchday", { matchday: match.matchday })}`}
                   title={t(isHome ? "match.homeTo" : "match.awayTo", {
@@ -343,6 +350,7 @@ function Matchday({
 /** The season, the matchday and the part shown live in the address, so going back keeps them. */
 export function Competition() {
   const { t } = useTranslation();
+  const ts = useSeasonText();
   const { id = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const chosen = Number(params.get("temporada")) || undefined;
@@ -363,6 +371,7 @@ export function Competition() {
   const { season, standings, matchdays, champion } = edition;
   const asked = Number(params.get("rodada"));
   const isMatchday = params.has("rodada");
+  const isScorers = !isMatchday && params.has("artilheiros");
   const matchday = asked >= 1 && asked <= matchdays ? asked : edition.matchday;
   const address = (change: Record<string, string | number>) => ({
     search: new URLSearchParams(
@@ -370,8 +379,9 @@ export function Competition() {
     ).toString(),
   });
   const tabs = [
-    { label: t("league.standings"), to: address({}), isCurrent: !isMatchday },
+    { label: t("league.standings"), to: address({}), isCurrent: !isMatchday && !isScorers },
     { label: t("league.matchdays"), to: address({ rodada: matchday }), isCurrent: isMatchday },
+    { label: ts("scorers.tab"), to: address({ artilheiros: 1 }), isCurrent: isScorers },
   ];
   const points = standings.find(({ clubId }) => clubId === champion?.id)?.points ?? 0;
   return (
@@ -394,20 +404,25 @@ export function Competition() {
       }
     >
       {champion && <ChampionBand club={champion} season={season} points={points} />}
-      <nav aria-label={name} className="flex gap-1.5 xl:hidden">
+      <nav aria-label={name} className="flex gap-1.5">
         {tabs.map(({ label, to, isCurrent }) => (
           <Link
             key={label}
             to={to}
             replace
             aria-current={isCurrent ? "page" : undefined}
-            className={`flex min-h-11 flex-1 items-center justify-center rounded-lg border font-semibold ${isCurrent ? "border-accent bg-accent text-on-accent" : "border-line bg-surface"}`}
+            className={`flex min-h-11 flex-1 items-center justify-center rounded-lg border font-semibold max-[24rem]:text-sm xl:flex-none xl:px-5 ${isCurrent ? "border-accent bg-accent text-on-accent" : "border-line bg-surface"}`}
           >
             {label}
           </Link>
         ))}
       </nav>
-      <div className="gap-8 xl:flex xl:items-start">
+      {isScorers && (
+        <div className="max-w-3xl">
+          <Scorers competitionId={id} season={season} />
+        </div>
+      )}
+      <div className={`gap-8 xl:items-start ${isScorers ? "hidden" : "xl:flex"}`}>
         <div className={`xl:block xl:w-140 xl:shrink-0 ${isMatchday ? "hidden" : ""}`}>
           <h2 className="mb-2 hidden text-lg font-bold xl:block">{t("league.standings")}</h2>
           <Standings rows={standings} />

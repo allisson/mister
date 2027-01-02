@@ -76,8 +76,8 @@ const emptyWorld: World = {
 
 export function createTestCareer(seed = "seed"): Career {
   return careerSchema.parse({
-    schemaVersion: 4,
-    engineVersion: 2,
+    schemaVersion: 5,
+    engineVersion: 3,
     id: "00000000-0000-4000-8000-000000000001",
     seed,
     database: { id: "test", version: "1.0.0" },
@@ -85,6 +85,7 @@ export function createTestCareer(seed = "seed"): Career {
     managerId: "TST-PERSON-1",
     teamId: null,
     plan: firstPlan({ world: emptyWorld, teamId: null }, firstTactic),
+    match: null,
     clock: 1_798_761_600_000, // 2027-01-01T00:00:00Z
     revision: 0,
     nextEntityNumber: 1,

@@ -1,8 +1,8 @@
-import type { Tactic } from "@mister/core";
-import type { Period } from "@mister/match-engine";
+import type { LiveChange, Moment, Tactic } from "@mister/core";
+import type { Period, Side } from "@mister/match-engine";
 import { type Playback, type Speed, speeds, type ViewingMode } from "@mister/match-viewer";
 import type { CameraName } from "@mister/match-viewer/scene";
-import type { Exhibition, LiveChange, LiveTeam, Moment } from "@mister/simulation";
+import type { LiveTeam, MatchTeams } from "@mister/simulation";
 import {
   Button,
   Dialog,
@@ -13,7 +13,15 @@ import {
   useTacticsText,
   useTranslation,
 } from "@mister/ui";
-import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import { shortName } from "../../format";
 import { ClubCrest } from "../shared";
@@ -77,17 +85,28 @@ export function MatchScreen({
   settings,
   onSettings,
   manage,
+  title,
+  leaveText,
+  round,
+  onMinute,
   onEnd,
   onLeave,
 }: {
   playback: Playback;
-  teams: Exhibition;
+  teams: MatchTeams;
   settings: ViewerSettings;
   onSettings: (settings: ViewerSettings) => void;
   /** Undefined for a match that only goes over what already happened. */
   manage: Manage | undefined;
+  title: string;
+  /** What happens to the match when the manager leaves. */
+  leaveText: string;
+  /** The other matches of the same time, at the moment being watched. */
+  round?: ((moment: Moment | "end", score: Record<Side, number>) => ReactNode) | undefined;
+  /** At every new minute and in every interval. Stable, because the clock depends on it. */
+  onMinute?: ((moment: Moment, score: Record<Side, number>) => void) | undefined;
   onEnd: () => void;
-  onLeave: () => void;
+  onLeave: (moment: Moment, score: Record<Side, number>) => void;
 }) {
   const { t } = useTranslation();
   const layout = useLayout();
@@ -191,6 +210,12 @@ export function MatchScreen({
       else if (!playback.isBreak) playback.isPlaying = true;
     });
   };
+  const minute = `${playback.period} ${Math.floor(playback.time / 60_000)} ${playback.isBreak}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for every minute
+  useEffect(() => {
+    if (!playback.isOver) onMinute?.(momentNow(), scoreOf(playback.past));
+  }, [minute, onMinute]);
+
   const { injury } = playback;
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new injury asks for a decision
   useEffect(() => {
@@ -358,6 +383,7 @@ export function MatchScreen({
       <div className="flex shrink-0 items-center border-b border-soft">
         <PanelTabs
           tab={tab}
+          hasRound={!!round}
           onTab={(tab) => {
             setTab(tab);
             setPanelOpen(true);
@@ -382,7 +408,12 @@ export function MatchScreen({
         )}
       </div>
       {isOpen && (
-        <PanelBody tab={tab} content={content} className="min-h-0 flex-1 overflow-y-auto" />
+        <PanelBody
+          tab={tab}
+          content={content}
+          round={tab === "round" && round?.(momentNow(), scoreOf(events))}
+          className="min-h-0 flex-1 overflow-y-auto"
+        />
       )}
     </section>
   );
@@ -394,7 +425,7 @@ export function MatchScreen({
       tabIndex={-1}
       className="fixed inset-0 z-20 flex h-dvh flex-col overflow-hidden bg-canvas outline-none"
     >
-      <h1 className="sr-only">{t("exhibition.title")}</h1>
+      <h1 className="sr-only">{title}</h1>
       {isLying && !isText ? (
         <>
           {field}
@@ -477,19 +508,27 @@ export function MatchScreen({
               <Button look="line" onClick={() => setDialog(undefined)}>
                 {t("exhibition.stay")}
               </Button>
-              <Button look="danger" onClick={onLeave}>
+              <Button
+                look={onMinute ? "main" : "danger"}
+                onClick={() => onLeave(momentNow(), scoreOf(playback.past))}
+              >
                 {t("exhibition.leave")}
               </Button>
             </>
           }
         >
-          <p>{t("exhibition.leaveBody")}</p>
+          <p>{leaveText}</p>
         </Dialog>
       )}
     </div>,
     document.body,
   );
 }
+
+const scoreOf = (events: Playback["past"]) => ({
+  home: goalsOf(events, "home").length,
+  away: goalsOf(events, "away").length,
+});
 
 /** Time with the ball in every period until now. */
 export function possessionAt({ footage, period, time, isOver }: Playback) {
@@ -509,13 +548,13 @@ function Score({
   events,
   isShort,
 }: {
-  teams: Exhibition;
+  teams: MatchTeams;
   events: Playback["past"];
   isShort: boolean;
 }) {
   const { t } = useTranslation();
   const [home, away] = [goalsOf(events, "home").length, goalsOf(events, "away").length];
-  const nameOf = ({ club }: Exhibition["home"]) =>
+  const nameOf = ({ club }: MatchTeams["home"]) =>
     isShort ? [...club.name].slice(0, 3).join("").toLocaleUpperCase("pt-BR") : shortName(club.name);
   return (
     <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 font-bold min-[22rem]:gap-2 lg:gap-3.5 lg:text-lg">
@@ -553,7 +592,7 @@ function Overlay({
   act,
 }: {
   playback: Playback;
-  teams: Exhibition;
+  teams: MatchTeams;
   isLying: boolean;
   act: (change: () => void) => void;
 }) {
@@ -615,7 +654,7 @@ function GoalBar({
   isLying,
 }: {
   goal: NonNullable<Playback["goal"]>;
-  teams: Exhibition;
+  teams: MatchTeams;
   isLying: boolean;
 }) {
   const { t } = useTranslation();

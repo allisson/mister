@@ -1,16 +1,23 @@
 import type { MessageItem } from "@mister/simulation";
-import { Button, buttonClass, Icon, List, useTranslation } from "@mister/ui";
+import { Button, buttonClass, Icon, List, useSeasonText, useTranslation } from "@mister/ui";
 import { useEffect } from "react";
 import { Link, useParams } from "react-router";
 import { calendarDate, localDate, monthName, shortDate, shortName } from "../format";
 import { useAnswer, useCareer, useGame } from "../game/GameProvider";
-import { ChampionBand, competitionPath } from "./Competition";
+import { ChampionBand } from "./Competition";
+import { seasonPath } from "./season/paths";
 import { Loading, NotFound, PlayerFace, RowLink, Screen, Section, useToday } from "./shared";
 
-type Subject = "contractsEnding" | "contractsRenewed" | "newYear" | "leagueEnded" | "leagueNotHeld";
+type Subject =
+  | "contractsEnding"
+  | "contractsRenewed"
+  | "newYear"
+  | "leagueEnded"
+  | "leagueNotHeld"
+  | "suspended";
 
-const hasSummary = (type: Subject): type is "contractsEnding" | "contractsRenewed" =>
-  type === "contractsEnding" || type === "contractsRenewed";
+const hasSummary = (type: Subject): type is "contractsEnding" | "contractsRenewed" | "suspended" =>
+  ["contractsEnding", "contractsRenewed", "suspended"].includes(type);
 
 /** The texts of a message, which the game stores only as a type. */
 export function useMessageText() {
@@ -40,7 +47,7 @@ export function useMessageText() {
     return {
       year,
       date: shortDate(at, timeZone),
-      subject: t(`message.subject.${subject}`, { year }),
+      subject: t(`message.subject.${subject}`, { year, count }),
       summary: hasSummary(subject) ? t(`message.summary.${subject}`, { count }) : "",
       body: t(`message.body.${subject as Exclude<Subject, "leagueEnded">}`, { count, year }),
     };
@@ -152,6 +159,7 @@ export function Messages() {
 
 export function Message() {
   const { t } = useTranslation();
+  const ts = useSeasonText();
   const { club, readOnly } = useCareer();
   const { age } = useToday();
   const id = Number(useParams().id);
@@ -168,6 +176,7 @@ export function Message() {
   if (!message) return <NotFound />;
   const { subject, date, body, year } = textOf(message, message.players.length);
   const { result } = message;
+  const isContract = message.type.startsWith("contracts");
   const isRenewed = message.type === "contractsRenewed";
   // A player whose contract changed since still shows the date that the message was about.
   const end = (current: string | undefined) =>
@@ -185,10 +194,10 @@ export function Message() {
       <p className="whitespace-pre-line">{body}</p>
       {result && (
         <Link
-          to={`${competitionPath(result.id)}?temporada=${result.season}`}
+          to={seasonPath({ competitionId: result.id, season: result.season })}
           className={buttonClass("line")}
         >
-          {t("league.seeFinal")}
+          {ts("report.seeSeason")}
         </Link>
       )}
       {message.players.length > 0 && (
@@ -202,7 +211,8 @@ export function Message() {
                 detail={[
                   player.positions[0] && t(`positionShort.${player.positions[0].position}`),
                   t("unit.years", { count: age(player) }),
-                  t("message.until", { date: calendarDate(end(player.contract?.end)) }),
+                  isContract &&
+                    t("message.until", { date: calendarDate(end(player.contract?.end)) }),
                 ]
                   .filter(Boolean)
                   .join(" · ")}

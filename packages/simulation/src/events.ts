@@ -82,8 +82,7 @@ export const gameEvents: EventDefinitions = new Map([
     {
       priority: 50,
       run(career, _, context) {
-        playMatches(career, context);
-        return undefined;
+        return playMatches(career, context);
       },
     },
   ],
@@ -98,6 +97,6 @@ export const gameEvents: EventDefinitions = new Map([
       },
     },
   ],
-  /** The club of the manager has just played. The score is in the edition, not in a message. */
-  ["managerMatch", { priority: 90, stop: "notice", run: () => undefined }],
+  /** The manager has a match now. The calendar waits until it is played. */
+  ["kickoff", { priority: 95, stop: "notice", run: () => undefined }],
 ]);

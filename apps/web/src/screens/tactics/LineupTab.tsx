@@ -9,6 +9,7 @@ import { lineupProblems, type PlanPlayer } from "@mister/simulation";
 import { Button, Icon, IconButton, SelectField, useTacticsText, useTranslation } from "@mister/ui";
 import { useState } from "react";
 import { useGame } from "../../game/GameProvider";
+import { Fitness, SuspendedMark } from "../shared";
 import {
   changeFormation,
   comfort,
@@ -25,6 +26,7 @@ import {
   withTactic,
 } from "./moves";
 import { DragGhost, PitchEditor, useDrag } from "./Pitch";
+import { problemKey, useProblemText } from "./problems";
 import { SlotDialog } from "./SlotDialog";
 
 /** Who plays, where, and who waits on the bench. */
@@ -118,7 +120,11 @@ export function LineupTab({
     setAdvice(countMisplaced(players, tactic, lineup.starters));
   }
 
-  const problems = lineupProblems(lineup, new Set(players.keys()));
+  const suspended = new Set(
+    [...players.values()].flatMap(({ id, isSuspended }) => (isSuspended ? [id] : [])),
+  );
+  const problems = lineupProblems(lineup, new Set(players.keys()), suspended);
+  const problemText = useProblemText(nameOf);
   const outside = [...players.keys()].filter((id) => !starters.includes(id) && !bench.includes(id));
   const slot = picked && "slot" in picked ? picked.slot : undefined;
   const place = slot === undefined ? undefined : tactic.slots[slot];
@@ -161,7 +167,9 @@ export function LineupTab({
           <span className="block text-sm text-muted">
             {position ? levelIn(player, position) : known}
           </span>
+          {player.isSuspended && <SuspendedMark />}
         </button>
+        <Fitness value={player.fitness} />
         <IconButton
           icon={isOnBench ? "down" : "up"}
           look="plain"
@@ -227,13 +235,7 @@ export function LineupTab({
             <div>
               <p className="font-bold">{tt("cannotPlay")}</p>
               {problems.map((problem) => (
-                <p key={problem.reason + ("id" in problem ? problem.id : "")}>
-                  {"id" in problem
-                    ? tt("problem.notInSquad", { name: nameOf(problem.id) })
-                    : problem.reason === "noKeeper"
-                      ? tt("problem.noKeeper")
-                      : tt(`problem.${problem.reason}`, { limit: benchLimit, ...problem })}
-                </p>
+                <p key={problemKey(problem)}>{problemText(problem)}</p>
               ))}
             </div>
           </div>

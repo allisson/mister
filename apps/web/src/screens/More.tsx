@@ -1,14 +1,16 @@
-import { Button, Facts, List, ThemePicker, useTranslation } from "@mister/ui";
+import { Button, Facts, List, ThemePicker, useSeasonText, useTranslation } from "@mister/ui";
 import { useState } from "react";
 import { version } from "../../package.json";
 import { fileSize } from "../format";
 import { useAnswer, useGame } from "../game/GameProvider";
 import { install, usePwa } from "../pwa";
 import { competitionPath } from "./Competition";
+import { historyPath } from "./season/paths";
 import { RowLink, Screen, Section } from "./shared";
 
 export function More() {
   const { t } = useTranslation();
+  const ts = useSeasonText();
   const { career } = useGame();
   const league = useAnswer(async (game) => (career ? game.league() : null));
   return (
@@ -29,6 +31,9 @@ export function More() {
               />
             </li>
           )}
+          <li>
+            <RowLink to={historyPath} title={ts("history.title")} detail={ts("history.detail")} />
+          </li>
           <li>
             <RowLink to="/clubes" title={t("club.title")} detail={t("more.clubs")} />
           </li>

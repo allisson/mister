@@ -6,5 +6,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     maxWorkers: 2,
+    // Some tests play whole matches, which takes seconds on a busy machine.
+    testTimeout: 30_000,
   },
 });

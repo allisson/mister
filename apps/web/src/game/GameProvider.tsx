@@ -16,7 +16,7 @@ interface GameState extends ReturnType<typeof useAdvance> {
   message: string | undefined;
   openCareer: (id: string) => Promise<boolean>;
   /** Reads the open career again, after something changed it. */
-  refresh: () => Promise<void>;
+  refresh: () => Promise<OpenCareer | undefined>;
   /** After the open career was deleted. */
   leaveCareer: () => void;
   /** Runs work that may fail and shows the failure. Undefined means that it failed. */
@@ -112,6 +112,7 @@ export function GameProvider({ game, children }: { game: Game; children: ReactNo
   const refresh = useCallback(async () => {
     const current = await attempt(() => game.currentCareer());
     if (current) setCareer(current);
+    return current;
   }, [game, attempt]);
   const advance = useAdvance(game, career, attempt, refresh, dismiss);
   const { stopAdvance } = advance;

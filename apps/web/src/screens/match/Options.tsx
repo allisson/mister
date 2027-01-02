@@ -10,9 +10,11 @@ export interface ViewerSettings {
 
 export function ModePicker({
   mode,
+  modes = viewingModes,
   onMode,
 }: {
   mode: ViewingMode;
+  modes?: readonly ViewingMode[];
   onMode: (mode: ViewingMode) => void;
 }) {
   const { t } = useTranslation();
@@ -20,7 +22,7 @@ export function ModePicker({
     <fieldset>
       <legend className="mb-1 font-semibold">{t("viewer.mode.label")}</legend>
       <div className="divide-y divide-soft">
-        {viewingModes.map((name) => (
+        {modes.map((name) => (
           <label key={name} className="flex min-h-14 cursor-pointer items-center gap-3 py-1.5">
             <input
               type="radio"
