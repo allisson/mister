@@ -1,4 +1,5 @@
 import type { Regulation, Stage } from "@mister/core";
+import { groupCount } from "./stages";
 
 /** The version in force in a season, or undefined before the first one. */
 export function regulationFor(versions: Regulation[], season: number): Regulation | undefined {
@@ -22,6 +23,8 @@ export type RegulationProblem = {
     | "wrongClubCount"
     | "repeatedClub"
     | "repeatedPlace"
+    | "unevenGroups"
+    | "wrongSeeds"
     | "placeOutOfRange"
     | "championCount";
   /** What is missing, repeated or out of range. */
@@ -65,13 +68,35 @@ export function checkRegulations(regulations: Regulation[]): RegulationProblem[]
       reporter?: string,
     ) => {
       if (!source) report("missingStage", stageId, reporter);
-      else if (last > source.clubs) report("placeOutOfRange", last, reporter);
+      else if (last > source.clubs / groupCount(source)) report("placeOutOfRange", last, reporter);
     };
+    /** How many clubs the places hold, in all the groups. */
+    const held = (source: Stage | undefined, { first, last }: { first: number; last: number }) =>
+      (last - first + 1) * (source ? groupCount(source) : 1);
 
     for (const stage of stages) {
       const { calendar } = stage;
       if (inSeason(calendar.until) < inSeason(calendar.from)) {
         report("endsBeforeStart", calendar.until, stage.id);
+      }
+      for (const pause of calendar.breaks ?? []) {
+        if (inSeason(pause.until) < inSeason(pause.from)) {
+          report("endsBeforeStart", pause.until, stage.id);
+        }
+      }
+      if (stage.clubs % groupCount(stage) !== 0) {
+        report("unevenGroups", groupCount(stage), stage.id);
+      }
+      const seeds =
+        stage.type === "knockout"
+          ? stage.ties.flat()
+          : stage.groups?.by === "seed"
+            ? stage.groups.seeds.flat()
+            : undefined;
+      if (seeds?.toSorted((a, b) => a - b).some((seed, index) => seed !== index + 1)) {
+        report("wrongSeeds", seeds.join(" "), stage.id);
+      } else if (seeds && seeds.length !== stage.clubs) {
+        report("wrongSeeds", seeds.length, stage.id);
       }
       let count = 0;
       const taken = new Set<string>();
@@ -84,7 +109,6 @@ export function checkRegulations(regulations: Regulation[]): RegulationProblem[]
           }
           continue;
         }
-        count += berth.last - berth.first + 1;
         const competition = berth.from === "stage" ? "" : berth.competitionId;
         for (let place = berth.first; place <= berth.last; place++) {
           const claim = `${competition} ${berth.stageId} ${place}`;
@@ -93,6 +117,7 @@ export function checkRegulations(regulations: Regulation[]): RegulationProblem[]
         }
         if (berth.from === "stage") {
           const source = byId.get(berth.stageId);
+          count += held(source, berth);
           checkPlaces(source, berth, stage.id);
           if (source && inSeason(calendar.from) <= inSeason(source.calendar.until)) {
             report("stageStartsTooEarly", calendar.from, stage.id);
@@ -104,13 +129,18 @@ export function checkRegulations(regulations: Regulation[]): RegulationProblem[]
         const other =
           regulationFor(others, regulation.fromSeason - 1) ??
           others.toSorted((a, b) => a.fromSeason - b.fromSeason)[0];
-        if (!other) report("missingCompetition", berth.competitionId, stage.id);
-        else {
-          checkPlaces(
-            other.stages.find(({ id }) => id === berth.stageId),
-            berth,
-            stage.id,
-          );
+        if (!other) {
+          report("missingCompetition", berth.competitionId, stage.id);
+          count += held(undefined, berth);
+          continue;
+        }
+        const find = ({ stageId }: { stageId: string }) =>
+          other.stages.find(({ id }) => id === stageId);
+        checkPlaces(find(berth), berth, stage.id);
+        count += held(find(berth), berth);
+        for (const places of berth.except ?? []) {
+          checkPlaces(find(places), places, stage.id);
+          count -= held(find(places), places);
         }
       }
       if (count !== stage.clubs) report("wrongClubCount", count, stage.id);
@@ -121,9 +151,10 @@ export function checkRegulations(regulations: Regulation[]): RegulationProblem[]
     let champions = 0;
     for (const output of regulation.outputs) {
       checkPlaces(byId.get(output.stageId), output);
-      champions += output.last - output.first + 1;
+      if (output.award === "champion") champions += held(byId.get(output.stageId), output);
     }
-    if (champions !== 1) report("championCount", champions);
+    // A competition that only gives access to another has none.
+    if (champions > 1) report("championCount", champions);
   }
   return problems;
 }

@@ -27,6 +27,7 @@ export type Booking = {
 export type ScheduledMatch = Pairing & Booking;
 
 export type CalendarProblem =
+  /** `weeks` also counts the ones in the middle of a week. */
   | { reason: "seasonTooShort"; matchdays: number; weeks: number }
   | {
       reason: "noFreeMoment";
@@ -67,7 +68,15 @@ function stageWeeks({ stage: { calendar }, regulation, season }: StageSeason) {
     const start = firstDay + (week - 1) * 7;
     return localInstant(start + daysUntil(start, slot), slot.time, timeZone);
   };
-  const allowed = (instant: Instant) => localDay(instant, timeZone) <= until;
+  const breaks = (calendar.breaks ?? []).map((pause) => [dayOf(pause.from), dayOf(pause.until)]);
+  const allowed = (instant: Instant) => {
+    const day = localDay(instant, timeZone);
+    return (
+      from <= day &&
+      day <= until &&
+      !breaks.some(([first = 0, last = 0]) => first <= day && day <= last)
+    );
+  };
   /** All the moments of the stage after `after`, in order. */
   const momentsAfter = (after: Instant) => {
     const moments = new Set<Instant>();
@@ -79,9 +88,38 @@ function stageWeeks({ stage: { calendar }, regulation, season }: StageSeason) {
     }
     return [...moments].sort((a, b) => a - b);
   };
-  let weeks = 0;
-  while (allowed(moment(weeks + 1, calendar.lastMatchday))) weeks++;
-  return { moment, momentsAfter, weeks };
+  /** The moments of each matchday, or how many matchdays fit when they are not enough. */
+  const matchdays = (count: number): Instant[][] | number => {
+    const { midweek = [], slots, lastMatchday, spread } = calendar;
+    const all: number[] = [];
+    for (let week = 0; firstDay + (week - 1) * 7 <= until; week++) all.push(week);
+    const fits = (week: number, slots: readonly Slot[]) =>
+      slots.every((slot) => allowed(moment(week, slot)));
+    const weeks = all.filter((week) => {
+      return week > 0 && fits(week, breaks.length > 0 ? [...slots, lastMatchday] : [lastMatchday]);
+    });
+    const spare = all.filter((week) => midweek.length > 0 && fits(week, midweek));
+    const extra = Math.max(0, count - weeks.length);
+    if (extra > spare.length) return weeks.length + spare.length;
+    const used =
+      spread && count > 1 && extra === 0
+        ? Array.from(
+            { length: count },
+            (_, index) => weeks[Math.round((index * (weeks.length - 1)) / (count - 1))] as number,
+          )
+        : weeks.slice(0, count);
+    const rounds = used.map((week) => ({ week, slots, last: lastMatchday }));
+    for (let index = 0; index < extra; index++) {
+      const week = spare[Math.floor(((2 * index + 1) * spare.length) / (2 * extra))] as number;
+      rounds.push({ week, slots: midweek, last: midweek[0] as Slot });
+    }
+    return rounds
+      .sort((a, b) => moment(a.week, a.last) - moment(b.week, b.last))
+      .map(({ week, slots, last }, index) =>
+        (index === count - 1 ? [last] : slots).map((slot) => moment(week, slot)),
+      );
+  };
+  return { momentsAfter, matchdays };
 }
 
 const hour = 3_600_000;
@@ -145,10 +183,11 @@ export function scheduleStage(
   bookings: readonly Booking[] = [],
 ): StageSchedule {
   const { calendar } = stageSeason.stage;
-  const { moment, momentsAfter, weeks } = stageWeeks(stageSeason);
+  const { momentsAfter, matchdays } = stageWeeks(stageSeason);
   const last = Math.max(0, ...pairings.map(({ matchday }) => matchday));
-  if (last > weeks) {
-    return { ok: false, problems: [{ reason: "seasonTooShort", matchdays: last, weeks }] };
+  const rounds = matchdays(last);
+  if (typeof rounds === "number") {
+    return { ok: false, problems: [{ reason: "seasonTooShort", matchdays: last, weeks: rounds }] };
   }
 
   const occupancy = createOccupancy(
@@ -164,9 +203,7 @@ export function scheduleStage(
 
   const postponed: { match: Pairing & { stadiumId: StadiumId }; after: Instant }[] = [];
   for (let matchday = 1; matchday <= last; matchday++) {
-    const slots = (matchday === last ? [calendar.lastMatchday] : calendar.slots).map((slot) =>
-      moment(matchday, slot),
-    );
+    const slots = rounds[matchday - 1] as Instant[];
     // Drawn, so that the same clubs do not always play at the same time.
     const drawn = shuffled(
       random,

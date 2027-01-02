@@ -1,12 +1,14 @@
 import {
-  computeStandings,
+  campaignOrder,
+  formGroups,
   matchLength,
-  type Result,
   regulationFor,
   resolveBerths,
-  roundRobin,
+  type StandingsSource,
   scheduleStage,
   shuffled,
+  stageOrder,
+  stagePairings,
 } from "@mister/competitions";
 import {
   type Career,
@@ -21,13 +23,13 @@ import {
   localDay,
   type Regulation,
   type Stage,
-  type StandingsRow,
   type World,
 } from "@mister/core";
 import { withFitness } from "./condition";
 import { countMatch } from "./match-record";
 import type { CommandContext } from "./processor";
 import { managerClubId, nextManagerMatch, playOther, playOwn } from "./season-match";
+import { isOver, resultOf, rulesOf, stageResults } from "./stages";
 
 /** The parts of a career that change while editions are played. */
 export type EditionContext = Pick<CommandContext, "newNumber" | "queue" | "messages" | "editions">;
@@ -37,52 +39,133 @@ export function matchEnd({ kickoff }: Pick<EditionMatch, "kickoff">) {
   return instantSchema.parse(kickoff + matchLength);
 }
 
-export function stageOf({ stages }: Regulation): Stage {
-  return stages[0] as Stage;
+/** The final order of a stage of this season or of the one before, for the berths of another. */
+function orderOf(editions: readonly Edition[], { competitionId, season }: SeasonOf) {
+  return (source: StandingsSource) => {
+    const isPrior = source.from === "priorStandings";
+    const edition = editions.find(
+      (edition) =>
+        edition.competitionId === (isPrior ? source.competitionId : competitionId) &&
+        edition.season === (isPrior ? season - 1 : season),
+    );
+    return edition?.stages.find(({ id }) => id === source.stageId)?.order;
+  };
 }
+type SeasonOf = Pick<Edition, "competitionId" | "season">;
 
-/** The standings now, or the final ones once the edition is over. */
-export function standingsOf({ regulation, lots, matches, final }: Edition): StandingsRow[] {
-  if (final) return final.standings;
-  const results = matches.flatMap(({ homeId, awayId, score }): Result[] =>
-    score ? [{ homeId, awayId, homeGoals: score.home, awayGoals: score.away }] : [],
+/** The edition with one more stage. Undefined when a club is missing or there is no calendar. */
+function withStage(
+  { seed, world }: Pick<Career, "seed" | "world">,
+  edition: Edition,
+  stage: Stage,
+  editions: readonly Edition[],
+): Edition | undefined {
+  const { id, regulation, season, matches, stages } = edition;
+  const entrants = resolveBerths(
+    stage,
+    orderOf([...editions.filter((other) => other.id !== id), edition], edition),
   );
-  return computeStandings(stageOf(regulation), lots, results);
+  if (!entrants.ok || entrants.clubIds.some((clubId) => !world.clubs[clubId])) return undefined;
+  const { clubIds } = entrants;
+  const isFirst = stages.length === 0;
+  const random = createRandomState(seed, `edition:${id}${isFirst ? "" : `:${stage.id}`}`);
+  const results = matches.flatMap(resultOf);
+  const groups = formGroups(
+    stage,
+    clubIds,
+    campaignOrder(regulation.stages, edition.lots, results),
+    (clubId) => world.cities[(world.clubs[clubId] as Club).cityId]?.regionId,
+  );
+  const pairings = stagePairings(random, stage, groups);
+  const schedule = (stadiumOf: (clubId: Club["id"]) => Club["stadiumId"]) =>
+    scheduleStage(random, { stage, regulation, season }, pairings, stadiumOf, matches);
+  // Every club of the list was found above.
+  const stadiumOf = (clubId: Club["id"]) => (world.clubs[clubId] as Club).stadiumId;
+  let scheduled = schedule(stadiumOf);
+  const isNeeded = !isFirst || regulation.outputs.some(({ to }) => to);
+  if (!scheduled.ok && isNeeded) {
+    // An edition that started has to go on, and the divisions depend on one another. Clubs of a pack
+    // that share a stadium then play there on the same day.
+    scheduled = schedule((clubId) => entityIdSchemas.stadium.parse(clubId));
+  }
+  if (!scheduled.ok) return undefined;
+  const last = Math.max(0, ...matches.map(({ matchday }) => matchday));
+  const added = scheduled.matches.map(({ matchday, ...match }) => ({
+    stageId: stage.id,
+    matchday: last + matchday,
+    ...match,
+    stadiumId: stadiumOf(match.homeId),
+  }));
+  const { lots } = edition;
+  return {
+    ...edition,
+    lots: [
+      ...lots,
+      ...shuffled(
+        random,
+        clubIds.filter((clubId) => !lots.includes(clubId)),
+      ),
+    ],
+    stages: [...stages, { id: stage.id, firstMatchday: last + 1, groups }],
+    matches: [...matches, ...added].sort((a, b) => a.kickoff - b.kickoff),
+  };
 }
 
 /** Undefined when a club is missing or the calendar cannot hold every match. */
-function createEdition(
-  { seed, world }: Career,
+export function createEdition(
+  career: Pick<Career, "seed" | "world">,
   { id: competitionId }: Competition,
   regulation: Regulation,
   season: number,
   editions: readonly Edition[],
 ): Edition | undefined {
-  const stage = stageOf(regulation);
-  const entrants = resolveBerths(stage, (source) =>
-    source.from === "priorStandings"
-      ? editions
-          .find((edition) => {
-            const isSource = edition.competitionId === source.competitionId;
-            return isSource && edition.season === season - 1;
-          })
-          ?.final?.standings.map(({ clubId }) => clubId)
-      : undefined,
-  );
-  if (!entrants.ok || entrants.clubIds.some((clubId) => !world.clubs[clubId])) return undefined;
-  const { clubIds } = entrants;
   const id = entityIdSchemas.edition.parse(`career:${competitionId}-${season}`);
-  const random = createRandomState(seed, `edition:${id}`);
-  const schedule = scheduleStage(
-    random,
-    { stage, regulation, season },
-    roundRobin(random, clubIds, stage.legs),
-    // Every club of the list was found above.
-    (clubId) => (world.clubs[clubId] as Club).stadiumId,
-  );
-  if (!schedule.ok) return undefined;
-  const lots = shuffled(random, clubIds);
-  return { id, competitionId, season, regulation, lots, matches: schedule.matches, players: {} };
+  const edition: Edition = {
+    id,
+    competitionId,
+    season,
+    regulation,
+    lots: [],
+    stages: [],
+    matches: [],
+    players: {},
+  };
+  return withStage(career, edition, regulation.stages[0] as Stage, editions);
+}
+
+/** Ends the stages without a match to play, and starts the ones that waited for them. */
+export function withNextStages(
+  career: Pick<Career, "seed" | "world">,
+  given: Edition,
+  editions: readonly Edition[],
+): Edition {
+  let edition = {
+    ...given,
+    stages: given.stages.map((stage) => {
+      const isOpen = ({ stageId, score }: EditionMatch) => stageId === stage.id && !score;
+      if (stage.order || given.matches.some(isOpen)) return stage;
+      const results = stageResults(given, stage.id);
+      return { ...stage, order: stageOrder(rulesOf(given, stage.id), stage, given.lots, results) };
+    }),
+  };
+  for (const stage of edition.regulation.stages) {
+    const started = new Map(edition.stages.map(({ id, order }) => [id, order]));
+    const isReady = stage.berths.every(
+      (berth) => berth.from !== "stage" || started.get(berth.stageId),
+    );
+    if (started.has(stage.id) || !isReady) continue;
+    const next = withStage(career, edition, stage, editions);
+    if (!next) throw new Error(`The stage ${stage.id} could not start`);
+    edition = next;
+    if (stage.clearsCautions) {
+      const players = Object.entries(edition.players).map(([id, player]) => [
+        id,
+        { ...player, cautions: 0 },
+      ]);
+      edition.players = Object.fromEntries(players);
+    }
+  }
+  return edition;
 }
 
 /**
@@ -166,7 +249,8 @@ export function playMatches(
   let isLast = false;
   for (const [index, edition] of editions.entries()) {
     if (edition.final) continue;
-    let { players } = edition;
+    if (!edition.matches.some((match) => !match.score && matchEnd(match) <= clock)) continue;
+    const players = { ...edition.players };
     const matches = edition.matches.map((match) => {
       if (match.score || matchEnd(match) > clock) return match;
       const isHome = match.homeId === clubId;
@@ -177,13 +261,12 @@ export function playMatches(
           (context.own ?? playOwn(career, { edition, match, side }))
         : playOther(career, edition, match);
       if (!played) throw new Error("The match could not be played");
-      const counted = countMatch(players, match, played, edition.regulation.cautionLimit);
-      players = counted.players;
+      const banned = countMatch(players, match, played, edition.regulation.cautionLimit);
       fitness.push(played.fitness);
       const { report, ...record } = played.record;
       if (!isOwn) return { ...match, ...record };
       const isMine = (id: string) => players[id as keyof typeof players]?.clubId === clubId;
-      const suspended = [...counted.suspended].filter(isMine);
+      const suspended = [...banned].filter(isMine);
       if (suspended.length > 0) {
         messages.push({
           id: newNumber(),
@@ -199,29 +282,44 @@ export function playMatches(
       const own = after.filter(({ id }) => isMine(id));
       return { ...match, ...record, report: { ...report, fitness: own, suspended } };
     });
-    editions[index] = { ...edition, matches, players };
-    if (matches.every(({ score }) => score)) isLast = true;
+    const next = withNextStages(career, { ...edition, matches, players }, editions);
+    editions[index] = next;
+    if (!isOver(next)) continue;
+    if (isOwnEdition(next, clubId)) isLast = true;
+    else editions[index] = closed(next, false);
   }
   if (isLast) queue.push({ id: newNumber(), at: clock, type: "editionEnd" });
   queueMatches(career, context);
   return withFitness(career.world, new Map(fitness.flatMap((changes) => [...changes])));
 }
 
-/** Writes the champion and the final standings of the editions that have just ended. */
+/** Whether the manager follows it. Without a club, all of them. */
+const isOwnEdition = ({ lots }: Edition, clubId: Club["id"] | undefined) =>
+  !clubId || lots.includes(clubId);
+
+/** Writes the champion. What happened in each match stays only when the manager followed them. */
+function closed(edition: Edition, isOwn: boolean): Edition {
+  const output = edition.regulation.outputs.find(({ award }) => award === "champion");
+  const order = edition.stages.find(({ id }) => id === output?.stageId)?.order;
+  const championId = output && order?.[0]?.[output.first - 1];
+  return {
+    ...edition,
+    matches: isOwn ? edition.matches : edition.matches.map(({ incidents: _, ...match }) => match),
+    final: championId ? { championId } : {},
+  };
+}
+
+/** Closes the editions of the manager that have just ended, with a message about each. */
 export function closeEditions(
-  { clock }: Career,
+  career: Pick<Career, "clock" | "world" | "teamId">,
   { editions, messages, newNumber }: EditionContext,
 ) {
   for (const [index, edition] of editions.entries()) {
-    if (edition.final || edition.matches.some(({ score }) => !score)) continue;
-    const standings = standingsOf(edition);
-    const output = edition.regulation.outputs.find(({ award }) => award === "champion");
-    const champion = standings[(output?.first ?? 1) - 1];
-    if (!champion) continue;
-    editions[index] = { ...edition, final: { championId: champion.clubId, standings } };
+    if (edition.final || !isOver(edition)) continue;
+    editions[index] = closed(edition, true);
     messages.push({
       id: newNumber(),
-      at: clock,
+      at: career.clock,
       type: "leagueEnded",
       personIds: [],
       editionId: edition.id,

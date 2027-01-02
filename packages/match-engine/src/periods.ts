@@ -92,7 +92,8 @@ export function endPeriod(match: Match) {
     kick: null,
   });
   Object.assign(state, { restart: null, advantage: null });
-  const drawn = state.score.home === state.score.away;
+  const { home = 0, away = 0 } = input.carried ?? {};
+  const drawn = state.score.home + home === state.score.away + away;
   let next: Period | undefined;
   if (state.period === "firstHalf") next = "secondHalf";
   else if (state.period === "extraFirstHalf") next = "extraSecondHalf";

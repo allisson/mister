@@ -1,16 +1,25 @@
 import type { Incident } from "@mister/core";
 import type { ReportView, TeamPlayer, TeamView } from "@mister/simulation";
-import { Banner, buttonClass, List, Panel, useSeasonText, useTranslation } from "@mister/ui";
+import {
+  Banner,
+  buttonClass,
+  List,
+  Panel,
+  usePyramidText,
+  useSeasonText,
+  useTranslation,
+} from "@mister/ui";
 import { type KeyboardEvent, useState } from "react";
 import { Link, useParams } from "react-router";
 import { shortName } from "../../format";
 import { useAnswer, useCareer } from "../../game/GameProvider";
-import { competitionPath, matchdayPath, useOutcome } from "../Competition";
+import { useOutcome } from "../Competition";
 import { minuteLabel } from "../match/commentary";
 import { Stats } from "../match/Panel";
 import { Card, ClubCrest, Fitness, Loading, NotFound, Screen, Section } from "../shared";
-import { seasonPath } from "./paths";
+import { competitionPath, matchdayPath, seasonPath } from "./paths";
 import { around, MovedTable, ScoreLine } from "./Round";
+import { useMatchdayName } from "./stages";
 
 const tabs = ["summary", "stats", "teams", "round"] as const;
 type Tab = (typeof tabs)[number];
@@ -25,13 +34,17 @@ export function Report() {
   const report = useAnswer((game) => game.report(id, Number(season), Number(matchday)));
   const league = useAnswer((game) => game.competition(id, Number(season)));
   const outcomeOf = useOutcome();
+  const tp = usePyramidText();
+  const nameOf = useMatchdayName();
   const [tab, setTab] = useState<Tab>("summary");
   if (report === undefined) return <Loading />;
   if (!report) return <NotFound />;
 
   const { match, competition, stadium, stats, home, away } = report;
   // The last match of the club also ends the season for the manager.
-  const isOver = !report.next && league?.edition?.champion;
+  const isOver = !report.next && league?.edition?.isClosed;
+  const { run, tie } = report;
+  const isOut = !report.next && run !== null && run.status !== "open" && !isOver;
   const body = {
     summary: () => <Summary report={report} />,
     stats: () =>
@@ -82,11 +95,14 @@ export function Report() {
             </p>
             <ScoreSide report={report} side="away" />
           </div>
+          {match.shootout && (
+            <p className="mt-2 font-semibold">{tp("report.shootout", match.shootout)}</p>
+          )}
           <p className="mt-2 text-sm text-muted">
             {ts("report.place", {
               competition,
               season: match.season,
-              matchday: match.matchday,
+              matchday: nameOf(match),
               stadium,
             })}
           </p>
@@ -94,6 +110,24 @@ export function Report() {
         </section>
       }
     >
+      {tie && <TieResult report={report} />}
+      {isOut && (
+        <div className="overflow-hidden rounded-xl">
+          <Banner
+            look="info"
+            title={tp(
+              run.status === "promoted"
+                ? "report.runPromoted"
+                : run.status === "relegated"
+                  ? "report.runRelegated"
+                  : "report.runOver",
+              { to: run.to ?? "" },
+            )}
+          >
+            {tp("report.runBody", { name: competition, season: match.season })}
+          </Banner>
+        </div>
+      )}
       {isOver && (
         <div className="overflow-hidden rounded-xl">
           <Banner
@@ -200,48 +234,49 @@ function Summary({ report }: { report: ReportView }) {
   return (
     <div className="grid gap-5 md:grid-cols-2 md:gap-8">
       <div className="flex min-w-0 flex-col gap-5">
-        <Section title={ts("report.changed")}>
-          <List>
-            {own && values && (
-              <li className="py-2.5 font-bold">
-                {ts(
-                  own.played === 1
-                    ? "report.debut"
-                    : own.moved > 0
-                      ? "report.rose"
-                      : own.moved < 0
-                        ? "report.fell"
-                        : "report.stayed",
-                  values,
-                )}
-              </li>
-            )}
-            {suspended.map((name) => (
-              <li key={name} className="flex items-center gap-3 py-2.5">
-                <span className="min-w-0 flex-1">
-                  <b className="block">{ts("report.suspended", { name })}</b>
-                  <span className="block text-sm text-muted">
-                    {next
-                      ? ts("report.suspendedRound", { matchday: next.matchday })
-                      : ts("report.suspendedEnd")}
+        {report.kicks.length > 0 && <Shootout report={report} />}
+        {(own || suspended.length > 0 || injuries.length > 0) && (
+          <Section title={ts("report.changed")}>
+            <List>
+              {own && values && (
+                <li className="py-2.5 font-bold">
+                  {ts(
+                    own.played === 1
+                      ? "report.debut"
+                      : own.moved > 0
+                        ? "report.rose"
+                        : own.moved < 0
+                          ? "report.fell"
+                          : "report.stayed",
+                    values,
+                  )}
+                </li>
+              )}
+              {suspended.map((name) => (
+                <li key={name} className="flex items-center gap-3 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <b className="block">{ts("report.suspended", { name })}</b>
+                    <span className="block text-sm text-muted">
+                      {next ? ts("report.suspendedRound") : ts("report.suspendedEnd")}
+                    </span>
                   </span>
-                </span>
-                <Card card="red" />
-              </li>
-            ))}
-            {injuries.map(({ playerId, severity }) => (
-              <li key={playerId} className="flex items-center gap-3 py-2.5">
-                <span className="min-w-0 flex-1">
-                  <b className="block">
-                    {ts("report.injured", { name: players.get(playerId)?.name ?? "" })}
-                  </b>
-                  <span className="block text-sm text-muted">{ts(`report.${severity}`)}</span>
-                </span>
-                <Fitness value={fitness.find(({ id }) => id === playerId)?.fitness ?? 0} />
-              </li>
-            ))}
-          </List>
-        </Section>
+                  <Card card="red" />
+                </li>
+              ))}
+              {injuries.map(({ playerId, severity }) => (
+                <li key={playerId} className="flex items-center gap-3 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <b className="block">
+                      {ts("report.injured", { name: players.get(playerId)?.name ?? "" })}
+                    </b>
+                    <span className="block text-sm text-muted">{ts(`report.${severity}`)}</span>
+                  </span>
+                  <Fitness value={fitness.find(({ id }) => id === playerId)?.fitness ?? 0} />
+                </li>
+              ))}
+            </List>
+          </Section>
+        )}
         <Section title={ts("report.fitness")}>
           <List>
             {fitness.map(({ id, name, fitness }) => (
@@ -272,6 +307,82 @@ function Summary({ report }: { report: ReportView }) {
         )}
       </Section>
     </div>
+  );
+}
+
+/** Who won the tie, or what the first leg left. */
+function TieResult({ report: { match, tie } }: { report: ReportView }) {
+  const tp = usePyramidText();
+  if (!tie) return null;
+  const { winner, prize, total } = tie;
+  const { home, away, shootout } = match;
+  const club = winner && shortName((winner.id === home.id ? home : away).name);
+  return (
+    <section className="rounded-xl bg-info px-3.5 py-3">
+      <h2 className="font-bold">
+        {!club
+          ? tp("report.first")
+          : !prize
+            ? tp("report.through", { club })
+            : prize.award === "promotion"
+              ? tp("report.promoted", { club, to: prize.to })
+              : tp("report.champion", { club })}
+      </h2>
+      <p>
+        {tp("report.total", {
+          home: shortName(home.name),
+          away: shortName(away.name),
+          homeGoals: total.home,
+          awayGoals: total.away,
+        })}{" "}
+        {shootout &&
+          tp("report.byShootout", {
+            winner: Math.max(shootout.home, shootout.away),
+            loser: Math.min(shootout.home, shootout.away),
+          })}
+        {winner?.by === "host" && tp("report.byHost")}
+      </p>
+    </section>
+  );
+}
+
+/** Every kick of each side, in order. */
+function Shootout({ report: { kicks, match } }: { report: ReportView }) {
+  const tp = usePyramidText();
+  return (
+    <Section title={tp("report.kicks")}>
+      <Panel className="divide-y divide-soft px-4">
+        {(["home", "away"] as const).map((side) => (
+          <div key={side} className="py-2.5">
+            <p className="flex items-center gap-2 font-bold">
+              <ClubCrest club={match[side]} className="h-6" />
+              <span className="min-w-0 flex-1 wrap-anywhere">{shortName(match[side].name)}</span>
+              <span className="text-lg tabular-nums">{match.shootout?.[side]}</span>
+            </p>
+            <ol className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+              {kicks
+                .filter((kick) => kick.side === side)
+                .map(({ name, scored }, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the list never changes
+                  <li key={index} className="flex items-center gap-1">
+                    <span
+                      aria-hidden="true"
+                      className={`flex size-5 items-center justify-center rounded-full text-xs font-bold ${scored ? "bg-accent text-on-accent" : "bg-danger text-on-danger"}`}
+                    >
+                      {scored ? "✓" : "✕"}
+                    </span>
+                    <span className="sr-only">
+                      {tp(scored ? "report.scored" : "report.missed")}:{" "}
+                    </span>
+                    {name}
+                  </li>
+                ))}
+            </ol>
+          </div>
+        ))}
+      </Panel>
+      <p className="text-sm text-muted">{tp("report.kicksHint")}</p>
+    </Section>
   );
 }
 
@@ -390,14 +501,16 @@ function Matchday({ report }: { report: ReportView }) {
   const { t } = useTranslation();
   const ts = useSeasonText();
   const { club } = useCareer();
+  const tp = usePyramidText();
+  const nameOf = useMatchdayName();
   const { match, matchday, table } = report;
   return (
     <div className="grid gap-5 md:grid-cols-2 md:gap-8">
       <Section
-        title={t("league.matchday", { matchday: match.matchday })}
+        title={nameOf(match)}
         action={
           <Link to={matchdayPath(match)} className={`-my-2 ${buttonClass("text", "sm")}`}>
-            {t("league.seeMatchday")}
+            {match.stage.type === "knockout" ? tp("report.seeTies") : t("league.seeMatchday")}
           </Link>
         }
       >
@@ -413,16 +526,18 @@ function Matchday({ report }: { report: ReportView }) {
           ))}
         </ul>
       </Section>
-      <Section title={t("league.standings")}>
-        <MovedTable rows={around(table, club?.id)} />
-        <p className="text-sm text-muted">{ts("round.tableHint")}</p>
-        <Link
-          to={`${competitionPath(match.competitionId)}?temporada=${match.season}`}
-          className={buttonClass("line")}
-        >
-          {ts("report.seeAll")}
-        </Link>
-      </Section>
+      {table.length > 0 && (
+        <Section title={t("league.standings")}>
+          <MovedTable rows={around(table, club?.id)} />
+          <p className="text-sm text-muted">{ts("round.tableHint")}</p>
+          <Link
+            to={`${competitionPath(match.competitionId)}?temporada=${match.season}&fase=${match.stage.id}`}
+            className={buttonClass("line")}
+          >
+            {ts("report.seeAll")}
+          </Link>
+        </Section>
+      )}
     </div>
   );
 }

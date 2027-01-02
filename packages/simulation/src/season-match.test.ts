@@ -19,6 +19,7 @@ import {
   LiveMatch,
   matchProblems,
   nextManagerMatch,
+  playWhole,
   preMatchView,
   processCommand,
   provisionalTable,
@@ -27,7 +28,7 @@ import {
   tacticInUse,
   watchPending,
 } from ".";
-import { countMatch, unplayed } from "./match-record";
+import { countMatch, recordWhole, unplayed } from "./match-record";
 import { testCommand } from "./scenario";
 
 type PersonId = EntityId<"person">;
@@ -236,15 +237,42 @@ describe("who can play", () => {
   });
 });
 
+describe("a shootout", () => {
+  it("decides a level tie, and its kicks count neither as goals nor as shots", () => {
+    const watched = watchPending(kickoff);
+    if (!watched) throw new Error("No match");
+    const { input, teams } = watched;
+    const rules = { ...input.rules, shootout: true };
+    const plain = playWhole(input, teams.side, []);
+    const { home, away } = plain?.match.state.score ?? { home: 0, away: 0 };
+    // The first leg makes up for what this match gives.
+    const carried = { home: away, away: home };
+    const level = playWhole({ ...input, rules, carried }, teams.side, []);
+    if (!plain || !level) throw new Error("Not played");
+    expect(level.match.state.score).toEqual({ home, away });
+    const { record } = recordWhole(level, 3);
+    expect(record.shootout?.home).not.toBe(record.shootout?.away);
+    expect(record.report?.kicks?.filter(({ scored }) => scored)).toHaveLength(
+      (record.shootout?.home ?? 0) + (record.shootout?.away ?? 0),
+    );
+    expect(record.report?.stats.shots).toEqual(recordWhole(plain, 3).record.report?.stats.shots);
+    expect(record.incidents.filter(({ type }) => type === "goal")).toHaveLength(home + away);
+
+    const settled = playWhole({ ...input, rules, carried: { home: 9, away: 0 } }, teams.side, []);
+    expect(settled?.match.state.shootout).toBeNull();
+  });
+});
+
 describe("cards", () => {
   const [a, b] = starters as [PersonId, PersonId];
   const match = { homeId: clubId, awayId: "BRA-CLUB-0002" } as never;
   const card = (playerId: PersonId, card: "yellow" | "secondYellow" | "red") =>
     ({ type: "card", period: "firstHalf", minute: 10, side: "home", playerId, card }) as const;
-  const count = (incidents: ReturnType<typeof card>[], players: Record<string, SeasonPlayer>) => {
+  const count = (incidents: ReturnType<typeof card>[], before: Record<string, SeasonPlayer>) => {
     const played = unplayed("both", 3);
     played.record.incidents = incidents;
-    return countMatch(players, match, played, 3);
+    const players = { ...before };
+    return { players, suspended: countMatch(players, match, played, 3) };
   };
 
   it("suspend for one match at the third yellow, and start again from zero", () => {
@@ -286,7 +314,7 @@ it("follows the other matches of the same time, minute by minute", () => {
   expect(round.matches.length + round.others).toBe(10);
   const table = provisionalTable(round, final);
   expect(table.reduce((sum, { played }) => sum + played, 0)).toBe(
-    2 * (round.results.length + final.length),
+    2 * ((round.table?.results.length ?? 0) + final.length),
   );
   const goals = [
     { side: "home", period: "firstHalf", minute: 47, name: "A" },

@@ -8,6 +8,7 @@ import {
   type Instant,
   localDay,
   localInstant,
+  type RoundRobinStage,
   type StageCalendar,
 } from "@mister/core";
 import { describe, expect, it } from "vitest";
@@ -30,13 +31,17 @@ const dateOf = (instant: Instant) => dateOfDay(localDay(instant, timeZone));
 const stadium = (name: string) => entityIdSchemas.stadium.parse(name);
 const ownStadium = (clubId: EntityId<"club">) => stadium(clubId.replace("CLUB", "STADIUM"));
 
-function stageSeason(count = 20, changes: Partial<StageCalendar> = {}, season = 2027): StageSeason {
+function stageSeason(
+  count = 20,
+  changes: Partial<StageCalendar> = {},
+  season = 2027,
+): StageSeason & { stage: RoundRobinStage } {
   const calendar = { ...testStage().calendar, ...changes };
   return { stage: testStage(count, { calendar }), regulation: testRegulation(), season };
 }
 
 function schedule(
-  rules: StageSeason,
+  rules: StageSeason & { stage: RoundRobinStage },
   {
     bookings = [],
     stadiumOf = ownStadium,
@@ -245,6 +250,38 @@ describe("rescheduling", () => {
         rest: 0,
         stadium: 0,
       },
+    });
+  });
+
+  it("rests during a break, and uses the middle of some weeks when weekends are not enough", () => {
+    const breaks = [{ from: "06-19", until: "07-10" }];
+    const wednesday = { weekday: "wednesday", time: "19:30" } as const;
+    const changes = { from: "03-20", until: "11-13", breaks, midweek: [wednesday] };
+    const matches = matchesOf(schedule(stageSeason(20, changes)));
+    expectValid(matches);
+    const days = matches.map(({ kickoff }) => dateOf(kickoff));
+    expect(days.filter((day) => day >= "2027-06-19" && day <= "2027-07-10")).toEqual([]);
+    expect(days[0]).toBe("2027-03-20");
+    expect(days.at(-1)).toBe("2027-11-07");
+    const midweek = matches.filter(
+      ({ kickoff }) => ((localDay(kickoff, timeZone) % 7) + 4) % 7 === 3,
+    );
+    // 34 weekends, less the four of the break, leave 8 matchdays for Wednesdays.
+    expect(midweek).toHaveLength(80);
+    const order = new Map<number, number>();
+    for (const { matchday, kickoff } of matches) {
+      order.set(matchday, Math.min(order.get(matchday) ?? kickoff, kickoff));
+    }
+    const first = [...order].sort(([a], [b]) => a - b).map(([, kickoff]) => kickoff);
+    expect(first).toEqual(first.toSorted((a, b) => a - b));
+  });
+
+  it("says how many matchdays fit when not even the middle of the week is enough", () => {
+    const midweek = [{ weekday: "wednesday", time: "19:30" } as const];
+    const result = schedule(stageSeason(20, { from: "04-03", until: "06-06", midweek }));
+    expect(result).toEqual({
+      ok: false,
+      problems: [{ reason: "seasonTooShort", matchdays: 38, weeks: 19 }],
     });
   });
 });

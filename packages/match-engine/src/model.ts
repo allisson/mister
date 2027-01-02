@@ -115,6 +115,8 @@ export const matchInputSchema = z
     }),
     /** From 0, on neutral ground, to 1. */
     homeAdvantage: share,
+    /** Goals of the first leg of a tie. They only count to know whether it is level. */
+    carried: z.strictObject({ home: count, away: count }).optional(),
     rules: matchRulesSchema,
     home: matchTeamSchema,
     away: matchTeamSchema,

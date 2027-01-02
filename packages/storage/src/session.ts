@@ -154,13 +154,16 @@ export class CareerSession {
 
 type Release = () => Promise<void>;
 
-/** Returns the function that frees the career, or undefined when another session holds it. */
+/** A page that was just reloaded or left can hold the career for a moment after the next one starts. */
+const lockWaitMs = 2_000;
+
+/** Returns the function that frees the career, or undefined when another session keeps it. */
 export function lockCareer(careerId: CareerId): Promise<Release | undefined> {
   return new Promise((resolve, reject) => {
+    const signal = AbortSignal.timeout(lockWaitMs);
     // Settles only once the lock is free again.
     const released: Promise<void> = navigator.locks
-      .request(`mister:career:${careerId}`, { ifAvailable: true }, async (lock) => {
-        if (!lock) return resolve(undefined);
+      .request(`mister:career:${careerId}`, { signal }, async () => {
         // The browser frees the lock by itself when the tab closes or crashes.
         await new Promise<void>((release) => {
           resolve(() => {
@@ -170,7 +173,7 @@ export function lockCareer(careerId: CareerId): Promise<Release | undefined> {
         });
       })
       .then(() => {});
-    released.catch(reject);
+    released.catch((error) => (error === signal.reason ? resolve(undefined) : reject(error)));
   });
 }
 

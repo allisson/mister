@@ -5,6 +5,7 @@ import type { CameraName } from "@mister/match-viewer/scene";
 import type { LiveTeam, MatchTeams } from "@mister/simulation";
 import {
   Button,
+  clubCode,
   Dialog,
   Icon,
   IconButton,
@@ -27,7 +28,7 @@ import { shortName } from "../../format";
 import { ClubCrest } from "../shared";
 import type { Players } from "../tactics/moves";
 import { ChangesDialog } from "./ChangesDialog";
-import { clockText, goalsOf, minuteText, playersOf } from "./commentary";
+import { clockText, goalsOf, kicksOf, minuteText, playersOf } from "./commentary";
 import { Options, type ViewerSettings } from "./Options";
 import { Commentary, PanelBody, PanelTabs, type Tab } from "./Panel";
 import { type DrawFrame, Pitch } from "./Pitch";
@@ -228,7 +229,8 @@ export function MatchScreen({
   );
   const waiting = isBreak ? 0 : asked.filter(({ onId }) => !made.has(onId)).length;
   const content = { teams, events, possession: possessionAt(playback) };
-  const clock = clockText(period, time);
+  const kicks = kicksOf(events);
+  const clock = period === "shootout" ? `${kicks.home} – ${kicks.away}` : clockText(period, time);
   const isLying = layout === "lying";
 
   const leave = (
@@ -248,7 +250,11 @@ export function MatchScreen({
       <p className="w-16 shrink-0 text-right leading-tight tabular-nums">
         <b className="block">{clock}</b>
         <span className="text-[0.8125rem]">
-          {t(isBreak ? "viewer.break" : `viewer.period.${period}`)}
+          {t(
+            isBreak && playback.nextPeriod !== "shootout"
+              ? "viewer.break"
+              : `viewer.period.${period}`,
+          )}
         </span>
       </p>
     </header>
@@ -555,7 +561,7 @@ function Score({
   const { t } = useTranslation();
   const [home, away] = [goalsOf(events, "home").length, goalsOf(events, "away").length];
   const nameOf = ({ club }: MatchTeams["home"]) =>
-    isShort ? [...club.name].slice(0, 3).join("").toLocaleUpperCase("pt-BR") : shortName(club.name);
+    isShort ? clubCode(club.name) : shortName(club.name);
   return (
     <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 font-bold min-[22rem]:gap-2 lg:gap-3.5 lg:text-lg">
       <p className="sr-only">
@@ -581,8 +587,10 @@ function Score({
   );
 }
 
-const nextPeriodKey = (period: Period) =>
-  period === "firstHalf" ? "viewer.startSecondHalf" : "viewer.continue";
+const nextPeriodKey = (next: Period | undefined) => {
+  if (next === "secondHalf") return "viewer.startSecondHalf";
+  return next === "shootout" ? "viewer.goToShootout" : "viewer.continue";
+};
 
 /** What covers the picture: the interval, the jump to the next highlight, a goal or a replay. */
 function Overlay({
@@ -606,14 +614,14 @@ function Overlay({
     return (
       <div className={`${cover} ${isLying ? space : "pt-14 pb-2"} bg-navy/80`}>
         <h2 className={`text-xl font-bold ${isLying ? "" : "max-lg:sr-only"}`}>
-          {t("viewer.break")}
+          {t(playback.nextPeriod === "shootout" ? "viewer.breakBeforeShootout" : "viewer.break")}
         </h2>
         <p className={`font-extrabold tabular-nums ${isLying ? "text-3xl" : "text-4xl"}`}>
           {goalsOf(past, "home").length} – {goalsOf(past, "away").length}
         </p>
         <p>{t("viewer.breakBody")}</p>
         <Button onClick={() => act(() => playback.startNextPeriod())}>
-          {t(nextPeriodKey(period))}
+          {t(nextPeriodKey(playback.nextPeriod))}
         </Button>
       </div>
     );
@@ -621,7 +629,11 @@ function Overlay({
   if (isSkipping) {
     return (
       <div className={`${cover} ${space} bg-navy/70`}>
-        <p className="text-4xl font-extrabold tabular-nums">{clockText(period, time)}</p>
+        <p className="text-4xl font-extrabold tabular-nums">
+          {period === "shootout"
+            ? `${kicksOf(past).home} – ${kicksOf(past).away}`
+            : clockText(period, time)}
+        </p>
         <div className="min-h-19 w-full max-w-85 text-left [&_li]:bg-transparent">
           <Commentary teams={teams} events={past} limit={2} />
         </div>

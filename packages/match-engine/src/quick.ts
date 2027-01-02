@@ -10,7 +10,6 @@ import { z } from "zod";
 import { clamp, other, sides } from "./match";
 import {
   type MatchInput,
-  matchInputSchema,
   type PersonId,
   type Place,
   periodSchema,
@@ -68,7 +67,8 @@ export interface ReducedMatch extends QuickScore {
   events: QuickEvent[];
 }
 
-const level = (score: Score) => score.home === score.away;
+const level = (score: Score, { home, away }: Score = { home: 0, away: 0 }) =>
+  score.home + home === score.away + away;
 
 function playShootout(random: RandomState): Score {
   const goals = { home: 0, away: 0 };
@@ -126,9 +126,11 @@ interface QuickTeam {
 const keeperPlace: Place = { position: "goalkeeper", x: 0, y: 0.5 };
 const isKeeper = ({ position }: Place) => position === "goalkeeper";
 
-/** Attack by attack, with who scored, was booked, got injured or came on. Nobody has a position. */
-export function playReduced(given: MatchInput): ReducedMatch {
-  const input = matchInputSchema.parse(given);
+/**
+ * Attack by attack, with who scored, was booked, got injured or came on. Nobody has a position.
+ * The input is not checked again, because it is made of a valid career dozens of times a day.
+ */
+export function playReduced(input: MatchInput): ReducedMatch {
   const { rules, homeAdvantage } = input;
   const random = createRandomState(input.seed, `match:${input.id}`);
   const players = new Map(
@@ -308,13 +310,13 @@ export function playReduced(given: MatchInput): ReducedMatch {
     playPeriod("firstHalf", rules.halfMinutes) &&
     playPeriod("secondHalf", rules.halfMinutes) &&
     (!rules.extraTime ||
-      !level(score) ||
+      !level(score, input.carried) ||
       (playPeriod("extraFirstHalf", rules.extraHalfMinutes) &&
         playPeriod("extraSecondHalf", rules.extraHalfMinutes)));
   if (!played) return { score, reason: "abandoned", events };
   return {
     score,
-    ...(level(score) && rules.shootout ? { shootout: playShootout(random) } : {}),
+    ...(level(score, input.carried) && rules.shootout ? { shootout: playShootout(random) } : {}),
     reason: "played",
     events,
   };

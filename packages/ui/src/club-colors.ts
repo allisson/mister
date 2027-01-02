@@ -14,3 +14,7 @@ export function textOn(color: string): string {
   const background = luminance(color) + 0.05;
   return 1.05 / background >= background / (luminance(dark) + 0.05) ? "#ffffff" : dark;
 }
+
+/** Three letters for a club without room for its name. Hyphens and spaces do not count. */
+export const clubCode = (name: string): string =>
+  (name.match(/\p{L}/gu) ?? []).slice(0, 3).join("").toLocaleUpperCase("pt-BR");

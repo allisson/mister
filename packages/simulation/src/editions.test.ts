@@ -23,6 +23,7 @@ import {
   processCommand,
   reportView,
   scorersView,
+  stageView,
   startCareer,
   withEditions,
 } from ".";
@@ -124,8 +125,7 @@ describe("a season of the demo league", () => {
   });
 
   it("gives every club 38 matches, and as many goals for as against", () => {
-    const view = competitionView(end, "DEMO-LIGA");
-    const rows = view?.edition?.standings ?? [];
+    const rows = stageView(end, "DEMO-LIGA", 2027, "liga")?.tables[0]?.rows ?? [];
     expect(rows).toHaveLength(20);
     expect(rows.every(({ played }) => played === 38)).toBe(true);
     const total = (key: "goalsFor" | "goalsAgainst") =>
@@ -199,14 +199,15 @@ describe("a season of the demo league", () => {
   it("freezes the champion and the standings, and says it in one message", () => {
     const { final } = edition(end);
     expect(date(end.clock)).toBe("2027-11-28T18:00");
-    expect(final?.championId).toBe(final?.standings[0]?.clubId);
+    const [table] = stageView(end, "DEMO-LIGA", 2027, "liga")?.tables ?? [];
+    expect(final?.championId).toBe(table?.rows[0]?.clubId);
     expect(messageList(end).filter(({ type }) => type === "leagueEnded")).toMatchObject([
       {
         result: {
           name: "Liga Nacional",
           season: 2027,
           champion: { id: final?.championId },
-          championPoints: final?.standings[0]?.points,
+          championPoints: table?.rows[0]?.points,
           clubs: 20,
           nextFrom: "03-08",
           standing: leagueSummary(end)?.standing,

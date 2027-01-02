@@ -6,6 +6,7 @@ import {
   buttonClass,
   Panel,
   SelectField,
+  usePyramidText,
   useTacticsText,
   useTranslation,
 } from "@mister/ui";
@@ -28,7 +29,8 @@ export function Exhibition() {
   const { club: own } = useCareer();
   const { game, attempt, stopAdvance, dismiss, stored } = useGame();
   const tt = useTacticsText();
-  const clubs = useAnswer((game) => game.clubs());
+  const tp = usePyramidText();
+  const list = useAnswer((game) => game.clubs());
   const answer = useAnswer((game) => stored().then(() => game.plan()));
   const [chosen, setChosen] = useState<string>();
   const [venue, setVenue] = useState<Side>("home");
@@ -51,12 +53,20 @@ export function Exhibition() {
 
   const title = t("exhibition.title");
   const back = { to: "/mais", label: t("nav.more") };
-  const opponents = (clubs ?? [])
+  const opponents = (list?.clubs ?? [])
     .filter(({ id, playable }) => playable && id !== own?.id)
     .sort((a, b) => collator.compare(a.name, b.name));
+  const sections = [...(list?.divisions ?? []), { id: null, name: tp("pick.none") }].flatMap(
+    ({ id, name }) => {
+      const clubs = opponents.filter(({ divisionId }) => divisionId === id);
+      return clubs.length > 0 ? [{ id, name, clubs }] : [];
+    },
+  );
   // Suspensions are of the league, and this match is not.
   const hasProblem = answer?.problems.some(({ reason }) => reason !== "suspended");
-  const opponentId = chosen ?? opponents[0]?.id;
+  const division = list?.clubs.find(({ id }) => id === own?.id)?.divisionId;
+  const closest = sections.find(({ id }) => id === division) ?? sections[0];
+  const opponentId = chosen ?? closest?.clubs[0]?.id;
   const tactic = answer?.plan.tactics[answer.plan.current];
 
   async function start() {
@@ -114,8 +124,8 @@ export function Exhibition() {
   return (
     <Screen title={title} back={back}>
       <p className="max-w-xl text-muted">{t("exhibition.about")}</p>
-      {!(clubs && answer) && <Loading />}
-      {clubs && !opponentId && <p>{t("exhibition.noOpponent")}</p>}
+      {!(list && answer) && <Loading />}
+      {list && !opponentId && <p>{t("exhibition.noOpponent")}</p>}
       {opponentId && answer && (
         <div className="flex max-w-xl flex-col gap-4.5">
           <div className="flex flex-col gap-1.5">
@@ -128,10 +138,14 @@ export function Exhibition() {
               value={opponentId}
               onChange={({ target }) => setChosen(target.value)}
             >
-              {opponents.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
+              {sections.map(({ id, name, clubs }) => (
+                <optgroup key={id} label={name}>
+                  {clubs.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </SelectField>
           </div>

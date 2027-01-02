@@ -126,5 +126,9 @@ export const matchReportSchema = z.strictObject({
   fitness: z.array(z.strictObject({ id: person, fitness: z.int().min(0).max(10_000) })),
   /** The manager's players that this match suspended. */
   suspended: z.array(person),
+  /** Every kick of a shootout, in order. */
+  kicks: z
+    .array(z.strictObject({ side: sideSchema, playerId: person, scored: z.boolean() }))
+    .optional(),
 });
 export type MatchReport = z.infer<typeof matchReportSchema>;

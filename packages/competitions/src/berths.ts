@@ -16,12 +16,13 @@ export type BerthProblem = {
 export type Entrants = { ok: true; clubIds: ClubId[] } | { ok: false; problems: BerthProblem[] };
 
 /**
- * The clubs of a stage. `standingsOf` gives the final order of another stage, or undefined when it
- * has none. Any berth left without a club is reported, and then no club is returned.
+ * The clubs of a stage. `standingsOf` gives the final order of another stage, one list for each of
+ * its groups, or undefined when it has none. Any berth left without a club is reported, and then no
+ * club is returned.
  */
 export function resolveBerths(
   stage: Stage,
-  standingsOf: (source: StandingsSource) => readonly ClubId[] | undefined,
+  standingsOf: (source: StandingsSource) => readonly (readonly ClubId[])[] | undefined,
 ): Entrants {
   const problems: BerthProblem[] = [];
   const entrants = new Set<ClubId>();
@@ -42,17 +43,30 @@ export function resolveBerths(
       }
       return;
     }
-    const standings = standingsOf(source);
-    if (!standings) {
+    const groups = standingsOf(source);
+    const gone = new Set<ClubId>();
+    let isKnown = groups !== undefined;
+    for (const { stageId, first, last } of (source.from === "priorStandings" && source.except) ||
+      []) {
+      const left = standingsOf({ ...source, stageId });
+      if (!left) isKnown = false;
+      for (const clubs of left ?? []) for (const id of clubs.slice(first - 1, last)) gone.add(id);
+    }
+    if (!groups || !isKnown) {
       problems.push({ reason: "missingStandings", berth });
       return;
     }
-    const substitutes = source.replace ? standings.slice(source.last) : [];
-    for (let place = source.first; place <= source.last; place++) {
-      const clubId = standings[place - 1];
-      if (clubId === undefined) vacancies.push({ berth, place, substitutes });
-      else if (entrants.has(clubId)) vacancies.push({ berth, place, clubId, substitutes });
-      else entrants.add(clubId);
+    for (const standings of groups) {
+      const substitutes = source.replace
+        ? standings.slice(source.last).filter((clubId) => !gone.has(clubId))
+        : [];
+      for (let place = source.first; place <= source.last; place++) {
+        const clubId = standings[place - 1];
+        if (clubId === undefined) vacancies.push({ berth, place, substitutes });
+        else if (gone.has(clubId)) continue;
+        else if (entrants.has(clubId)) vacancies.push({ berth, place, clubId, substitutes });
+        else entrants.add(clubId);
+      }
     }
   });
 

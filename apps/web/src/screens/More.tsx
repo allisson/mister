@@ -1,18 +1,25 @@
-import { Button, Facts, List, ThemePicker, useSeasonText, useTranslation } from "@mister/ui";
+import {
+  Button,
+  Facts,
+  List,
+  ThemePicker,
+  usePyramidText,
+  useSeasonText,
+  useTranslation,
+} from "@mister/ui";
 import { useState } from "react";
 import { version } from "../../package.json";
 import { fileSize } from "../format";
 import { useAnswer, useGame } from "../game/GameProvider";
 import { install, usePwa } from "../pwa";
-import { competitionPath } from "./Competition";
-import { historyPath } from "./season/paths";
+import { competitionsPath, historyPath } from "./season/paths";
 import { RowLink, Screen, Section } from "./shared";
 
 export function More() {
   const { t } = useTranslation();
   const ts = useSeasonText();
   const { career } = useGame();
-  const league = useAnswer(async (game) => (career ? game.league() : null));
+  const tp = usePyramidText();
   return (
     <Screen title={t("nav.more")}>
       {career && (
@@ -22,15 +29,13 @@ export function More() {
               <RowLink to="/exibicao" title={t("exhibition.title")} detail={t("more.exhibition")} />
             </li>
           )}
-          {league && (
-            <li>
-              <RowLink
-                to={competitionPath(league.id)}
-                title={league.name}
-                detail={t("more.league")}
-              />
-            </li>
-          )}
+          <li>
+            <RowLink
+              to={competitionsPath}
+              title={tp("competitions.title")}
+              detail={t("more.league")}
+            />
+          </li>
           <li>
             <RowLink to={historyPath} title={ts("history.title")} detail={ts("history.detail")} />
           </li>

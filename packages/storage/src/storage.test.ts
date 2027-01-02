@@ -5,9 +5,11 @@ import {
   type Career,
   type CareerId,
   careerIdSchema,
+  type Edition,
   entityIdSchemas,
   instantSchema,
   type Regulation,
+  type World,
 } from "@mister/core";
 import { type Asset, digest, type Pack, readPack } from "@mister/data-packs";
 import { demoCompetition, demoDatabase, generateWorld } from "@mister/generator";
@@ -21,7 +23,30 @@ import { type CareerSession, MisterStorage, type StorageError } from ".";
 import { MisterDatabase } from "./database";
 
 const { id, version, seed } = demoDatabase;
-const base = { id, version, world: generateWorld(seed) };
+/** The first 20 clubs of the demo database. With all of them, each test would take seconds. */
+function smallWorld(): World {
+  const world = generateWorld(seed);
+  const clubs = Object.values(world.clubs).slice(0, 20);
+  const clubIds = new Set(clubs.map(({ id }) => id));
+  const teams = Object.values(world.teams).filter(({ clubId }) => clubIds.has(clubId));
+  const squads = new Set(teams.flatMap(({ squad }) => squad));
+  const pick = <T>(items: Record<string, T>, isKept: (item: T) => boolean) =>
+    Object.fromEntries(Object.entries(items).filter(([, item]) => isKept(item)));
+  return {
+    ...world,
+    clubs: Object.fromEntries(
+      clubs.map((club) => [
+        club.id,
+        { ...club, rivalIds: club.rivalIds.filter((id) => clubIds.has(id)) },
+      ]),
+    ),
+    teams: pick(world.teams, ({ clubId }) => clubIds.has(clubId)),
+    people: pick(world.people, ({ id }) => squads.has(id)),
+    players: pick(world.players, ({ personId }) => squads.has(personId)),
+    contracts: pick(world.contracts, ({ clubId }) => clubIds.has(clubId)),
+  };
+}
+const base = { id, version, world: smallWorld() };
 const clubId = entityIdSchemas.club.parse("BRA-CLUB-0001");
 
 let name = "";
@@ -160,6 +185,15 @@ describe("single writer", () => {
     expect((await open(careerId)).readOnly).toBe(false);
   });
 
+  it("waits for a session that is closing, as after a reload", async () => {
+    const careerId = await newCareer();
+    const writer = await open(careerId);
+    const next = open(careerId, new MisterStorage(name));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await writer.close();
+    expect((await next).readOnly).toBe(false);
+  });
+
   it("refuses a writer whose revision is no longer the stored one", async () => {
     const careerId = await newCareer();
     const session = await open(careerId);
@@ -293,11 +327,27 @@ describe("recovery", () => {
 });
 
 describe("migration", () => {
-  // Version 1 had no queue or messages, version 2 no competitions or editions, 3 no plan, and 4 no match.
+  // Version 1 had no queue or messages, version 2 no competitions or editions, 3 no plan, 4 no match, and 5
+  // no stages.
   const old = ({ queue, messages, competitions, editions, plan, match, ...career }: Career) =>
     JSON.stringify({ ...career, schemaVersion: 1, engineVersion: 1 });
   const second = ({ competitions, editions, plan, match, ...career }: Career) =>
     JSON.stringify({ ...career, schemaVersion: 2, engineVersion: 1 });
+
+  /** An edition as it was before version 6, with its only stage taken for granted. */
+  const withoutStages = ({ stages, matches, final, ...edition }: Edition) => ({
+    ...edition,
+    matches: matches.map(({ stageId, ...match }) => match),
+    ...(final && {
+      final: {
+        championId: final.championId,
+        standings: stages[0]?.order?.[0]?.map((clubId) => ({ clubId, points: 1 })),
+      },
+    }),
+  });
+
+  const oneStage = ({ stages, lots }: Edition) =>
+    stages.map((stage) => ({ ...stage, groups: [lots] }));
 
   it("promotes a migrated copy and keeps the original", async () => {
     const clock = instantSchema.parse(Date.parse("2027-01-01T09:00-03:00"));
@@ -337,7 +387,7 @@ describe("migration", () => {
     const career = { ...createTestCareer(), id: careerId, clock, world };
     await database.contents.put({ id: careerId, json: second(career) });
     const session = await open(careerId);
-    expect(session.career).toMatchObject({ schemaVersion: 5, engineVersion: 3, messages: [] });
+    expect(session.career).toMatchObject({ schemaVersion: 6, engineVersion: 4, messages: [] });
     expect(session.career.editions).toHaveLength(count);
     expect(session.career.queue.map(({ type }) => type)).toEqual(count ? ["matches"] : []);
     expect(session.career.editions.every(({ matches }) => !matches[0]?.score)).toBe(true);
@@ -385,7 +435,6 @@ describe("migration", () => {
     if (!edition) throw new Error("No edition");
     const ruleless = ({ cautionLimit, forfeitGoals, ...rules }: Regulation) => rules;
     const { match: _, ...career } = begun;
-    const { players: __, ...fourth } = edition;
     const matches = edition.matches.map((match) =>
       match.kickoff < clock ? { ...match, score: { home: 2, away: 1 } } : match,
     );
@@ -405,12 +454,18 @@ describe("migration", () => {
       competitions: [
         { ...demoCompetition, regulations: demoCompetition.regulations.map(ruleless) },
       ],
-      editions: [{ ...fourth, regulation: ruleless(edition.regulation), matches }],
+      editions: [
+        {
+          ...withoutStages({ ...edition, players: {}, matches }),
+          regulation: ruleless(edition.regulation),
+          players: undefined,
+        },
+      ],
     });
     await database.contents.put({ id: careerId, json });
     const session = await open(careerId);
-    expect(session.career).toMatchObject({ schemaVersion: 5, engineVersion: 3, match: null });
-    expect(session.career.editions).toEqual([{ ...edition, matches }]);
+    expect(session.career).toMatchObject({ schemaVersion: 6, engineVersion: 4, match: null });
+    expect(session.career.editions).toEqual([{ ...edition, matches, stages: oneStage(edition) }]);
     expect(session.career.competitions).toEqual([demoCompetition]);
     expect(session.career.messages).toHaveLength(200);
     const next = matches.find(
@@ -418,6 +473,39 @@ describe("migration", () => {
     );
     const kickoffs = session.career.queue.filter(({ type }) => type === "kickoff");
     expect(kickoffs.map(({ at }) => at)).toEqual([next?.kickoff]);
+  });
+
+  it("gives the seasons of a league their only stage, and keeps the league", async () => {
+    const { world } = base;
+    const careerId = await newCareer({ world });
+    const clock = instantSchema.parse(Date.parse("2027-01-01T09:00-03:00"));
+    const begun = withEditions({
+      ...createTestCareer(),
+      id: careerId,
+      clock,
+      world,
+      competitions: [demoCompetition],
+    });
+    const [open2027] = begun.editions;
+    if (!open2027) throw new Error("No edition");
+    const order = [open2027.lots.toReversed()];
+    const closed: Edition = {
+      ...open2027,
+      id: entityIdSchemas.edition.parse("career:DEMO-LIGA-2026"),
+      season: 2026,
+      stages: open2027.stages.map((stage) => ({ ...stage, order })),
+      matches: open2027.matches.map((match) => ({ ...match, score: { home: 1, away: 0 } })),
+      final: { championId: order[0]?.[0] as never },
+    };
+    const career = { ...begun, editions: [closed, open2027] };
+    const json = JSON.stringify({
+      ...career,
+      schemaVersion: 5,
+      editions: career.editions.map(withoutStages),
+    });
+    await database.contents.put({ id: careerId, json });
+    const editions = career.editions.map((found) => ({ ...found, stages: oneStage(found) }));
+    expect((await open(careerId)).career).toEqual({ ...career, editions });
   });
 
   it("goes back to the original and exports it, migrating a copy again", async () => {
@@ -441,16 +529,16 @@ describe("migration", () => {
     await database.contents.toCollection().modify({ json: old(createTestCareer()) });
     const before = await dump();
     const broken = new MisterStorage(name, {
-      current: 5,
-      migrations: Object.fromEntries([1, 2, 3, 4].map((step) => [step, (career) => career])),
+      current: 6,
+      migrations: Object.fromEntries([1, 2, 3, 4, 5].map((step) => [step, (career) => career])),
     });
     expect(await reasonOf(broken.openCareer(careerId))).toBe("damaged");
     expect(await dump()).toBe(before);
   });
 
   it.each([
-    ["schemaVersion", 6],
-    ["engineVersion", 4],
+    ["schemaVersion", 7],
+    ["engineVersion", 5],
   ])("refuses a newer %s, without rollback", async (field, version) => {
     const careerId = await newCareer();
     const json = JSON.stringify({ ...createTestCareer(), id: careerId, [field]: version });
@@ -607,7 +695,7 @@ describe("archives", () => {
     [
       "a career from a newer version",
       "newerVersion",
-      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 6 })),
+      edit("career.json", (c: Career) => ({ ...c, schemaVersion: 7 })),
       true,
     ],
     [

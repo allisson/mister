@@ -104,14 +104,14 @@ test("a new version waits for the user or for the game to close", async ({
     await expect(notice).toBeHidden();
     await page.getByRole("button", { name: "Continuar" }).click();
     const header = page.getByRole("banner");
-    await expect(header).toContainText(/1[34] mar 2027/, { timeout: 60_000 });
+    await expect(header).toContainText(/3[01] jan 2027/, { timeout: 60_000 });
     await expect(html).toHaveAttribute("data-v", "2");
     await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       registration?.waiting?.postMessage({ type: "GO" });
     });
     await expect(html).toHaveAttribute("data-v", "3");
-    await expect(header).toContainText(/1[34] mar 2027/);
+    await expect(header).toContainText(/3[01] jan 2027/);
 
     await publish("4");
     await page.reload();

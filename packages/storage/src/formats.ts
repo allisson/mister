@@ -2,6 +2,9 @@ import {
   type Career,
   careerSchema,
   careerTitle,
+  type Edition,
+  type EditionMatch,
+  type EntityId,
   engineVersion,
   firstEvents,
   messageLimit,
@@ -11,6 +14,12 @@ import { firstPlan, firstTactic, withEditions, withKickoff } from "@mister/simul
 import { z } from "zod";
 import { StorageError } from "./errors";
 
+type ClubId = EntityId<"club">;
+type OldEdition = Omit<Edition, "stages" | "matches" | "final"> & {
+  matches: Omit<EditionMatch, "stageId">[];
+  final?: { championId: ClubId; standings: { clubId: ClubId }[] };
+};
+
 /** How to bring older careers up to date. Each step turns version N into N + 1. */
 export interface CareerFormats {
   current: number;
@@ -18,7 +27,7 @@ export interface CareerFormats {
 }
 
 export const careerFormats: CareerFormats = {
-  current: 5,
+  current: 6,
   migrations: {
     // Version 2 added the queue and the messages.
     1(data) {
@@ -53,6 +62,25 @@ export const careerFormats: CareerFormats = {
         })),
       };
       return { ...withKickoff(upgraded), engineVersion };
+    },
+    // Version 6 added stages to the editions. Until then there was only one, with every club.
+    5(data) {
+      const editions = (data.editions as (Edition | OldEdition)[]).map((edition) => {
+        // Already there when an earlier step created it.
+        if ("stages" in edition) return edition;
+        const { lots, regulation, matches, final, ...rest } = edition;
+        const stageId = regulation.stages[0]?.id ?? "";
+        const order = final && [final.standings.map(({ clubId }) => clubId)];
+        return {
+          ...rest,
+          lots,
+          regulation,
+          stages: [{ id: stageId, firstMatchday: 1, groups: [lots], ...(order && { order }) }],
+          matches: matches.map((match) => ({ ...match, stageId })),
+          ...(final && { final: { championId: final.championId } }),
+        };
+      });
+      return { ...data, engineVersion, editions };
     },
   },
 };

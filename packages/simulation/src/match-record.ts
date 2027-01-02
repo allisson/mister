@@ -27,7 +27,7 @@ const otherSide = (side: Side): Side => (side === "home" ? "away" : "home");
 /** A match that ended, before it goes to the edition. */
 export interface PlayedMatch {
   record: Required<Pick<EditionMatch, "score" | "incidents">> &
-    Pick<EditionMatch, "forfeit" | "report">;
+    Pick<EditionMatch, "forfeit" | "report" | "shootout">;
   /** Everyone who was on the pitch. */
   played: Record<Side, PersonId[]>;
   fitness: Map<PersonId, number>;
@@ -84,7 +84,10 @@ export function matchStats(
 ): MatchStats {
   const count = (test: (event: MatchEvent) => number | boolean) => {
     const total = { home: 0, away: 0 };
-    for (const event of events) if ("side" in event) total[event.side] += Number(test(event));
+    for (const event of events) {
+      // The kicks of a shootout are not part of the match.
+      if ("side" in event && event.period !== "shootout") total[event.side] += Number(test(event));
+    }
     return total;
   };
   const goals = count((event) => event.type === "goal" && !event.ownGoal);
@@ -169,9 +172,15 @@ export function recordWhole(
   const count = (side: Side) => state.agents.filter((agent) => agent.side === side).length;
   const loser: Side = count("home") < count("away") ? "home" : "away";
   const isAbandoned = end?.reason === "abandoned";
+  const kicks = events.flatMap((event) =>
+    event.type === "shootoutKick"
+      ? [{ side: event.side, playerId: event.playerId, scored: event.scored }]
+      : [],
+  );
   return {
     record: {
       score: isAbandoned ? forfeitScore(state.score, loser, forfeitGoals) : { ...state.score },
+      ...(state.shootout && { shootout: { ...state.shootout.goals } }),
       incidents: stored(incidents),
       ...(isAbandoned && { forfeit: loser }),
       report: {
@@ -180,6 +189,7 @@ export function recordWhole(
         stats: matchStats(events, possession),
         fitness: [],
         suspended: [],
+        ...(kicks.length > 0 && { kicks }),
       },
     },
     played: {
@@ -193,7 +203,7 @@ export function recordWhole(
 /** The record of a match between other clubs. Only goals and cards stay in it. */
 export function recordReduced(
   input: MatchInput,
-  { score, reason, events }: ReducedMatch,
+  { score, shootout, reason, events }: ReducedMatch,
   forfeitGoals: number,
 ): PlayedMatch {
   const incidents = events.flatMap((event): Incident[] => {
@@ -219,6 +229,7 @@ export function recordReduced(
   return {
     record: {
       score: isAbandoned ? forfeitScore(score, loser, forfeitGoals) : score,
+      ...(shootout && { shootout }),
       incidents: stored(incidents.filter(({ type }) => type === "goal" || type === "card")),
       ...(isAbandoned && { forfeit: loser }),
     },
@@ -246,25 +257,26 @@ function minutesOf(incidents: readonly Incident[], id: PersonId): number {
 }
 
 /**
- * The players of an edition after a match: who was suspended missed it, and the cards count. Returns
- * who is suspended from now on.
+ * Counts a match for the players of an edition: who was suspended missed it, and the cards count.
+ * Changes `players`, which can have thousands, but never one of them. Returns who is suspended from
+ * now on.
  */
 export function countMatch(
   players: Record<string, SeasonPlayer>,
   match: Pick<EditionMatch, "homeId" | "awayId">,
   { record, played }: PlayedMatch,
   cautionLimit: number,
-): { players: Record<string, SeasonPlayer>; suspended: Set<PersonId> } {
-  const next = { ...players };
+): Set<PersonId> {
   const clubIds = { home: match.homeId, away: match.awayId };
-  for (const [id, player] of Object.entries(players)) {
+  for (const id in players) {
+    const player = players[id] as SeasonPlayer;
     const isIn = player.clubId === match.homeId || player.clubId === match.awayId;
-    if (player.ban > 0 && isIn) next[id] = { ...player, ban: player.ban - 1 };
+    if (player.ban > 0 && isIn) players[id] = { ...player, ban: player.ban - 1 };
   }
   const change = (id: PersonId, side: Side, edit: (player: SeasonPlayer) => void) => {
     const player = {
       clubId: clubIds[side],
-      ...(next[id] ?? {
+      ...(players[id] ?? {
         played: 0,
         goals: 0,
         assists: 0,
@@ -276,7 +288,7 @@ export function countMatch(
     };
     player.clubId = clubIds[side];
     edit(player);
-    next[id] = player;
+    players[id] = player;
   };
   const suspended = new Set<PersonId>();
   for (const side of sides) {
@@ -321,5 +333,5 @@ export function countMatch(
       suspended.add(playerId);
     });
   }
-  return { players: next, suspended };
+  return suspended;
 }

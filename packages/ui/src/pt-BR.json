@@ -122,7 +122,7 @@
       "contractsEnding": "Aviso de contratos",
       "contractsRenewed": "Fim de contratos",
       "newYear": "Ano novo",
-      "leagueEnded": "Fim da liga",
+      "leagueEnded": "Fim da competição",
       "leagueNotHeld": "Temporada sem liga",
       "suspended": "Suspensão"
     },
@@ -152,7 +152,7 @@
   },
   "league": {
     "title": "Liga",
-    "see": "Ver liga",
+    "see": "Ver competição",
     "next": "Próximo jogo",
     "last": "Último jogo",
     "matchday": "Rodada {{matchday}}",
@@ -656,9 +656,11 @@
     "skip": "Pular",
     "goal": "Gol: {{club}}",
     "break": "Intervalo",
+    "breakBeforeShootout": "Fim do tempo normal",
     "breakBody": "A partida espera por você.",
     "startSecondHalf": "Começar o 2º tempo",
     "continue": "Continuar partida",
+    "goToShootout": "Ir para os pênaltis",
     "period": {
       "firstHalf": "1º tempo",
       "secondHalf": "2º tempo",
@@ -714,6 +716,9 @@
     }
   },
   "commentary": {
+    "startShootout": "Começa a disputa de pênaltis.",
+    "kickScored": "{{name}} bate e converte para o {{club}}.",
+    "kickMissed": "{{name}} perde a cobrança do {{club}}!",
     "empty": "A narração aparece aqui.",
     "start": "Começa a partida.",
     "startPeriod": "Bola rolando de novo.",

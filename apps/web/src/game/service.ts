@@ -28,23 +28,26 @@ import {
   type PackProblem,
   readPack,
 } from "@mister/data-packs";
-import { demoCompetition, demoDatabase, generateWorld } from "@mister/generator";
+import { demoDatabase, generateWorld, pyramid } from "@mister/generator";
 import { type Film, filmMatch } from "@mister/match-viewer/film";
 import {
   advancedDay,
   type CalendarItem,
   type CareerView,
-  type ClubListItem,
+  type ClubList,
   type ClubView,
   type CommandHandlers,
+  type CompetitionItem,
   type CompetitionView,
   calendarView,
   careerView,
   clubList,
   clubView,
+  competitionList,
   competitionView,
   type ExhibitionChoice,
   exhibition,
+  firstDivisions,
   fixLineup,
   gameHandlers,
   hasReached,
@@ -63,6 +66,7 @@ import {
   messageView,
   type NewCareer,
   nextManagerMatch,
+  openDivisions,
   type PlanView,
   type PlayerView,
   type PreMatch,
@@ -72,12 +76,18 @@ import {
   processCommand,
   type ReportView,
   type RoundView,
+  type RulesView,
   reportView,
   roundView,
+  rulesView,
   type Scorer,
   type SeasonSummary,
+  type SeasonView,
+  type StageView,
   scorersView,
+  seasonView,
   squadOf,
+  stageView,
   startCareer,
   suggestLineup,
   suspendedIn,
@@ -112,10 +122,9 @@ export interface PackSummary {
   version: string;
 }
 
-export interface NewCareerOptions {
+export interface NewCareerOptions extends ClubList {
   database: { id: string; version: string };
   packs: PackSummary[];
-  clubs: ClubListItem[];
   /** Bytes the new career will take, approximately. */
   size: number;
 }
@@ -215,7 +224,8 @@ export class GameService {
       size += (await this.storage.asset(id))?.bytes.length ?? 0;
     }
     const { id, version } = baseDatabase();
-    return { database: { id, version }, packs: packs.map(summary), clubs: clubList(world), size };
+    const clubs = clubList(world, firstDivisions(pyramid));
+    return { database: { id, version }, packs: packs.map(summary), ...clubs, size };
   }
 
   async createCareer(choice: NewCareer): Promise<string> {
@@ -225,7 +235,7 @@ export class GameService {
       id: newCareerId(),
       database: { id, version },
       packs,
-      competitions: [demoCompetition],
+      competitions: [...pyramid],
       world,
     });
     await this.storage.createCareer(career);
@@ -313,8 +323,9 @@ export class GameService {
     return clubView(this.open().career, id);
   }
 
-  async clubs(): Promise<ClubListItem[]> {
-    return clubList(this.open().career.world);
+  async clubs(): Promise<ClubList> {
+    const { career } = this.open();
+    return clubList(career.world, openDivisions(career));
   }
 
   async player(id: string): Promise<PlayerView | null> {
@@ -359,8 +370,32 @@ export class GameService {
     return competitionView(this.open().career, id, season);
   }
 
-  async matchday(id: string, season: number, matchday: number): Promise<MatchView[]> {
-    return matchdayView(this.open().career, id, season, matchday);
+  /** Every division in a season, in order. */
+  async competitions(season: number): Promise<CompetitionItem[]> {
+    return competitionList(this.open().career, season);
+  }
+
+  /** The tables or the ties of a stage. */
+  async stage(
+    id: string,
+    season: number,
+    stageId: string,
+    group?: number,
+  ): Promise<StageView | null> {
+    return stageView(this.open().career, id, season, stageId, group);
+  }
+
+  async rules(id: string, season: number): Promise<RulesView | null> {
+    return rulesView(this.open().career, id, season);
+  }
+
+  async matchday(
+    id: string,
+    season: number,
+    matchday: number,
+    group?: number,
+  ): Promise<MatchView[]> {
+    return matchdayView(this.open().career, id, season, matchday, group);
   }
 
   async scorers(id: string, season: number, by: "goals" | "assists"): Promise<Scorer[]> {
@@ -377,6 +412,10 @@ export class GameService {
 
   async history(): Promise<SeasonSummary[]> {
     return historyView(this.open().career);
+  }
+
+  async season(id: string, season: number): Promise<SeasonView | null> {
+    return seasonView(this.open().career, id, season);
   }
 
   async image(id: AssetId): Promise<Blob | undefined> {

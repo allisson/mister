@@ -1,4 +1,12 @@
-import { buttonClass, Facts, Icon, List, useSeasonText, useTranslation } from "@mister/ui";
+import {
+  buttonClass,
+  Facts,
+  Icon,
+  List,
+  usePyramidText,
+  useSeasonText,
+  useTranslation,
+} from "@mister/ui";
 import { Link } from "react-router";
 import { money, shortName } from "../format";
 import { useAnswer, useCareer } from "../game/GameProvider";
@@ -6,7 +14,7 @@ import { usePwa } from "../pwa";
 import { ImportCareer } from "./Careers";
 import { League } from "./Competition";
 import { NewMessages } from "./Messages";
-import { matchDayPath } from "./season/paths";
+import { competitionsPath, matchDayPath } from "./season/paths";
 import { ClubBand, PlayerFace, RowLink, Screen, Section, useToday } from "./shared";
 
 /** Without a career: how to get one. */
@@ -66,6 +74,7 @@ function Pitch() {
 export function Home() {
   const { t } = useTranslation();
   const ts = useSeasonText();
+  const tp = usePyramidText();
   const { manager, club, match } = useCareer();
   const { today, age } = useToday();
   const view = useAnswer((game) => game.club(club?.id ?? ""), club?.id);
@@ -112,6 +121,20 @@ export function Home() {
         <div className="grid gap-5 md:grid-cols-2 md:gap-8">
           <div className="flex min-w-0 flex-col gap-5">
             {league && <League league={league} />}
+            {league && league.divisions > 1 && (
+              <Section title={tp("competitions.others")}>
+                <List>
+                  <li>
+                    <RowLink
+                      to={competitionsPath}
+                      icon={<Icon name="cup" className="size-6 shrink-0 text-muted" />}
+                      title={tp("competitions.title")}
+                      detail={tp("competitions.othersDetail")}
+                    />
+                  </li>
+                </List>
+              </Section>
+            )}
             <NewMessages />
             <Section
               title={t("nav.squad")}

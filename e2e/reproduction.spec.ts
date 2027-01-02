@@ -30,6 +30,8 @@ test("the browser generates the same world as Node", async ({ page }) => {
 });
 
 test("the browser plays the same season of the league as Node", async ({ page }) => {
+  // The season is played twice, once in the browser and once here.
+  test.setTimeout(120_000);
   await load(page, "season.ts", "season");
   const inBrowser = await page.evaluate(() =>
     (globalThis as unknown as { season: typeof import("./season") }).season.playSeason(),

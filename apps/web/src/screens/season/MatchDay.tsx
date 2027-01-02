@@ -7,6 +7,7 @@ import {
   Facts,
   Icon,
   List,
+  usePyramidText,
   useSeasonText,
   useTranslation,
 } from "@mister/ui";
@@ -25,6 +26,7 @@ import { problemKey, useProblemText } from "../tactics/problems";
 import { usePlan } from "../tactics/usePlan";
 import { reportPath } from "./paths";
 import { RoundPanel } from "./Round";
+import { useMatchdayName } from "./stages";
 
 /** Under this, the manager is told that a player is tired. */
 const tiredBelow = 75;
@@ -38,6 +40,8 @@ const names = new Intl.ListFormat("pt-BR");
 export function MatchDay() {
   const { t } = useTranslation();
   const ts = useSeasonText();
+  const tp = usePyramidText();
+  const nameOf = useMatchdayName();
   const { timeZone, readOnly } = useCareer();
   const { game, attempt, send, stored, refresh, dismiss } = useGame();
   const navigate = useNavigate();
@@ -208,9 +212,9 @@ export function MatchDay() {
     <div>
       <h1 className="text-2xl font-bold">{title}</h1>
       <p className="text-muted">
-        {ts("day.place", {
+        {tp("day.place", {
           competition: view.competition,
-          matchday: next.matchday,
+          matchday: nameOf(next),
           stadium: view.stadium,
         })}
       </p>
@@ -232,7 +236,11 @@ export function MatchDay() {
               <span className="text-sm text-muted">
                 {clockText(open.moment.period, open.moment.time)}
                 <br />
-                {t(open.moment.isBreak ? "viewer.break" : `viewer.period.${open.moment.period}`)}
+                {t(
+                  open.moment.isBreak && open.moment.period === "firstHalf"
+                    ? "viewer.break"
+                    : `viewer.period.${open.moment.period}`,
+                )}
               </span>
             )}
           </Versus>
@@ -286,6 +294,7 @@ export function MatchDay() {
       <Versus view={view}>
         <span className="text-2xl text-muted">×</span>
       </Versus>
+      <TieNotice view={view} />
       {view.isOutdated && (
         <p role="status" className="rounded-xl bg-info px-3.5 py-3">
           {ts("day.outdated")}
@@ -379,6 +388,45 @@ export function MatchDay() {
       )}
       {dialog}
     </Screen>
+  );
+}
+
+/** In a tie, what the other leg left and what is at stake. */
+function TieNotice({ view: { tie, side, home, away } }: { view: PreMatch }) {
+  const tp = usePyramidText();
+  if (!tie) return null;
+  const { leg, first, level, prize } = tie;
+  const [homeName, awayName] = [shortName(home.club.name), shortName(away.club.name)];
+  const lead = first ? first.home - first.away : 0;
+  // The second leg is at home for who the rule favors.
+  const favored = leg === 2 ? homeName : awayName;
+  const texts = [
+    leg === 1
+      ? tp(side === "away" ? "day.firstHost" : "day.firstVisitor")
+      : lead === 0
+        ? tp("day.level")
+        : tp("day.lead", { club: lead > 0 ? homeName : awayName, count: Math.abs(lead) }),
+    level === "shootout" ? tp("day.levelShootout") : tp("day.levelHost", { club: favored }),
+    prize &&
+      (prize.award === "promotion"
+        ? tp("tie.prizePromotion", { to: prize.to })
+        : tp("tie.prizeChampion")),
+  ];
+  return (
+    <section className="rounded-xl bg-info px-3.5 py-3">
+      <h2 className="font-bold">
+        {first
+          ? // The first leg was in the stadium of who visits now.
+            tp("day.secondTitle", {
+              home: awayName,
+              away: homeName,
+              homeGoals: first.away,
+              awayGoals: first.home,
+            })
+          : tp("day.firstTitle")}
+      </h2>
+      <p>{texts.filter(Boolean).join(" ")}</p>
+    </section>
   );
 }
 

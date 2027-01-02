@@ -2,14 +2,15 @@ import {
   type Berth,
   entityIdSchemas,
   type Regulation,
+  type RoundRobinStage,
   regulationSchema,
-  type Stage,
 } from "@mister/core";
 import { describe, expect, it } from "vitest";
 import { checkRegulations, regulationFor } from "./regulation";
 import { testClubs, testRegulation, testStage } from "./testing";
 
 const competition = entityIdSchemas.competition;
+const regionIds = [entityIdSchemas.region.parse("REGION-1")];
 const fromStage = (stageId: string, first: number, last: number): Berth => ({
   from: "stage",
   stageId,
@@ -29,7 +30,7 @@ const reasons = (...regulations: Regulation[]) =>
   checkRegulations(regulations).map(({ reason, value }) => `${reason} ${value}`);
 
 /** A league whose first eight go on to a final stage. */
-function twoStages(final: Partial<Stage> = {}, league: Partial<Stage> = {}) {
+function twoStages(final: Partial<RoundRobinStage> = {}, league: Partial<RoundRobinStage> = {}) {
   const { calendar } = testStage();
   return testRegulation({
     stages: [
@@ -52,11 +53,9 @@ describe("regulation", () => {
   });
 
   it("explains that a format is not available", () => {
-    const stage = { ...testStage(), type: "knockout" };
+    const stage = { ...testStage(), type: "swiss" };
     const result = regulationSchema.safeParse({ ...testRegulation(), stages: [stage] });
-    expect(result.error?.issues).toMatchObject([
-      { path: ["stages", 0, "type"], message: expect.stringContaining("Unsupported format") },
-    ]);
+    expect(result.error?.issues).toMatchObject([{ path: ["stages", 0, "type"] }]);
   });
 
   it.each([
@@ -138,7 +137,37 @@ describe("regulation", () => {
       }),
       ["endsBeforeStart 03-01"],
     ],
-    ["no champion", testRegulation({ outputs: [] }), ["championCount 0"]],
+    [
+      "two champions",
+      testRegulation({ outputs: [{ stageId: "liga", first: 1, last: 2, award: "champion" }] }),
+      ["championCount 2"],
+    ],
+    [
+      "groups of different sizes",
+      testRegulation({
+        stages: [testStage(20, { groups: { by: "region", count: 3, regionIds } })],
+        outputs: [],
+      }),
+      ["unevenGroups 3"],
+    ],
+    [
+      "a seed in two groups",
+      testRegulation({
+        outputs: [],
+        stages: [
+          testStage(4, {
+            groups: {
+              by: "seed",
+              seeds: [
+                [1, 4],
+                [2, 4],
+              ],
+            },
+          }),
+        ],
+      }),
+      ["wrongSeeds 1 4 2 4"],
+    ],
     [
       "a competition that does not exist",
       testRegulation({ stages: [testStage(20, { berths: [prior("OTHER", 1, 20)] })] }),

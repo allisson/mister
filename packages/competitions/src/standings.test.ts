@@ -1,4 +1,4 @@
-import { createRandomState, nextInteger, type Stage } from "@mister/core";
+import { createRandomState, nextInteger, type RoundRobinStage } from "@mister/core";
 import { describe, expect, it } from "vitest";
 import { roundRobin } from "./round-robin";
 import { computeStandings, type Result } from "./standings";
@@ -20,7 +20,7 @@ function results(...scores: string[]): Result[] {
 }
 
 /** Club numbers from first to last. Lots favor the lower number. */
-function order(count: number, tieBreakers: Stage["tieBreakers"], ...scores: string[]) {
+function order(count: number, tieBreakers: RoundRobinStage["tieBreakers"], ...scores: string[]) {
   const stage = testStage(count, { tieBreakers });
   return computeStandings(stage, clubs.slice(0, count), results(...scores)).map(({ clubId }) =>
     Number(clubId.slice(-2)),
@@ -72,6 +72,31 @@ describe("standings", () => {
     expect(order(3, ["headToHead", "drawLots"], ...scores)).toEqual([1, 2, 3]);
     // Once the goals scored put club 1 apart, only the win of club 3 over club 2 counts.
     expect(order(3, ["goalsScored", "headToHead", "drawLots"], ...scores)).toEqual([1, 3, 2]);
+  });
+
+  it("can leave head to head for only two clubs, and then count the cards", () => {
+    const scores = ["1 2-0 3", "3 1-0 2", "2 1-0 1"];
+    expect(order(3, ["headToHeadOfTwo", "drawLots"], ...scores)).toEqual([1, 2, 3]);
+    expect(order(2, ["headToHeadOfTwo", "drawLots"], "2 1-0 1", "1 1-0 2", "2 0-0 1")).toEqual([
+      1, 2,
+    ]);
+    const pair = ["2 1-0 1", "1 1-0 3", "1 1-0 4", "2 1-1 4", "2 2-2 3", "2 0-0 5", "1 0-0 5"];
+    expect(order(5, ["headToHeadOfTwo", "drawLots"], ...pair).slice(0, 2)).toEqual([1, 2]);
+
+    const cards = (yellows: number, reds: number) => ({ yellows, reds });
+    const played = results("1 1-1 2").map((result) => ({
+      ...result,
+      cards: { home: cards(1, 1), away: cards(4, 1) },
+    }));
+    const first = (tieBreakers: RoundRobinStage["tieBreakers"], home = cards(1, 1)) =>
+      computeStandings(
+        testStage(2, { tieBreakers }),
+        [clubs[1], clubs[0]] as typeof clubs,
+        played.map((result) => ({ ...result, cards: { ...result.cards, home } })),
+      )[0]?.clubId;
+    expect(first(["fewerReds", "drawLots"])).toBe("CLUB-02");
+    expect(first(["fewerReds", "fewerYellows", "drawLots"])).toBe("CLUB-01");
+    expect(first(["fewerReds", "fewerYellows", "drawLots"], cards(0, 2))).toBe("CLUB-02");
   });
 
   it("keeps the drawn lots when nothing else separates", () => {

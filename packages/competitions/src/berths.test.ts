@@ -20,7 +20,7 @@ const places = (first: number, last: number, replace = true): Berth => ({
 
 /** Resolves against standings where club 1 is first, club 2 is second and so on. */
 function resolve(berths: Berth[], standings: typeof clubs | undefined = clubs) {
-  const result = resolveBerths(testStage(4, { berths }), () => standings);
+  const result = resolveBerths(testStage(4, { berths }), () => standings && [standings]);
   return result.ok ? result.clubIds.map((id) => Number(id.slice(-2))) : result.problems;
 }
 
@@ -44,6 +44,19 @@ describe("berths", () => {
     expect(resolve([list(10), places(8, 10)])).toEqual([
       { reason: "vacantBerth", berth: 1, place: 10, clubId: "CLUB-10" },
     ]);
+  });
+
+  it("takes the same places of every group, without who left for another division", () => {
+    const ids = (...numbers: number[]) =>
+      numbers.map((n) => clubs[n - 1] as (typeof clubs)[number]);
+    const competitionId = entityIdSchemas.competition.parse("DEMO-LIGA");
+    const prior = { from: "priorStandings", competitionId, stageId: "groups", first: 1 } as const;
+    const except = [{ stageId: "final", first: 1, last: 2 }];
+    const berths: Berth[] = [{ ...prior, last: 3, replace: false, except }];
+    const result = resolveBerths(testStage(4, { berths }), ({ stageId }) =>
+      stageId === "groups" ? [ids(1, 2, 3, 4), ids(5, 6, 7, 8)] : [ids(2, 5, 1)],
+    );
+    expect(result).toEqual({ ok: true, clubIds: ids(1, 3, 6, 7) });
   });
 
   it("reports standings that are too short or do not exist", () => {

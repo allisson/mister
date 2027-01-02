@@ -120,6 +120,22 @@ _Avoid_: Contract
 A tournament that is played repeatedly, such as a league or a cup.
 _Avoid_: Edition, championship
 
+**Pyramid** (pt-BR: Pirâmide):
+The divisions of a country in order, joined by promotion and relegation.
+_Avoid_: League system, ladder
+
+**Division** (pt-BR: Divisão):
+A competition that is one level of the pyramid. A club is in one division per season.
+_Avoid_: Series (only in the names of the competitions), tier, region
+
+**Promotion** (pt-BR: Acesso):
+Moving to the division above in the next season.
+_Avoid_: Qualification (to another stage of the same edition)
+
+**Relegation** (pt-BR: Rebaixamento):
+Moving to the division below in the next season.
+_Avoid_: Elimination (from an edition)
+
 **Edition** (pt-BR: Edição):
 One playing of a competition, with its own rules, participants and results.
 _Avoid_: Season
@@ -131,6 +147,22 @@ _Avoid_: Rulebook, format
 **Stage** (pt-BR: Fase):
 A part of an edition with its own format, clubs and standings.
 _Avoid_: Phase (used for the phases of the roadmap), round
+
+**Group** (pt-BR: Grupo):
+Clubs of a stage that play only among themselves and have their own standings.
+_Avoid_: Pool, conference
+
+**Tie** (pt-BR: Confronto):
+Two clubs paired in a knockout stage, over one match or two. One goes on and the other goes out.
+_Avoid_: Match (one of its games), draw (a level score)
+
+**Playoff** (pt-BR: Playoff):
+Ties for the places in another division that the standings alone do not decide.
+_Avoid_: Knockout (every stage made of ties)
+
+**Shootout** (pt-BR: Disputa de pênaltis):
+The kicks that decide a tie still level after its last match. They never count in the score.
+_Avoid_: Penalty (one kick during a match)
 
 **Matchday** (pt-BR: Rodada):
 A set of matches of a stage in which each club plays at most once.

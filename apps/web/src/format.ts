@@ -51,6 +51,11 @@ export function timeOfDay(clock: number, timeZone: string): string {
   return new Intl.DateTimeFormat(locale, { timeZone, timeStyle: "short" }).format(clock);
 }
 
+/** 03-13 becomes 13 mar. */
+export function monthDay(value: string): string {
+  return shortDate(Date.parse(`2027-${value}T12:00Z`), "UTC").replace(/ \d+$/, "");
+}
+
 /** sáb, 13 mar */
 export function matchDate(clock: number, timeZone: string): string {
   return `${weekday(clock, timeZone)}, ${shortDate(clock, timeZone).replace(/ \d+$/, "")}`;

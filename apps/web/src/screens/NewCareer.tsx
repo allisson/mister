@@ -153,7 +153,10 @@ function ChooseClub({
   const detail = useClubDetail();
   return (
     <Screen title={t("newCareer.chooseClub")} back={{ to: path, label: t("newCareer.title") }}>
-      <ClubPicker clubs={options.clubs.filter(({ playable }) => playable)}>
+      <ClubPicker
+        divisions={options.divisions}
+        clubs={options.clubs.filter(({ playable }) => playable)}
+      >
         {(club) => (
           <RowLink
             to={path}

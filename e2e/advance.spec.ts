@@ -24,7 +24,7 @@ test("Continue can be interrupted, resumes after a reload and stops before contr
   expect(await overflowing(page)).toEqual([]);
 
   await go.click();
-  await expect(page.getByText(/Próxima parada: 1[34] mar 2027/)).toBeVisible();
+  await expect(page.getByText(/Próxima parada: 3[01] jan 2027/)).toBeVisible();
   // Any later day will do: a whole month can go by between two looks at the page.
   await expect(header).not.toContainText(/\b1 jan 2027/);
   expect(await overflowing(page)).toEqual([]);

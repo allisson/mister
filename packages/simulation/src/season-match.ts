@@ -23,6 +23,7 @@ import {
 import { playWhole } from "./live-match";
 import { type PlayedMatch, recordReduced, recordWhole, unplayed } from "./match-record";
 import { lineupProblems, squadOf, suggestLineup, tacticInUse, teamFrom } from "./plan";
+import { tieOf } from "./stages";
 import { seniorTeam } from "./teams";
 
 export const managerClubId = ({ world, teamId }: Pick<Career, "world" | "teamId">) =>
@@ -98,12 +99,10 @@ export function fixLineup(career: Career): Lineup {
   };
 }
 
-const clubSquad = ({ world }: Career, edition: Edition, clubId: string): Player[] => {
-  const suspended = suspendedIn(edition);
-  return (seniorTeam(world, clubId)?.squad ?? []).flatMap((id) =>
-    suspended.has(id) ? [] : (world.players[id] ?? []),
+const clubSquad = ({ world }: Career, { players }: Edition, clubId: string): Player[] =>
+  (seniorTeam(world, clubId)?.squad ?? []).flatMap((id) =>
+    (players[id]?.ban ?? 0) > 0 ? [] : (world.players[id] ?? []),
   );
-};
 
 /** What the engine needs for a match, or who cannot start it. */
 function prepare(
@@ -127,12 +126,17 @@ function prepare(
   };
   const [home, away] = [teamOf(match.homeId), teamOf(match.awayId)];
   if (!home || !away) return { forfeit: home ? "away" : away ? "home" : "both" };
+  const tie = tieOf(edition, match);
   return {
     id: `${edition.id}:${match.matchday}:${match.homeId}`,
     seed: career.seed,
     pitch: standardPitch,
     homeAdvantage: 1,
-    rules: standardRules,
+    rules:
+      tie?.leg === 2 && tie.level === "shootout"
+        ? { ...standardRules, shootout: true }
+        : standardRules,
+    ...(tie?.first && { carried: tie.first }),
     home,
     away,
   };

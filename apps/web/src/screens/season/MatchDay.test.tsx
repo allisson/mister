@@ -114,10 +114,12 @@ function open(
     competitionId: "L",
     season: 2027,
     matchday: 1,
+    stage: { id: "league", type: "roundRobin", isFirst: true, matchday: 1 },
     kickoff: career.clock,
     home: own,
     away: other,
     score: null,
+    shootout: null,
     hasReport: false,
   };
   const sent: { type: string; payload: unknown }[] = [];
@@ -131,6 +133,7 @@ function open(
       competition: "Liga",
       stadium: "Campo",
       side: "home",
+      tie: null,
       home: side(own),
       away: side(other),
       formation: "4-4-2",
@@ -224,4 +227,22 @@ test("a lineup with a suspended player waits for the assistant", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Auxiliar resolve" }));
   await vi.waitFor(() => expect(sent).toEqual([{ type: "SetPlan", payload: plan }]));
   expect(game.fixLineup).toHaveBeenCalledOnce();
+});
+
+test("the second leg says what the first one left, and what is at stake", async () => {
+  open({
+    tie: {
+      leg: 2,
+      first: { home: 0, away: 2 },
+      level: "shootout",
+      prize: { award: "promotion", to: "Série C" },
+    },
+  });
+  // The first leg was in the other stadium, so it is told the other way around.
+  expect(await screen.findByText("No jogo de ida: Clube Dois 2 × 0 Clube Um")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Clube Dois tem 2 gols de vantagem. Com o placar somado igual, a decisão vai aos pênaltis. Quem passa sobe para a Série C.",
+    ),
+  ).toBeTruthy();
 });

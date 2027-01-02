@@ -1,14 +1,22 @@
-import type { EntityId, Stage, StandingsRow, TieBreaker } from "@mister/core";
+import type { EntityId, RoundRobinStage, StandingsRow, TieBreaker } from "@mister/core";
 
 type ClubId = EntityId<"club">;
 
-export type Result = { homeId: ClubId; awayId: ClubId; homeGoals: number; awayGoals: number };
+type Cards = { yellows: number; reds: number };
+export type Result = {
+  homeId: ClubId;
+  awayId: ClubId;
+  homeGoals: number;
+  awayGoals: number;
+  /** Absent when nobody kept them. */
+  cards?: { home: Cards; away: Cards };
+};
 
 /** What each club did in the matches among `clubs`. Other matches do not count. */
 function tally(
   clubs: readonly ClubId[],
   results: readonly Result[],
-  points: Stage["points"],
+  points: RoundRobinStage["points"],
 ): Map<ClubId, StandingsRow> {
   const rows = new Map(
     clubs.map((clubId): [ClubId, StandingsRow] => [
@@ -50,16 +58,26 @@ function tally(
  * edition, so that the last tie-breaker never changes its mind between two matchdays.
  */
 export function computeStandings(
-  { points, tieBreakers }: Pick<Stage, "points" | "tieBreakers">,
+  { points, tieBreakers }: Pick<RoundRobinStage, "points" | "tieBreakers">,
   lots: readonly ClubId[],
   results: readonly Result[],
 ): StandingsRow[] {
   const rows = tally(lots, results, points);
 
+  const cardsOf = (clubId: ClubId, card: keyof Cards) =>
+    results.reduce((sum, { homeId, awayId, cards }) => {
+      if (!cards || !rows.has(homeId) || !rows.has(awayId)) return sum;
+      return (
+        sum +
+        (homeId === clubId ? cards.home[card] : 0) +
+        (awayId === clubId ? cards.away[card] : 0)
+      );
+    }, 0);
+
   /** Compared in order, higher first. */
   function values(criterion: TieBreaker | "points", tied: StandingsRow[]) {
     const among =
-      criterion === "headToHead"
+      criterion === "headToHead" || (criterion === "headToHeadOfTwo" && tied.length === 2)
         ? tally(
             tied.map(({ clubId }) => clubId),
             results,
@@ -79,6 +97,12 @@ export function computeStandings(
           return [goalsFor];
         case "headToHead":
           return [points, goalsFor - goalsAgainst];
+        case "headToHeadOfTwo":
+          return tied.length === 2 ? [points, goalsFor - goalsAgainst] : [];
+        case "fewerReds":
+          return [-cardsOf(row.clubId, "reds")];
+        case "fewerYellows":
+          return [-cardsOf(row.clubId, "yellows")];
         case "drawLots":
           return [-lots.indexOf(row.clubId)];
       }
